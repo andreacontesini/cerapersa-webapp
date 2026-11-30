@@ -1,3 +1,4 @@
+import { unauthorizedResponse } from "@/lib/auth/server";
 import { buildCatalog, readActiveEvent } from "@/lib/catalog";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { fetchProducts } from "@/lib/woo/client";
@@ -11,6 +12,8 @@ const noStore = { "Cache-Control": "no-store" };
 
 export async function GET() {
   try {
+    const denied = await unauthorizedResponse();
+    if (denied) return denied;
     const env = getWooEnv();
     const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
     const raw = await fetchProducts(env);

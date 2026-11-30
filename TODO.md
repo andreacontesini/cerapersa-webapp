@@ -106,18 +106,25 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 3 – Protezione accesso
+## Step 3 – Protezione accesso ✅
 
-- [ ] Pagina di login con una sola password (`APP_PASSWORD`)
-- [ ] Cookie di sessione firmato (`SESSION_SECRET`), `HttpOnly`, `Secure`, `SameSite=Lax`
-- [ ] Protezione di tutte le pagine e le API (in Next 16 tramite `proxy.ts`, verificare nella documentazione)
-- [ ] 🆕 Confronto della password in tempo costante (`timingSafeEqual`)
-- [ ] 🆕 Limite ai tentativi di login sbagliati (rallentamento progressivo)
-- [ ] 🆕 Sessione lunga (es. 30 giorni): la cassa non deve chiedere il login a metà mercatino
-- [ ] 🆕 Pulsante Logout
-- [ ] 🆕 Escludere dalla protezione: `/login`, il webhook (protetto dalla firma)
-- [ ] Commit e push
-- **Fatto quando**: senza login non si vede nessuna pagina e nessuna API risponde (401).
+- [x] Pagina di login con una sola password (`APP_PASSWORD`)
+- [x] Cookie di sessione firmato (`SESSION_SECRET`), `HttpOnly`, `Secure`, `SameSite=Lax`
+- [x] Protezione di tutte le pagine e le API (in Next 16 tramite `proxy.ts`, verificare nella documentazione)
+- [x] 🆕 Confronto della password in tempo costante (`timingSafeEqual`)
+- [x] 🆕 Limite ai tentativi di login sbagliati (rallentamento progressivo)
+- [x] 🆕 Sessione lunga (es. 30 giorni): la cassa non deve chiedere il login a metà mercatino
+- [x] 🆕 Pulsante Logout
+- [x] 🆕 Escludere dalla protezione: `/login`, il webhook (protetto dalla firma)
+- [x] Commit e push
+- **Fatto quando**: senza login non si vede nessuna pagina e nessuna API risponde (401). ✅ Verificato con `next dev` e con il runtime Cloudflare (`wrangler dev`)
+- Note:
+  - Firma HMAC-SHA256 con Web Crypto; confronto della password in tempo costante con `crypto.subtle.verify`
+  - Cambiando `APP_PASSWORD` (o `SESSION_SECRET`) tutte le sessioni aperte decadono
+  - Doppio controllo: `src/proxy.ts` per tutte le richieste + verifica della sessione nelle API (`unauthorizedResponse()`), come raccomandato da Next 16
+  - Rallentamento progressivo per IP (0,5 s → 10 s) in memoria: best effort, ogni istanza del Worker ha la sua memoria
+  - Se mancano `APP_PASSWORD` (min. 12 caratteri) o `SESSION_SECRET` (min. 32) l'app risponde 500 a tutto: meglio bloccata che aperta
+  - Il proxy aggiunge ~0,3 MiB al Worker (1,40 MiB su 3)
 
 ---
 

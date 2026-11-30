@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { LogOut } from "lucide-react";
+import { logout } from "@/app/login/actions";
+import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 import { ConnectionStatus } from "./connection-status";
 import { MainNav } from "./main-nav";
@@ -31,6 +34,12 @@ export function AppShell({
               )}
             </p>
             <ConnectionStatus />
+            <form action={logout}>
+              <Button type="submit" variant="ghost" size="sm" className="text-muted-foreground">
+                <LogOut aria-hidden />
+                Esci
+              </Button>
+            </form>
           </div>
         </div>
       </header>
