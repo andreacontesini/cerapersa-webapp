@@ -211,12 +211,12 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 7 – Registrazione vendita (senza ordine WooCommerce)
+## Step 7 – Registrazione vendita (senza ordine WooCommerce) ✅
 
 - [x] Esperimento sugli ordini REST (prodotto di test, poi eliminati): bozza → completato scala la giacenza una volta, annullato la ripristina, attribuzione "Origine" accettata. Scartato per lentezza (~16 s a vendita, ogni chiamata all'hosting costa 1,3–3 s) e per scelta: niente ordini del mercatino su WooCommerce
-- [ ] Database **D1** `cerapersa-cassa` creato su Cloudflare e collegato al Worker (`d1_databases`, binding `DB`)
+- [x] Database **D1** `cerapersa-cassa` creato su Cloudflare e collegato al Worker (`d1_databases`, binding `DB`) — id `b0df2629-886f-4f17-88d6-60087a6280fe`
 - [x] Migrazione SQL: tabelle `sales` (id vendita, evento, data, pagamento, totali in centesimi, email cliente, stato, piano giacenze, applicata) e `sale_lines` (prodotto, nome, quantità, prezzo, sconto, totale riga)
-- [ ] Migrazioni applicate automaticamente a ogni deploy (comando di deploy di Workers Builds) e in locale (`npm run db:migrate:local`)
+- [x] Migrazioni applicate automaticamente a ogni deploy (comando di deploy di Workers Builds) e in locale (`npm run db:migrate:local`): deploy command `npx wrangler d1 migrations apply DB --remote && npx opennextjs-cloudflare deploy`
 - [x] D1 anche in sviluppo locale (`initOpenNextCloudflareForDev`)
 - [x] Server action che registra la vendita: rilettura dei soli prodotti del carrello, controllo di evento, prezzi, pezzi al banco e totale; registrazione su D1; un solo batch su WooCommerce (giacenza totale per i prodotti gestiti + pezzi al banco per quelli contati); vendita segnata come applicata
 - [x] Idempotenza: id della vendita (UUID dal browser) come chiave su D1; un nuovo tentativo riprende la stessa vendita e riapplica gli stessi valori finali (assoluti), senza doppioni
@@ -227,7 +227,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [x] Messaggio di conferma (numero vendita, incasso, resto) e svuotamento del carrello; giacenze aggiornate subito dopo
 - [x] ⚠️ Rischio accettato: tra la lettura e la scrittura della giacenza (pochi secondi) un ordine online contemporaneo potrebbe essere sovrascritto; da ridurre allo Step 9 con il webhook
 - [x] Test con SQL vero (`node:sqlite`) e WooCommerce finto
-- [ ] Commit e push
+- [x] Commit e push
 
 ---
 

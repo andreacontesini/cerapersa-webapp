@@ -21,8 +21,7 @@
     {
       "binding": "DB",
       "database_name": "cerapersa-cassa",
-      // Sostituire con l'id del database creato su Cloudflare (Storage & Databases → D1)
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "b0df2629-886f-4f17-88d6-60087a6280fe",
       "migrations_dir": "migrations",
     },
   ],
