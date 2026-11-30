@@ -30,7 +30,7 @@ export function CloseEvent({
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-2xl border border-linea bg-card p-6 print:hidden">
+    <section className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-5 print:hidden">
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">Fine evento</h2>
         <p className="text-muted-foreground">
@@ -46,7 +46,7 @@ export function CloseEvent({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-4 rounded-xl bg-muted p-4">
+        <div className="flex flex-col gap-4 rounded-md bg-muted p-4">
           {remaining.length > 0 ? (
             <div className="flex flex-col gap-2">
               <p className="font-medium">

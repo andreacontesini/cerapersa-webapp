@@ -12,7 +12,7 @@ export default async function CassaPage() {
     state = await getActiveEventState();
   } catch (e) {
     return (
-      <p role="alert" className="max-w-2xl rounded-xl bg-mattone-chiaro px-4 py-3 text-mattone">
+      <p role="alert" className="max-w-2xl rounded-md bg-mattone-chiaro px-4 py-3 text-mattone">
         Impossibile contattare WooCommerce: {(e as Error).message}
       </p>
     );
@@ -21,7 +21,7 @@ export default async function CassaPage() {
   if (state.status !== "active") {
     return (
       <div className="flex max-w-xl flex-col gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Cassa</h1>
+        <h1 className="text-xl font-semibold">Cassa</h1>
         <p className="text-muted-foreground">
           {state.status === "conflict"
             ? "L'evento va riparato prima di vendere."
@@ -38,7 +38,7 @@ export default async function CassaPage() {
 
   return (
     <div className="flex max-w-xl flex-col gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">{state.event.name}</h1>
+      <h1 className="text-2xl font-semibold">{state.event.name}</h1>
       <p className="text-muted-foreground first-letter:uppercase">
         {formatEventDate(state.event.date)}
       </p>

@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         <div className="flex justify-center">
           <Logo variant="stacked" className="h-20 text-antracite" />
         </div>
-        <div className="rounded-2xl border border-linea bg-card p-6">
+        <div className="rounded-lg border border-linea bg-card p-5">
           <LoginForm next={typeof next === "string" ? next : undefined} />
         </div>
       </div>

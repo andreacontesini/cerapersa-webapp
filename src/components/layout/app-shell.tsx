@@ -18,7 +18,7 @@ export function AppShell({
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-30 border-b border-linea bg-crema/95 backdrop-blur-sm print:hidden">
-        <div className="flex h-16 items-center gap-6 px-4 sm:px-6">
+        <div className="flex h-14 items-center gap-6 px-4 sm:px-6">
           <Link href="/" aria-label="Cassa" className="shrink-0 text-antracite">
             <Logo className="h-5" />
           </Link>
@@ -35,7 +35,7 @@ export function AppShell({
           </div>
         </div>
       </header>
-      <main className="flex flex-1 flex-col px-4 py-6 sm:px-6">{children}</main>
+      <main className="flex flex-1 flex-col px-4 py-8 sm:px-6">{children}</main>
     </div>
   );
 }

@@ -20,7 +20,7 @@ export default async function CaricoPage() {
     snap = await loadPosSnapshot(env);
   } catch (e) {
     return (
-      <p role="alert" className="max-w-2xl rounded-xl bg-mattone-chiaro px-4 py-3 text-mattone">
+      <p role="alert" className="max-w-2xl rounded-md bg-mattone-chiaro px-4 py-3 text-mattone">
         Impossibile leggere i prodotti da WooCommerce: {(e as Error).message}
       </p>
     );
@@ -29,7 +29,7 @@ export default async function CaricoPage() {
   if (snap.event.status !== "active") {
     return (
       <div className="flex max-w-xl flex-col gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Carico</h1>
+        <h1 className="text-xl font-semibold">Carico</h1>
         <p className="text-muted-foreground">
           {snap.event.status === "conflict"
             ? "L'evento va riparato prima di caricare i pezzi."
@@ -55,7 +55,7 @@ export default async function CaricoPage() {
   return (
     <div className="flex max-w-4xl flex-col gap-6 pb-24 print:pb-0">
       <header className="flex flex-col gap-1 print:hidden">
-        <h1 className="text-2xl font-semibold tracking-tight">Carico per {event.name}</h1>
+        <h1 className="text-xl font-semibold">Carico per {event.name}</h1>
         <p className="max-w-prose text-muted-foreground">
           Indica quanti pezzi porti al mercatino. Restano nel totale di WooCommerce, ma il negozio
           online considera disponibili solo quelli rimasti a casa.
@@ -63,7 +63,7 @@ export default async function CaricoPage() {
       </header>
 
       {snap.testMode ? (
-        <p className="rounded-xl border border-linea bg-muted px-4 py-3 text-sm print:hidden">
+        <p className="rounded-md border border-linea bg-muted px-4 py-3 text-sm print:hidden">
           Modalità test: puoi caricare solo il prodotto di test. Gli altri prodotti sono in sola
           lettura.
         </p>

@@ -30,6 +30,25 @@ const COLORS = [
   { name: "Fumo", hex: "#909097", use: "Bordi e disattivi", className: "bg-fumo" },
 ];
 
+const TYPE_SCALE = [
+  { label: "Totale, 40", className: "text-3xl font-semibold", sample: formatEuro(11250) },
+  { label: "Nome evento, 28", className: "text-2xl font-semibold", sample: "Beauty Garden" },
+  {
+    label: "Titolo pagina, 22",
+    className: "text-xl font-semibold",
+    sample: "Carico per Beauty Garden",
+  },
+  { label: "Sezione, 18", className: "text-lg font-semibold", sample: "Candele di soia" },
+  { label: "Prodotto, 16", className: "text-md font-medium", sample: "Pumpkin Pie" },
+  { label: "Testo, 14", className: "text-base", sample: "Indica quanti pezzi porti al mercatino." },
+  {
+    label: "Secondario, 13",
+    className: "text-sm text-muted-foreground",
+    sample: "Sola lettura in modalità test",
+  },
+  { label: "Dettaglio, 12", className: "text-xs text-muted-foreground", sample: "3 al banco" },
+];
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-4 border-t border-linea pt-6">
@@ -43,7 +62,7 @@ export default function StilePage() {
   return (
     <div className="flex max-w-5xl flex-col gap-10">
       <header className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Stile della cassa</h1>
+        <h1 className="text-xl font-semibold">Stile della cassa</h1>
         <p className="max-w-prose text-muted-foreground">
           Colori, caratteri e componenti di base, presi dal sito cera-persa.it. Tutte le schermate
           della cassa useranno questi elementi.
@@ -54,7 +73,7 @@ export default function StilePage() {
         <div className="flex flex-wrap items-end gap-10">
           <Logo className="h-8 text-antracite" />
           <Logo variant="stacked" className="h-20 text-antracite" />
-          <div className="rounded-xl bg-antracite px-6 py-5">
+          <div className="rounded-md bg-antracite px-6 py-5">
             <Logo className="h-6 text-crema" />
           </div>
           <Logo className="h-6 text-salvia-scura" />
@@ -65,7 +84,7 @@ export default function StilePage() {
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
           {COLORS.map((c) => (
             <li key={c.hex} className="flex items-center gap-3">
-              <span className={`size-12 shrink-0 rounded-xl border border-linea ${c.className}`} />
+              <span className={`size-12 shrink-0 rounded-md border border-linea ${c.className}`} />
               <span className="flex flex-col">
                 <span className="font-medium">{c.name}</span>
                 <span className="text-sm text-muted-foreground">
@@ -78,16 +97,18 @@ export default function StilePage() {
       </Section>
 
       <Section title="Caratteri">
-        <div className="flex flex-col gap-3">
-          <p className="text-3xl font-semibold tracking-tight">Mercatino di Natale a Bergamo</p>
-          <p className="text-xl font-medium">Candele di soia</p>
-          <p className="max-w-prose">
-            Poppins, il carattere del sito, in tre pesi. Le cifre hanno tutte la stessa larghezza,
-            così prezzi e totali restano allineati in colonna.
-          </p>
-          <p className="text-sm text-muted-foreground">Testo secondario per note e dettagli.</p>
-          <p className="text-5xl font-semibold tracking-tight">{formatEuro(11250)}</p>
-        </div>
+        <p className="max-w-prose text-muted-foreground">
+          Poppins, il carattere del sito, in tre pesi: normale per i testi, medio per nomi ed
+          etichette, semibold solo per titoli e totali. Le cifre hanno tutte la stessa larghezza.
+        </p>
+        <dl className="flex flex-col divide-y divide-linea">
+          {TYPE_SCALE.map((t) => (
+            <div key={t.label} className="grid grid-cols-[11rem_1fr] items-baseline gap-4 py-3">
+              <dt className="text-sm text-muted-foreground">{t.label}</dt>
+              <dd className={t.className}>{t.sample}</dd>
+            </div>
+          ))}
+        </dl>
       </Section>
 
       <Section title="Prodotti in cassa">
@@ -131,7 +152,7 @@ export default function StilePage() {
         <div className="flex max-w-2xl flex-col gap-3">
           <div
             role="alert"
-            className="flex items-start gap-3 rounded-xl bg-mattone px-4 py-3 text-white"
+            className="flex items-start gap-3 rounded-md bg-mattone px-4 py-3 text-white"
           >
             <WifiOff aria-hidden className="mt-0.5 size-5 shrink-0" />
             <p>
@@ -141,7 +162,7 @@ export default function StilePage() {
           </div>
           <div
             role="alert"
-            className="flex flex-wrap items-center gap-3 rounded-xl border border-ambra/30 bg-ambra-chiara px-4 py-3"
+            className="flex flex-wrap items-center gap-3 rounded-md border border-ambra/30 bg-ambra-chiara px-4 py-3"
           >
             <TriangleAlert aria-hidden className="size-5 shrink-0 text-ambra" />
             <p className="min-w-0 flex-1">
@@ -156,8 +177,8 @@ export default function StilePage() {
       </Section>
 
       <Section title="Totale">
-        <div className="flex max-w-sm flex-col gap-3 rounded-2xl border border-linea bg-card p-5">
-          <dl className="flex flex-col gap-2 text-[15px]">
+        <div className="flex max-w-sm flex-col gap-3 rounded-lg border border-linea bg-card p-5">
+          <dl className="flex flex-col gap-2 text-base">
             <div className="flex justify-between">
               <dt>2 × Ambra</dt>
               <dd>{formatEuro(4800)}</dd>
@@ -173,7 +194,7 @@ export default function StilePage() {
           </dl>
           <div className="flex items-baseline justify-between border-t border-linea pt-3">
             <span className="font-medium">Totale</span>
-            <span className="text-4xl font-semibold tracking-tight">{formatEuro(6060)}</span>
+            <span className="text-3xl font-semibold">{formatEuro(6060)}</span>
           </div>
           <Button size="xl" className="w-full">
             Conferma vendita

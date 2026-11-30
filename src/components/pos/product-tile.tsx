@@ -59,7 +59,7 @@ export function ProductTile({
       onClick={onSelect}
       disabled={soldOut}
       className={cn(
-        "group flex min-h-36 w-full flex-col justify-between gap-4 rounded-2xl border border-linea bg-card p-4 text-left transition-[border-color,transform]",
+        "group flex min-h-36 w-full flex-col justify-between gap-4 rounded-lg border border-linea bg-card p-4 text-left transition-[border-color,transform]",
         "hover:border-salvia focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.98]",
         "disabled:cursor-not-allowed disabled:bg-muted disabled:active:scale-100",
       )}
@@ -67,13 +67,13 @@ export function ProductTile({
       <span className="flex flex-col gap-1">
         <span
           className={cn(
-            "text-[17px] leading-snug font-medium",
+            "text-md leading-snug font-medium",
             soldOut ? "text-muted-foreground" : "text-foreground",
           )}
         >
           {name}
         </span>
-        <span className="flex items-baseline gap-2 text-[15px]">
+        <span className="flex items-baseline gap-2 text-base">
           <span className={cn(soldOut ? "text-muted-foreground" : "text-foreground")}>
             {formatEuro(priceCents)}
           </span>

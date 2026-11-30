@@ -139,6 +139,12 @@ export function isPosProduct(p: WooProduct, testProductId: number | null, testMo
 
 const collator = new Intl.Collator("it-IT", { sensitivity: "base", numeric: true });
 
+/** "Altri prodotti" (o nessuna categoria) va in fondo all'elenco. */
+const isOtherCategory = (p: PosProduct) => {
+  const name = p.categories[0]?.name;
+  return !name || /^altri/i.test(name);
+};
+
 export function buildCatalog(
   products: WooProduct[],
   opts: { testProductId: number | null; testMode: boolean },
@@ -148,6 +154,7 @@ export function buildCatalog(
     .map((p) => toPosProduct(p, opts.testProductId))
     .sort(
       (a, b) =>
+        Number(isOtherCategory(a)) - Number(isOtherCategory(b)) ||
         collator.compare(a.categories[0]?.name ?? "", b.categories[0]?.name ?? "") ||
         collator.compare(a.name, b.name),
     );

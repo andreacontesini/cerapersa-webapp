@@ -106,6 +106,10 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
+- Affinamento grafico (dopo lo Step 5): scala tipografica unica in `globals.css` (12/13/14/16/18/22/28/40 px, testo base 14), pesi 400/500/600, angoli 4/6/8 px, controlli a 40 px (principali 48–56), barra superiore 56 px; niente più misure arbitrarie nei componenti. Pagina `/stile` aggiornata con la scala
+
+---
+
 ## Step 3 – Protezione accesso ✅
 
 - [x] Pagina di login con una sola password (`APP_PASSWORD`)

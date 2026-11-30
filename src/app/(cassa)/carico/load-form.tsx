@@ -112,7 +112,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
             <Printer aria-hidden />
             Stampa lista
           </Button>
-          <label className="ml-auto flex cursor-pointer items-center gap-2 text-[15px]">
+          <label className="ml-auto flex cursor-pointer items-center gap-2 text-base">
             <input
               type="checkbox"
               checked={showSoldOut}
@@ -126,7 +126,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
         {conflicts.length > 0 ? (
           <div
             role="alert"
-            className="rounded-xl border border-ambra/30 bg-ambra-chiara px-4 py-3 text-[15px]"
+            className="rounded-md border border-ambra/30 bg-ambra-chiara px-4 py-3 text-base"
           >
             <p className="font-semibold">Nel frattempo è cambiata la giacenza di alcuni prodotti</p>
             <ul className="mt-1 list-inside list-disc">
@@ -145,7 +145,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
         {[...groups].map(([category, items]) => (
           <section key={category} className="flex flex-col gap-2">
             <h2 className="text-lg font-semibold">{category}</h2>
-            <div className="overflow-hidden rounded-2xl border border-linea bg-card">
+            <div className="overflow-hidden rounded-lg border border-linea bg-card">
               <div className="hidden grid-cols-[1fr_5rem_5rem_15rem] gap-4 border-b border-linea px-4 py-2 text-sm text-muted-foreground sm:grid">
                 <span>Prodotto</span>
                 <span className="text-right">Totale</span>
@@ -170,7 +170,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
         ))}
 
         {error ? (
-          <p role="alert" className="rounded-xl bg-mattone-chiaro px-4 py-3 text-mattone">
+          <p role="alert" className="rounded-md bg-mattone-chiaro px-4 py-3 text-mattone">
             {error}
           </p>
         ) : null}
@@ -178,7 +178,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-linea bg-crema/95 backdrop-blur-sm print:hidden">
         <div className="flex items-center gap-4 px-4 py-3 sm:px-6">
-          <p className="text-[15px]">
+          <p className="text-base">
             <span className="font-semibold">{summary.pieces} pezzi al banco</span>
             <span className="text-muted-foreground">
               {" "}
@@ -208,7 +208,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
       <div className="hidden print:block">
         <h1 className="text-xl font-semibold">Lista di carico: {eventName}</h1>
         <p className="mb-4 first-letter:uppercase">{eventDate}</p>
-        <table className="w-full border-collapse text-[13px]">
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b text-left">
               <th className="w-8 py-1"></th>

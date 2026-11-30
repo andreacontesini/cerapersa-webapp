@@ -153,3 +153,24 @@ describe("prodotti su cui scrivere l'evento", () => {
     expect(eventWriteTargets(pos, [1228])).toEqual([1228]);
   });
 });
+
+describe("prodotti senza gestione scorte (es. Palo Santo 3pz)", () => {
+  const unmanaged = (meta_data: WooMetaData[] = []) =>
+    toPosProduct(product({ manage_stock: false, stock_quantity: null, meta_data }), null);
+
+  it("non contati: sempre vendibili", () => {
+    const p = unmanaged();
+    expect(p.eventStock).toBeNull();
+    expect(isAlwaysAvailable(p)).toBe(true);
+    expect(isAlwaysAvailable(unmanaged(meta("_cp_event_stock", "")))).toBe(true);
+  });
+
+  it("contati al carico: hanno pezzi al banco e si bloccano a zero", () => {
+    const counted = unmanaged(meta("_cp_event_stock", "4"));
+    expect(counted).toMatchObject({ eventStock: 4, stockTotal: null, stockMismatch: false });
+    expect(isAlwaysAvailable(counted)).toBe(false);
+    const soldOut = unmanaged(meta("_cp_event_stock", "0"));
+    expect(soldOut.eventStock).toBe(0);
+    expect(isAlwaysAvailable(soldOut)).toBe(false);
+  });
+});

@@ -10,7 +10,7 @@ export function ActiveEvent({ event, longDate }: { event: CpEvent; longDate: str
   const stopEditing = useCallback(() => setEditing(false), []);
 
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border border-linea bg-card p-6">
+    <section className="flex flex-col gap-5 rounded-lg border border-linea bg-card p-5">
       {editing ? (
         <EventForm
           mode="edit"
@@ -22,7 +22,7 @@ export function ActiveEvent({ event, longDate }: { event: CpEvent; longDate: str
         <>
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium text-salvia-scura">Evento attivo</p>
-            <h2 className="text-2xl font-semibold tracking-tight">{event.name}</h2>
+            <h2 className="text-2xl font-semibold">{event.name}</h2>
             <p className="text-muted-foreground first-letter:uppercase">{longDate}</p>
           </div>
           <div className="flex flex-wrap gap-3">

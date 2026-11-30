@@ -19,8 +19,8 @@ export default async function EventiPage() {
   } catch (e) {
     return (
       <div className="flex max-w-2xl flex-col gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Eventi</h1>
-        <p role="alert" className="rounded-xl bg-mattone-chiaro px-4 py-3 text-mattone">
+        <h1 className="text-xl font-semibold">Eventi</h1>
+        <p role="alert" className="rounded-md bg-mattone-chiaro px-4 py-3 text-mattone">
           Impossibile leggere l&apos;evento da WooCommerce: {(e as Error).message}
         </p>
       </div>
@@ -31,14 +31,14 @@ export default async function EventiPage() {
   return (
     <div className="flex max-w-2xl flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Eventi</h1>
+        <h1 className="text-xl font-semibold">Eventi</h1>
         <p className="text-muted-foreground">
           Un evento alla volta: il mercatino in cui stai vendendo.
         </p>
       </header>
 
       {testMode ? (
-        <p className="rounded-xl border border-linea bg-muted px-4 py-3 text-sm">
+        <p className="rounded-md border border-linea bg-muted px-4 py-3 text-sm">
           Modalità test: l&apos;evento viene salvato solo sul prodotto di test, gli altri prodotti
           del negozio non vengono toccati.
         </p>
@@ -51,7 +51,7 @@ export default async function EventiPage() {
           events={state.events.map((e) => ({ ...e, longDate: formatEventDate(e.date) }))}
         />
       ) : (
-        <section className="flex flex-col gap-5 rounded-2xl border border-linea bg-card p-6">
+        <section className="flex flex-col gap-5 rounded-lg border border-linea bg-card p-5">
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-semibold">Nuovo evento</h2>
             <p className="text-muted-foreground">

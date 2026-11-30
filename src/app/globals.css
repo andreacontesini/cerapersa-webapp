@@ -38,13 +38,38 @@
   --color-ambra-chiara: var(--cp-ambra-chiara);
   --color-mattone-chiaro: var(--cp-mattone-chiaro);
 
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  /* Angoli: netti, in scala con la gerarchia */
+  --radius-sm: 4px; /* badge */
+  --radius-md: 6px; /* pulsanti, campi */
+  --radius-lg: 8px; /* riquadri, tessere */
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
+  --radius-4xl: 16px;
+
+  /*
+   * Scala tipografica (Poppins è larga: un gradino sotto i valori standard).
+   * Interlinee più ampie per il testo, più strette per titoli e cifre grandi.
+   */
+  --text-xs: 0.75rem; /* 12 */
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.8125rem; /* 13 */
+  --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem; /* 14: testo e controlli */
+  --text-base--line-height: 1.375rem;
+  --text-md: 1rem; /* 16: nomi prodotti, righe importanti */
+  --text-md--line-height: 1.5rem;
+  --text-lg: 1.125rem; /* 18: titoli di sezione */
+  --text-lg--line-height: 1.625rem;
+  --text-xl: 1.375rem; /* 22: titoli di pagina */
+  --text-xl--line-height: 1.75rem;
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: 1.75rem; /* 28: nome evento */
+  --text-2xl--line-height: 2.125rem;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: 2.5rem; /* 40: totali */
+  --text-3xl--line-height: 2.75rem;
+  --text-3xl--letter-spacing: -0.02em;
 }
 
 /*
@@ -84,7 +109,7 @@
   --border: var(--cp-linea);
   --input: #d9d3c8;
   --ring: var(--cp-salvia-scura);
-  --radius: 0.75rem;
+  --radius: 6px;
 }
 
 @layer base {
@@ -92,8 +117,13 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-base text-foreground;
     font-feature-settings: "tnum" 1;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {

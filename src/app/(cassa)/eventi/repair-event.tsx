@@ -10,7 +10,7 @@ export function RepairEvent({ events }: { events: (CpEvent & { longDate: string 
   return (
     <section
       role="alert"
-      className="flex flex-col gap-4 rounded-2xl border border-ambra/30 bg-ambra-chiara p-6"
+      className="flex flex-col gap-4 rounded-lg border border-ambra/30 bg-ambra-chiara p-5"
     >
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">I prodotti riportano eventi diversi</h2>
@@ -23,7 +23,7 @@ export function RepairEvent({ events }: { events: (CpEvent & { longDate: string 
         {events.map((e) => (
           <li
             key={e.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-4 py-3"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-white px-4 py-3"
           >
             <span>
               <span className="font-medium">{e.name}</span>
