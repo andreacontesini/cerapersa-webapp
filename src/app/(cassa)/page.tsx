@@ -1,9 +1,12 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getActiveEventState } from "@/lib/events";
 import { formatEventDate } from "@/lib/time";
 
 export default async function CassaPage() {
+  // Sempre al momento della richiesta: dati e variabili d'ambiente esistono solo a runtime
+  await connection();
   let state;
   try {
     state = await getActiveEventState();

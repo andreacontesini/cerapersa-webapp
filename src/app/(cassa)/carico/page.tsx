@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,8 @@ import { LoadForm } from "./load-form";
 export const metadata: Metadata = { title: "Carico" };
 
 export default async function CaricoPage() {
+  // Sempre al momento della richiesta: dati e variabili d'ambiente esistono solo a runtime
+  await connection();
   const env = getWooEnv();
   let snap;
   try {

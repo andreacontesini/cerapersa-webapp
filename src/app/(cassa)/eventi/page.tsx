@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { getWooEnv } from "@/lib/env";
 import { getActiveEventState } from "@/lib/events";
@@ -10,6 +11,8 @@ import { RepairEvent } from "./repair-event";
 export const metadata: Metadata = { title: "Eventi" };
 
 export default async function EventiPage() {
+  // Sempre al momento della richiesta: dati e variabili d'ambiente esistono solo a runtime
+  await connection();
   let state;
   try {
     state = await getActiveEventState();
