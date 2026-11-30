@@ -19,7 +19,8 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ## Decisioni prese
 
-- [x] **Eventi: nessuno storico.** Serve solo l'evento attivo (id, nome, data). Nessun plugin WordPress: l'evento attivo si salva nei metadati di un **prodotto tecnico** privato e nascosto (`[CASSA] Evento attivo`, virtuale, senza gestione scorte). Alla chiusura l'evento si cancella. Le vendite restano comunque riconoscibili negli ordini tramite `_cp_event_id` / `_cp_event_name`.
+- [x] **Eventi: nessuno storico, nessun prodotto tecnico, nessun plugin.** Serve solo l'evento attivo (id, nome, data), salvato nel metadato `_cp_event` **dei prodotti della cassa**, accanto a `_cp_event_stock`. L'evento attivo è quello presente sui prodotti; alla chiusura i due metadati si svuotano. Le vendite restano riconoscibili negli ordini tramite `_cp_event_id` / `_cp_event_name`.
+- [x] **Niente modalità offline.** L'app funziona sempre online: niente Dexie, niente service worker/PWA, niente coda di sincronizzazione. Senza rete la cassa blocca la vendita con un messaggio chiaro.
 - [x] **Hosting gratuito, non Vercel.** Candidati: **Netlify** (piano gratuito, uso commerciale consentito, supporto nativo a Next.js) e **Cloudflare Workers** con OpenNext (piano gratuito). Si sceglie con un deploy di prova già allo Step 1, non alla fine.
 - [x] **Prezzi IVA inclusa.** Il prezzo mostrato in cassa è quello finale pagato dal cliente. Va verificato allo Step 2 se in WooCommerce il calcolo delle tasse è attivo, perché in quel caso le righe d'ordine via REST vanno inviate al netto di IVA (vedi Step 7).
 - [x] **Nessun documento fiscale.** L'app registra le vendite e non emette scontrini.
@@ -34,14 +35,14 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 - [ ] **Backup** completo del sito live (database + file) prima di qualsiasi test di scrittura
 - [ ] Creare il **prodotto di test**: "TEST CASSA – non acquistare", semplice, gestione scorte attiva (es. 10 pezzi), prezzo IVA inclusa (es. 1 €), visibilità catalogo **nascosta** ma acquistabile (serve per provare il webhook degli ordini online allo Step 9), in una categoria "Test"
-- [ ] Creare il **prodotto tecnico** "[CASSA] Evento attivo": privato, virtuale, senza gestione scorte, non acquistabile (contiene solo i metadati dell'evento)
-- [ ] Annotare gli id dei due prodotti (andranno in `.env.local`)
+- [ ] Annotare l'id del prodotto di test (va in `.env.local`)
+- [ ] Generare le chiavi REST (lettura/scrittura) e salvarle in `.env.local`
 - [ ] Verificare che il sito risponda in HTTPS e che i permalink non siano "semplici" (necessario per `/wp-json`)
 - [ ] Verificare che firewall o plugin di sicurezza (Wordfence, Cloudflare, ecc.) non blocchino le chiamate REST da server esterni
 - [ ] Controllare i ~30 prodotti: tutti **semplici**, con **gestione scorte attiva** e `stock_quantity` corretto; annotare eventuali prodotti variabili o senza gestione scorte
 - [ ] Decidere come trattare i prodotti con backorder (ordini in arretrato) consentiti
 - [ ] Verificare quali email invia WooCommerce alla creazione di un ordine (es. "Nuovo ordine" all'admin) e decidere se disattivarle per gli ordini della cassa
-- **Fatto quando**: backup fatto, prodotto di test e prodotto tecnico creati, catalogo verificato.
+- **Fatto quando**: backup fatto, prodotto di test creato, chiavi in `.env.local`, catalogo verificato.
 
 ---
 
@@ -53,26 +54,26 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [x] Repository GitHub collegato
 - [x] Commit e push
 - [ ] 🆕 Leggere le guide in `node_modules/next/dist/docs/`: questa versione di Next.js (16) ha cambiamenti incompatibili con le precedenti (es. `middleware.ts` diventa `proxy.ts`)
-- [ ] 🆕 Impostare **Vitest** per i test unitari della logica di business (sconti, giacenze, coda offline)
+- [ ] 🆕 Impostare **Vitest** per i test unitari della logica di business (sconti, giacenze, IVA)
 - [ ] 🆕 GitHub Actions: lint, typecheck, test e build a ogni push
 - [ ] 🆕 Validazione delle variabili d'ambiente all'avvio (es. con Zod) con errore chiaro se ne manca una
 - [ ] 🆕 Fuso orario fisso `Europe/Rome` per date di eventi e ordini
-- [ ] 🆕 **Deploy di prova** dello scheletro su Netlify e su Cloudflare (gratuiti): scegliere l'hosting ora, per scoprire subito eventuali incompatibilità con Next 16 (dimensione del bundle, limiti del piano gratuito, service worker)
+- [ ] 🆕 **Deploy di prova** dello scheletro su Netlify e su Cloudflare (gratuiti): scegliere l'hosting ora, per scoprire subito eventuali incompatibilità con Next 16 (dimensione del bundle, limiti del piano gratuito)
 - [ ] Commit e push
 
 ---
 
 ## Step 2 – Connessione a WooCommerce
 
-- [ ] Generare le chiavi REST (lettura e scrittura) sul sito live e salvarle in `.env.local`
+- [ ] Verificare la connessione con una sola lettura (nessuna scrittura)
 - [ ] Client WooCommerce lato server con fetch tipizzato (`src/lib/woo/`), con `import "server-only"`
-- [ ] 🆕 **Protezione del live**: ogni scrittura (prodotti e ordini) passa da un controllo che, se `WOO_WRITE_ALLOWLIST` è impostata, blocca le modifiche a prodotti non elencati. In sviluppo contiene solo il prodotto di test e il prodotto tecnico; in produzione resta vuota
+- [ ] 🆕 **Protezione del live**: ogni scrittura (prodotti e ordini) passa da un controllo che, se `WOO_WRITE_ALLOWLIST` è impostata, blocca le modifiche a prodotti non elencati. In sviluppo contiene solo il prodotto di test; in produzione resta vuota
 - [ ] 🆕 Leggere le impostazioni tasse di WooCommerce (`/settings/general` e `/settings/tax`): calcolo tasse attivo sì/no, prezzi IVA inclusa, aliquota; salvarle per lo Step 7
 - [ ] 🆕 Gestione errori del client: timeout, nuovi tentativi su errori di rete o 5xx, messaggi di errore leggibili
 - [ ] 🆕 Paginazione (`per_page=100`) per non perdere prodotti
-- [ ] 🆕 Tipi TypeScript per Product, Order, LineItem e MetaData, con lettura sicura di `_cp_event_stock` (assente → 0)
+- [ ] 🆕 Tipi TypeScript per Product, Order, LineItem e MetaData, con lettura sicura di `_cp_event_stock` (assente → 0) e `_cp_event` (assente → nessun evento)
 - [ ] Endpoint `GET /api/products`: prodotti, prezzi, stock totale, giacenza evento, giacenza casa calcolata, categorie, immagine
-- [ ] 🆕 Filtrare i prodotti non adatti alla cassa (non pubblicati, senza gestione scorte, variabili) o segnalarli; escludere sempre il prodotto tecnico; il prodotto di test compare solo in sviluppo
+- [ ] 🆕 Filtrare i prodotti non adatti alla cassa (non pubblicati, senza gestione scorte, variabili) o segnalarli; il prodotto di test compare solo in sviluppo
 - [ ] 🆕 Verificare con un test reale che WooCommerce **accetti e restituisca** i metadati che iniziano con `_` (es. `_cp_event_stock`) via REST
 - [ ] 🆕 Test unitari: calcolo giacenza casa = totale − evento (mai negativa)
 - [ ] Commit e push
@@ -87,9 +88,9 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] Protezione di tutte le pagine e le API (in Next 16 tramite `proxy.ts`, verificare nella documentazione)
 - [ ] 🆕 Confronto della password in tempo costante (`timingSafeEqual`)
 - [ ] 🆕 Limite ai tentativi di login sbagliati (rallentamento progressivo)
-- [ ] 🆕 Sessione lunga (es. 30 giorni): la cassa non deve chiedere il login a metà mercatino, magari senza rete
+- [ ] 🆕 Sessione lunga (es. 30 giorni): la cassa non deve chiedere il login a metà mercatino
 - [ ] 🆕 Pulsante Logout
-- [ ] 🆕 Escludere dalla protezione: `/login`, il webhook (protetto dalla firma), manifest e service worker
+- [ ] 🆕 Escludere dalla protezione: `/login`, il webhook (protetto dalla firma)
 - [ ] Commit e push
 - **Fatto quando**: senza login non si vede nessuna pagina e nessuna API risponde (401).
 
@@ -98,9 +99,10 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 ## Step 4 – Gestione eventi
 
 - [ ] Pagina Eventi: creare un evento (nome, data) e impostarlo come attivo
-- [ ] Salvare l'evento attivo su WooCommerce nei metadati del prodotto tecnico (`_cp_active_event` = `{ id, name, date }`, id generato come UUID)
+- [ ] Salvare l'evento attivo su WooCommerce: metadato `_cp_event` = `{ id, name, date }` scritto con un batch update su tutti i prodotti della cassa (id generato come UUID)
+- [ ] 🆕 Lettura dell'evento attivo dai prodotti; se i prodotti riportano eventi diversi (salvataggio interrotto) mostrare un avviso e permettere di ripararlo
 - [ ] 🆕 Un solo evento attivo alla volta: non se ne crea un altro finché quello corrente non è chiuso (Step 5)
-- [ ] 🆕 Nessuno storico degli eventi: alla chiusura il metadato si svuota
+- [ ] 🆕 Nessuno storico degli eventi: alla chiusura `_cp_event` si svuota
 - [ ] 🆕 Nome dell'evento attivo sempre visibile nell'intestazione della cassa; senza evento attivo la cassa invita a crearne uno
 - [ ] Commit e push
 
@@ -115,9 +117,9 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] 🆕 Scorciatoie: "porta tutto", "azzera", +/−
 - [ ] 🆕 Stampa o esportazione della lista di carico (cosa mettere negli scatoloni)
 - [ ] Pulsante "Chiudi evento" che azzera tutte le giacenze evento (WooCommerce resta invariato)
-- [ ] 🆕 "Chiudi evento" con conferma e **bloccato** se ci sono vendite offline non sincronizzate o avvisi non gestiti
+- [ ] 🆕 "Chiudi evento" con conferma e **bloccato** se ci sono avvisi di ordini online non gestiti
 - [ ] 🆕 Prima di azzerare, mostrare la lista del rimanente da riportare a casa
-- [ ] 🆕 "Chiudi evento" svuota anche l'evento attivo nel prodotto tecnico
+- [ ] 🆕 "Chiudi evento" svuota anche `_cp_event` su tutti i prodotti, nello stesso batch
 - [ ] Commit e push
 
 ---
@@ -136,6 +138,8 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] 🆕 Contanti: calcolo del resto (importo ricevuto → resto da dare)
 - [ ] 🆕 SumUp: mostrare in grande l'importo da battere sul telefono, con conferma "pagamento riuscito"
 - [ ] 🆕 Ricerca rapida per nome prodotto
+- [ ] 🆕 Controllo connessione: senza rete (o con WooCommerce irraggiungibile) banner rosso e pulsante "Conferma vendita" disattivato
+- [ ] 🆕 Giacenze aggiornate dal server dopo ogni vendita e a intervalli regolari
 - [ ] 🆕 Layout pensato per il Mac (schermo del portatile), pulsanti grandi, utilizzabile anche con il trackpad
 - [ ] Commit e push
 
@@ -147,7 +151,8 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] 🆕 Metodo di pagamento WooCommerce coerente (`payment_method` / `payment_method_title`: "Contanti" o "SumUp") e `set_paid: true`
 - [ ] 🆕 Verificare che la creazione dell'ordine completato **scali davvero** `stock_quantity` in WooCommerce (e una sola volta)
 - [ ] 🆕 IVA: i prezzi sono IVA inclusa. Se in WooCommerce il calcolo tasse è attivo, le righe REST vanno inviate **al netto** (`lordo / (1 + aliquota)`) e WooCommerce aggiunge l'IVA; verificare che il totale dell'ordine coincida **al centesimo** con quello mostrato in cassa (test sugli arrotondamenti con sconti). Se il calcolo tasse è disattivo, si invia il lordo
-- [ ] 🆕 Id idempotente (`_cp_client_id`, UUID generato nel client) **fin da subito**, prima di cercare un ordine esistente con lo stesso id
+- [ ] 🆕 Id idempotente (`_cp_client_id`, UUID generato nel client): contro doppio clic e nuovi tentativi dopo un errore di rete, prima di creare l'ordine si cerca se esiste già
+- [ ] 🆕 Pulsante disattivato durante l'invio; in caso di errore il carrello resta intatto e si può ritentare
 - [ ] 🆕 Rileggere la giacenza evento lato server prima di confermare (se nel frattempo è arrivato un ordine online)
 - [ ] Scalare la giacenza evento dei prodotti venduti
 - [ ] 🆕 Errore a metà (ordine creato ma giacenza evento non aggiornata): ritentare e registrare l'incongruenza, non creare un secondo ordine
@@ -157,21 +162,9 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 8 – Offline
+## ~~Step 8 – Offline~~ (rimosso)
 
-- [ ] Cache del catalogo in Dexie, aggiornata a ogni apertura
-- [ ] 🆕 Giacenze locali scalate subito a ogni vendita (anche offline) per non vendere due volte l'ultimo pezzo
-- [ ] Coda degli ordini in Dexie quando manca la rete, con id idempotente
-- [ ] Sincronizzazione automatica al ritorno della rete
-- [ ] 🆕 Sincronizzazione in ordine cronologico, una vendita alla volta, con nuovi tentativi a intervalli crescenti
-- [ ] 🆕 Conflitti dopo la sincronizzazione (giacenza ormai insufficiente per un ordine online arrivato nel frattempo): l'ordine si registra comunque (la merce è già venduta) e la cassa mostra un avviso
-- [ ] 🆕 Data e ora reali della vendita salvate nell'ordine (non l'ora della sincronizzazione)
-- [ ] Indicatore di stato (online o offline, vendite in attesa)
-- [ ] 🆕 Pagina o pannello "Vendite in attesa", con possibilità di forzare l'invio
-- [ ] Service worker con Serwist e manifest PWA (icone, nome, colori)
-- [ ] ⚠️🆕 Verificare la compatibilità di Serwist con Turbopack (Next 16); se necessario usare la build con webpack per il service worker
-- [ ] 🆕 Test: aprire la cassa senza rete dopo averla installata come app, vendere, riconnettere e verificare che non ci siano doppioni
-- [ ] Commit e push
+Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione è allo Step 6, la protezione dai doppioni allo Step 7.
 
 ---
 
@@ -200,7 +193,6 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] Annullamento: ordine annullato su WooCommerce e giacenza evento ripristinata
 - [ ] 🆕 Verificare che l'annullamento su WooCommerce **ripristini** `stock_quantity` automaticamente (e una sola volta)
 - [ ] 🆕 Conferma prima di annullare; un ordine già annullato non si può annullare di nuovo
-- [ ] 🆕 Annullamento di una vendita ancora in coda offline (si toglie dalla coda, nessuna chiamata a WooCommerce)
 - [ ] 🆕 Valutare "modifica metodo di pagamento" per correggere un errore (contanti ↔ SumUp) senza annullare la vendita
 - [ ] Commit e push
 
@@ -225,8 +217,8 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] Deploy sull'hosting gratuito scelto allo Step 1 (Netlify o Cloudflare) con le variabili d'ambiente (`SESSION_SECRET` nuovo, `WOO_WRITE_ALLOWLIST` vuota)
 - [ ] 🆕 Generare nuove chiavi REST dedicate alla produzione, diverse da quelle usate in sviluppo
 - [ ] Configurare il webhook WooCommerce con l'URL di produzione e il segreto
-- [ ] 🆕 Installare l'app come PWA sul Mac e verificare l'apertura offline
-- [ ] Test completo con un evento di prova: carico → vendita contanti → vendita SumUp con sconto → vendita offline → ordine online con avviso → annullamento → riepilogo → chiusura evento
+- [ ] 🆕 Aggiungere la cassa ai preferiti del browser sul Mac e verificare il login
+- [ ] Test completo con un evento di prova: carico → vendita contanti → vendita SumUp con sconto → ordine online con avviso → annullamento → riepilogo → chiusura evento
 - [ ] 🆕 Annullare/eliminare gli ordini di prova e ricontrollare che le giacenze di produzione siano corrette
 - [ ] Commit, push e tag `v1.0`
 
@@ -235,8 +227,8 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 ## Step 13 – Manutenzione e documentazione 🆕
 
 - [ ] Manuale d'uso breve (1 pagina): cosa fare prima, durante e dopo un mercatino
-- [ ] Procedura di emergenza: cosa fare se l'app non funziona al banco (annotare a mano, poi inserire dopo)
-- [ ] Logging degli errori lato server (log di Vercel o servizio tipo Sentry)
+- [ ] Procedura di emergenza: cosa fare se manca la rete o l'app non funziona al banco (hotspot dal telefono; altrimenti annotare a mano e inserire le vendite appena torna la rete)
+- [ ] Logging degli errori lato server (log dell'hosting o servizio tipo Sentry)
 - [ ] Rotazione delle chiavi REST e della password: dove cambiarle
 - [ ] Aggiornare il README con lo stato finale e il funzionamento
 

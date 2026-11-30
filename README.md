@@ -7,10 +7,10 @@ e scala la giacenza in tempo reale; i pagamenti con carta si battono a mano nell
 ## Stack
 
 - Next.js (App Router, TypeScript), Tailwind CSS, shadcn/ui
-- Zustand (carrello), Dexie/IndexedDB (catalogo in cache e coda offline)
-- Serwist (service worker / PWA)
+- Zustand (carrello)
 - WooCommerce REST API v3, chiamata solo lato server
 - Nessun database esterno: i dati degli eventi vivono su WooCommerce
+- Sempre online: nessuna modalità offline
 
 ## Avvio in locale
 
@@ -52,7 +52,6 @@ src/
   components/ui/    # componenti shadcn/ui
   components/pos/   # componenti della cassa
   lib/woo/          # client WooCommerce (solo server)
-  lib/db/           # Dexie: catalogo in cache e coda offline
   stores/           # store Zustand (carrello)
   hooks/            # hook React
   types/            # tipi condivisi
@@ -63,6 +62,7 @@ src/
 - **Giacenza totale**: `stock_quantity` (casa + evento)
 - **Giacenza evento**: metadato prodotto `_cp_event_stock`
 - **Giacenza casa**: totale − evento (calcolata)
+- **Evento attivo**: metadato prodotto `_cp_event` (`{ id, name, date }`)
 - **Metadati ordine**: `_cp_event_id`, `_cp_event_name`, `_cp_payment` (`contanti` | `sumup`), `_cp_source = pos`
 
 ## Roadmap
@@ -74,8 +74,8 @@ src/
 5. Giacenza evento
 6. Interfaccia cassa
 7. Creazione ordine
-8. Offline (Dexie + Serwist)
+8. ~~Offline~~ (rimosso)
 9. Ordini online durante l'evento (webhook)
 10. Storico e annullamento
 11. Riepilogo evento
-12. Deploy su Vercel
+12. Deploy (Netlify o Cloudflare, piano gratuito)
