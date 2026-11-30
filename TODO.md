@@ -34,13 +34,13 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 ## Step 0 – Prerequisiti WooCommerce 🆕
 
 - [x] **Backup** completo del sito live
-- [x] Creare il **prodotto di test**: #1228 "Prodotto di test cassa" (semplice, scorte attive, in saldo 18 € / 32 €, stato privato)
+- [x] Creare il **prodotto di test**: #1228 "Prodotto di test cassa" (semplice, scorte attive, in saldo 18 € / 32 €, pubblicato con visibilità catalogo **nascosta**: acquistabile online solo con il link diretto)
 - [x] Annotare l'id del prodotto di test in `.env.local`
 - [x] Generare le chiavi REST (lettura/scrittura) e salvarle in `.env.local`
 - [x] Verificare HTTPS e `/wp-json` raggiungibile; **l'URL va scritto con `www`** (`https://www.cera-persa.it`): senza, il redirect fa perdere le credenziali
 - [x] Verificare che firewall o plugin di sicurezza non blocchino le chiamate REST
-- [x] Controllare il catalogo: 41 prodotti, tutti semplici; 31 pubblicati, 9 in bozza, 1 privato (test); nessun backorder
-- [x] Prodotti senza gestione scorte: solo **Palo Santo (3pz)** #964 → **sempre vendibile**, non scala nessuna giacenza
+- [x] Controllare il catalogo: 41 prodotti, tutti semplici; 31 pubblicati, 9 in bozza, più il prodotto di test; nessun backorder
+- [x] **Regola generale: i prodotti senza gestione scorte sono sempre vendibili** in cassa e non scalano nessuna giacenza (oggi è solo Palo Santo 3pz #964)
 - [x] Giacenze a 0 su 27 prodotti pubblicati: confermate come corrette (prodotti esauriti, non disponibili in cassa)
 - [x] **Tasse disattivate** in WooCommerce (`calc_taxes = no`): le righe si inviano col prezzo finale, nessuno scorporo IVA
 - [x] Email "Nuovo ordine" all'admin attiva → **da bloccare solo per gli ordini della cassa** (Step 7)
@@ -74,7 +74,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] 🆕 Paginazione (`per_page=100`) per non perdere prodotti
 - [ ] 🆕 Tipi TypeScript per Product, Order, LineItem e MetaData, con lettura sicura di `_cp_event_stock` (assente → 0) e `_cp_event` (assente → nessun evento)
 - [ ] Endpoint `GET /api/products`: prodotti, prezzi, stock totale, giacenza evento, giacenza casa calcolata, categorie, immagine
-- [ ] 🆕 Prodotti in cassa: solo quelli **pubblicati** (le bozze no); il prodotto di test (privato) solo in sviluppo; i prodotti senza gestione scorte (Palo Santo 3pz) sono **sempre vendibili** e senza giacenza evento
+- [ ] 🆕 Prodotti in cassa: solo quelli **pubblicati** (le bozze no); il prodotto di test compare solo in sviluppo ed è **escluso in produzione** tramite `WOO_TEST_PRODUCT_ID` (è pubblicato, quindi non basta filtrare per stato); i prodotti senza gestione scorte sono **sempre vendibili**, senza giacenza evento
 - [ ] 🆕 Decodificare le entità HTML nei nomi (es. `Bergamot &amp; Pepper`)
 - [ ] 🆕 Verificare con un test reale che WooCommerce **accetti e restituisca** i metadati che iniziano con `_` (es. `_cp_event_stock`) via REST
 - [ ] 🆕 Test unitari: calcolo giacenza casa = totale − evento (mai negativa)
@@ -175,7 +175,7 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ## Step 9 – Ordini online durante l'evento
 
-- [ ] ⚠️🆕 Per provare il webhook il prodotto di test deve essere acquistabile online: portarlo da "privato" a "pubblicato" con visibilità catalogo "nascosto" (e riportarlo a privato dopo)
+- [ ] 🆕 Prova del webhook con un ordine online del prodotto di test (già pubblicato e nascosto, acquistabile dal link diretto)
 - [ ] Webhook WooCommerce `order.created` verso `/api/webhooks/woo`, con verifica della firma HMAC (`X-WC-Webhook-Signature`)
 - [ ] Ignorare gli ordini con `_cp_source = pos`
 - [ ] ⚠️🆕 Valutare se ascoltare anche `order.updated`: un ordine online appena creato può essere "in attesa di pagamento" e poi fallire o essere annullato
