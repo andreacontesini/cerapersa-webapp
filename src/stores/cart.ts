@@ -9,6 +9,8 @@ interface CartState {
   payment: PaymentMethod | null;
   cashReceivedCents: number | null;
   sumupConfirmed: boolean;
+  /** Email del cliente (facoltativa), per agganciare la vendita su WooCommerce */
+  customerEmail: string;
 
   bindEvent: (eventId: string) => void;
   add: (p: { id: number; name: string; priceCents: number }) => void;
@@ -19,6 +21,7 @@ interface CartState {
   setPayment: (payment: PaymentMethod) => void;
   setCashReceived: (cents: number | null) => void;
   setSumupConfirmed: (ok: boolean) => void;
+  setCustomerEmail: (email: string) => void;
   clear: () => void;
 }
 
@@ -27,6 +30,7 @@ const empty = {
   payment: null,
   cashReceivedCents: null,
   sumupConfirmed: false,
+  customerEmail: "",
 };
 
 /** Ogni modifica alle righe cambia il totale: la conferma SumUp va rifatta. */
@@ -78,6 +82,7 @@ export const useCart = create<CartState>()(
       setPayment: (payment) => set({ payment, sumupConfirmed: false }),
       setCashReceived: (cashReceivedCents) => set({ cashReceivedCents }),
       setSumupConfirmed: (sumupConfirmed) => set({ sumupConfirmed }),
+      setCustomerEmail: (customerEmail) => set({ customerEmail }),
       clear: () => set(empty),
     }),
     {
@@ -91,6 +96,7 @@ export const useCart = create<CartState>()(
         lines: s.lines,
         payment: s.payment,
         cashReceivedCents: s.cashReceivedCents,
+        customerEmail: s.customerEmail,
       }),
     },
   ),

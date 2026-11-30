@@ -81,21 +81,15 @@ export function changeDue(totalCents: number, receivedCents: number | null): num
   return receivedCents - totalCents;
 }
 
-/** Importo massimo proposto tra le cifre rapide dei contanti. */
-const QUICK_CASH_MAX = 10000;
+/** Tagli interi proposti per i contanti: 20, 30, 40 … 100 €. */
+const QUICK_CASH_CUTS = [2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000];
 
 /**
- * Cifre che il cliente potrebbe dare, oltre all'importo esatto: arrotondamenti
- * all'euro, ai 5 e ai 10 euro superiori e banconote da 20, 50 e 100. Solo importi
- * maggiori del totale e fino a 100 €, senza doppioni, in ordine crescente.
+ * Cifre che il cliente potrebbe dare: i tagli interi da 20 a 100 € maggiori del totale.
+ * Per gli altri importi c'è il pulsante "Esatto" o il campo libero.
  */
 export function quickCashOptions(totalCents: number): number[] {
-  const ceilTo = (step: number) => Math.ceil(totalCents / step) * step;
-  const candidates = [ceilTo(100), ceilTo(500), ceilTo(1000), 2000, 5000, 10000];
-  return [...new Set(candidates)]
-    .filter((c) => c > totalCents && c <= QUICK_CASH_MAX)
-    .sort((x, y) => x - y)
-    .slice(0, 5);
+  return QUICK_CASH_CUTS.filter((c) => c > totalCents);
 }
 
 /**
@@ -132,6 +126,15 @@ export function reconcileCart(
   return { lines: next, changed };
 }
 
+/** Email del cliente normalizzata (spazi tolti, minuscole). */
+export const normalizeEmail = (email: string): string => email.trim().toLowerCase();
+
+/** Controllo pratico del formato email (la verifica vera la fa WooCommerce). */
+export function isValidEmail(email: string): boolean {
+  const e = normalizeEmail(email);
+  return e.length <= 254 && /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(e);
+}
+
 /** Si può confermare la vendita? Restituisce il motivo se no. */
 export function checkoutBlocker(opts: {
   lines: CartLine[];
@@ -139,10 +142,15 @@ export function checkoutBlocker(opts: {
   cashReceivedCents: number | null;
   sumupConfirmed: boolean;
   online: boolean;
+  /** Email del cliente: facoltativa, ma se c'è deve essere valida */
+  customerEmail?: string;
 }): string | null {
   const { total } = cartTotals(opts.lines);
   if (opts.lines.length === 0) return "Il carrello è vuoto.";
   if (!opts.online) return "Senza connessione non si possono registrare vendite.";
+  if (opts.customerEmail && opts.customerEmail.trim() && !isValidEmail(opts.customerEmail)) {
+    return "L'email del cliente non è valida: correggila o lasciala vuota.";
+  }
   if (!opts.payment) return "Scegli il metodo di pagamento.";
   if (
     opts.payment === "contanti" &&

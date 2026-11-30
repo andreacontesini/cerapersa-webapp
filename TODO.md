@@ -203,7 +203,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
   - Griglia: solo prodotti al banco o sempre disponibili (interruttore per gli altri), filtri per categoria, ricerca (Invio aggiunge se c'è un solo risultato)
   - Carrello salvato nel browser e legato all'evento: se l'evento cambia si svuota; se le giacenze scendono si adegua e avvisa
   - Sconto per riga: % intera 1-100 o importo in euro sulla riga; calcoli in centesimi
-  - Contanti: importo facoltativo, cifre rapide (esatto, arrotondamenti a 1/5/10 € e banconote da 20/50/100, mai oltre 100 €), resto; SumUp: importo da battere e conferma obbligatoria
+  - Contanti: importo facoltativo, cifre rapide ("Esatto" e tagli interi 20, 30 … 100 € maggiori del totale), resto; SumUp: importo da battere e conferma obbligatoria
   - Totale del carrello a 26 px
   - "Conferma vendita" pronta ma la creazione dell'ordine è allo Step 7
   - Grafica rivista insieme: scala 12/13/14/15/17/20/26/36 px, elementi secondari più piccoli, barra in alto 48 px, pulsanti con leggera profondità e controllo a segmenti
@@ -214,6 +214,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 - [ ] Server action che crea l'ordine **completato** con righe, sconti (`total` < `subtotal`) e metadati `_cp_event_id`, `_cp_event_name`, `_cp_payment`, `_cp_source=pos`
 - [ ] 🆕 Colonna **Origine** dell'elenco ordini WooCommerce: impostare i metadati di attribuzione `_wc_order_attribution_source_type = utm` e `_wc_order_attribution_utm_source = "Evento: <nome evento>"`, così l'ordine mostra il mercatino. Verificare con il prodotto di test che WooCommerce li accetti via REST; in caso contrario il nome resta in `_cp_event_name` e in una nota dell'ordine
+- [ ] 🆕 **Email del cliente** (facoltativa, già raccolta in cassa): salvarla in `billing.email`; cercare il cliente per email (`GET /customers?email=`) e, se esiste, impostare `customer_id` così l'ordine compare nel suo account. **Nessuna email al cliente**: verificare che l'email "Ordine completato" non parta; se via REST non è evitabile, proporre lo snippet PHP (filtro `woocommerce_email_enabled_customer_completed_order` sugli ordini `_cp_source = pos`) prima di installarlo
 - [ ] 🆕 Metodo di pagamento WooCommerce coerente (`payment_method` / `payment_method_title`: "Contanti" o "SumUp") e `set_paid: true`
 - [ ] 🆕 Verificare che la creazione dell'ordine completato **scali davvero** `stock_quantity` in WooCommerce (e una sola volta)
 - [ ] 🆕 IVA: tasse disattivate in WooCommerce → righe inviate col prezzo finale; verificare che il totale dell'ordine coincida **al centesimo** con quello della cassa (anche con sconti)

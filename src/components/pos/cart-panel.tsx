@@ -15,6 +15,7 @@ import {
   lineTotal,
   quickCashOptions,
   remainingToAdd,
+  isValidEmail,
   validateDiscount,
   type CartLine,
   type Discount,
@@ -39,6 +40,7 @@ export function CartPanel({
     cashReceivedCents: cart.cashReceivedCents,
     sumupConfirmed: cart.sumupConfirmed,
     online: canSell,
+    customerEmail: cart.customerEmail,
   });
 
   return (
@@ -90,6 +92,8 @@ export function CartPanel({
           <span className="text-sm text-muted-foreground">Totale</span>
           <span className="text-2xl font-semibold">{formatEuro(totals.total)}</span>
         </div>
+
+        {cart.lines.length > 0 ? <CustomerEmail /> : null}
 
         <Segmented
           label="Metodo di pagamento"
@@ -341,7 +345,7 @@ function CashBox({ total }: { total: number }) {
           setCashReceived(parseEuroInput(e.target.value));
         }}
       />
-      <div className="grid grid-cols-3 gap-1">
+      <div className="grid grid-cols-5 gap-1">
         <Button type="button" variant="outline" size="xs" onClick={() => pick(total)}>
           Esatto
         </Button>
@@ -381,6 +385,42 @@ function SumupBox({ total }: { total: number }) {
         />
         Pagamento riuscito su SumUp
       </label>
+    </div>
+  );
+}
+
+function CustomerEmail() {
+  const { customerEmail, setCustomerEmail } = useCart();
+  const [touched, setTouched] = useState(false);
+  const invalid = customerEmail.trim() !== "" && !isValidEmail(customerEmail);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="customer-email" className="text-xs font-medium">
+        Email cliente <span className="font-normal text-muted-foreground">(facoltativa)</span>
+      </label>
+      <Input
+        id="customer-email"
+        type="email"
+        inputMode="email"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={customerEmail}
+        placeholder="nome@esempio.it"
+        aria-invalid={invalid && touched ? true : undefined}
+        aria-describedby="customer-email-hint"
+        onChange={(e) => setCustomerEmail(e.target.value)}
+        onBlur={() => setTouched(true)}
+        className="h-8 text-sm"
+      />
+      <p
+        id="customer-email-hint"
+        className={cn("text-xs", invalid && touched ? "text-mattone" : "text-muted-foreground")}
+      >
+        {invalid && touched
+          ? "Indirizzo non valido: correggilo o lascialo vuoto."
+          : "Collega la vendita al cliente su WooCommerce. Non riceve email."}
+      </p>
     </div>
   );
 }

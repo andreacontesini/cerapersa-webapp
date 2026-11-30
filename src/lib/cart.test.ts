@@ -3,6 +3,8 @@ import {
   cartTotals,
   changeDue,
   checkoutBlocker,
+  isValidEmail,
+  normalizeEmail,
   lineDiscountCents,
   lineTotal,
   quickCashOptions,
@@ -90,17 +92,11 @@ describe("contanti e resto", () => {
     expect(changeDue(6060, null)).toBeNull();
   });
 
-  it("propone le cifre che il cliente potrebbe dare, fino a 100 €", () => {
-    // 37,40 → 38, 40, 50, 100
-    expect(quickCashOptions(3740)).toEqual([3800, 4000, 5000, 10000]);
-    // 81,00 → 85, 90, 100
-    expect(quickCashOptions(8100)).toEqual([8500, 9000, 10000]);
-    // 18,00 → 20, 50, 100 (18 è l'importo esatto)
-    expect(quickCashOptions(1800)).toEqual([2000, 5000, 10000]);
-    // 5,00 → 10, 20, 50, 100
-    expect(quickCashOptions(500)).toEqual([1000, 2000, 5000, 10000]);
-    // 3,20 → 4, 5, 10, 20, 50 (massimo 5 proposte)
-    expect(quickCashOptions(320)).toEqual([400, 500, 1000, 2000, 5000]);
+  it("propone i tagli interi da 20 a 100 € maggiori del totale", () => {
+    expect(quickCashOptions(3740)).toEqual([4000, 5000, 6000, 7000, 8000, 9000, 10000]);
+    expect(quickCashOptions(8100)).toEqual([9000, 10000]);
+    expect(quickCashOptions(2000)).toEqual([3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]);
+    expect(quickCashOptions(500)).toEqual([2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]);
   });
 
   it("niente proposte oltre i 100 €", () => {
@@ -159,5 +155,39 @@ describe("conferma della vendita", () => {
     expect(checkoutBlocker({ ...base, cashReceivedCents: 2000 })).toMatch(/non bastano/);
     expect(checkoutBlocker({ ...base, payment: "sumup" })).toMatch(/SumUp/);
     expect(checkoutBlocker({ ...base, payment: "sumup", sumupConfirmed: true })).toBeNull();
+  });
+});
+
+describe("email del cliente", () => {
+  it("riconosce indirizzi validi e li normalizza", () => {
+    expect(isValidEmail("Giulia.Rossi@Example.it ")).toBe(true);
+    expect(normalizeEmail("  Giulia.Rossi@Example.IT ")).toBe("giulia.rossi@example.it");
+    expect(isValidEmail("nome+mercatino@gmail.com")).toBe(true);
+  });
+  it("rifiuta indirizzi incompleti", () => {
+    for (const bad of [
+      "",
+      "giulia",
+      "giulia@",
+      "giulia@gmail",
+      "@gmail.com",
+      "giu lia@gmail.com",
+      "giulia@gmail..com",
+    ]) {
+      expect(isValidEmail(bad)).toBe(false);
+    }
+  });
+  it("è facoltativa ma, se scritta, deve essere valida", () => {
+    const base = {
+      lines: [line()],
+      payment: "contanti" as const,
+      cashReceivedCents: null,
+      sumupConfirmed: false,
+      online: true,
+    };
+    expect(checkoutBlocker({ ...base, customerEmail: "" })).toBeNull();
+    expect(checkoutBlocker({ ...base, customerEmail: "   " })).toBeNull();
+    expect(checkoutBlocker({ ...base, customerEmail: "giulia@gmail.com" })).toBeNull();
+    expect(checkoutBlocker({ ...base, customerEmail: "giulia@" })).toMatch(/email/);
   });
 });
