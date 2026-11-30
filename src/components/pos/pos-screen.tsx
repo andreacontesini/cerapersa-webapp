@@ -126,7 +126,12 @@ export function PosScreen({
         </div>
       </div>
       {hydrated ? (
-        <CartPanel stockOf={(id) => stockMap.get(id) ?? null} canSell={canSell} />
+        <CartPanel
+          eventId={event.id}
+          stockOf={(id) => stockMap.get(id) ?? null}
+          canSell={canSell}
+          onSold={() => void refresh()}
+        />
       ) : (
         <aside className="border-l border-linea bg-card" aria-busy />
       )}

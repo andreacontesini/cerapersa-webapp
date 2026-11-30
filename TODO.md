@@ -20,6 +20,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 ## Decisioni prese
 
 - [x] **Eventi: nessuno storico, nessun prodotto tecnico, nessun plugin.** Serve solo l'evento attivo (id, nome, data), salvato nel metadato `_cp_event` **dei prodotti della cassa**, accanto a `_cp_event_stock`. L'evento attivo è quello presente sui prodotti; alla chiusura i due metadati si svuotano. Le vendite restano riconoscibili negli ordini tramite `_cp_event_id` / `_cp_event_name`.
+- [x] **Niente ordini WooCommerce per le vendite della cassa** (decisione allo Step 7). Ogni vendita aggiorna direttamente su WooCommerce la giacenza totale (`stock_quantity`) e i pezzi al banco (`_cp_event_stock`) con un solo batch, e viene registrata in un database **Cloudflare D1** (gratuito, stesso account): righe, sconti, pagamento, evento, email del cliente. Conseguenze accettate: le vendite del mercatino non compaiono nei report/ordini di WooCommerce né negli account dei clienti; storico, annullamento e riepilogo leggono da D1
 - [x] **Niente modalità offline.** L'app funziona sempre online: niente Dexie, niente service worker/PWA, niente coda di sincronizzazione. Senza rete la cassa blocca la vendita con un messaggio chiaro.
 - [x] **Hosting gratuito, non Vercel.** Candidati: **Netlify** (piano gratuito, uso commerciale consentito, supporto nativo a Next.js) e **Cloudflare Workers** con OpenNext (piano gratuito). Si sceglie con un deploy di prova già allo Step 1, non alla fine.
 - [x] **Prezzi IVA inclusa.** Il prezzo mostrato in cassa è quello finale pagato dal cliente. Verificato allo Step 0: il calcolo tasse in WooCommerce è **disattivo**, quindi le righe si inviano col prezzo finale.
@@ -210,24 +211,29 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 7 – Creazione ordine
+## Step 7 – Registrazione vendita (senza ordine WooCommerce)
 
-- [ ] Server action che crea l'ordine **completato** con righe, sconti (`total` < `subtotal`) e metadati `_cp_event_id`, `_cp_event_name`, `_cp_payment`, `_cp_source=pos`
-- [ ] 🆕 Colonna **Origine** dell'elenco ordini WooCommerce: impostare i metadati di attribuzione `_wc_order_attribution_source_type = utm` e `_wc_order_attribution_utm_source = "Evento: <nome evento>"`, così l'ordine mostra il mercatino. Verificare con il prodotto di test che WooCommerce li accetti via REST; in caso contrario il nome resta in `_cp_event_name` e in una nota dell'ordine
-- [ ] 🆕 **Email del cliente** (facoltativa, già raccolta in cassa): salvarla in `billing.email`; cercare il cliente per email (`GET /customers?email=`) e, se esiste, impostare `customer_id` così l'ordine compare nel suo account. **Nessuna email al cliente**: verificare che l'email "Ordine completato" non parta; se via REST non è evitabile, proporre lo snippet PHP (filtro `woocommerce_email_enabled_customer_completed_order` sugli ordini `_cp_source = pos`) prima di installarlo
-- [ ] 🆕 Metodo di pagamento WooCommerce coerente (`payment_method` / `payment_method_title`: "Contanti" o "SumUp") e `set_paid: true`
-- [ ] 🆕 Verificare che la creazione dell'ordine completato **scali davvero** `stock_quantity` in WooCommerce (e una sola volta)
-- [ ] 🆕 IVA: tasse disattivate in WooCommerce → righe inviate col prezzo finale; verificare che il totale dell'ordine coincida **al centesimo** con quello della cassa (anche con sconti)
-- [ ] 🆕 **Bloccare l'email "Nuovo ordine" per gli ordini della cassa** (restano attive per gli ordini online). Verificare col prodotto di test; se via REST non è possibile, serve un piccolo snippet PHP (filtro `woocommerce_email_enabled_new_order` sugli ordini con `_cp_source = pos`) da approvare prima
-- [ ] 🆕 Prodotti senza gestione scorte: nessuna giacenza evento da scalare
-- [ ] 🆕 Id idempotente (`_cp_client_id`, UUID generato nel client): contro doppio clic e nuovi tentativi dopo un errore di rete, prima di creare l'ordine si cerca se esiste già
-- [ ] 🆕 Pulsante disattivato durante l'invio; in caso di errore il carrello resta intatto e si può ritentare
-- [ ] 🆕 Rileggere la giacenza evento lato server prima di confermare (se nel frattempo è arrivato un ordine online)
-- [ ] Scalare la giacenza evento dei prodotti venduti
-- [ ] 🆕 Errore a metà (ordine creato ma giacenza evento non aggiornata): ritentare e registrare l'incongruenza, non creare un secondo ordine
-- [ ] Messaggio di conferma e svuotamento del carrello
-- [ ] 🆕 Numero d'ordine WooCommerce mostrato nella conferma
+- [x] Esperimento sugli ordini REST (prodotto di test, poi eliminati): bozza → completato scala la giacenza una volta, annullato la ripristina, attribuzione "Origine" accettata. Scartato per lentezza (~16 s a vendita, ogni chiamata all'hosting costa 1,3–3 s) e per scelta: niente ordini del mercatino su WooCommerce
+- [ ] Database **D1** `cerapersa-cassa` creato su Cloudflare e collegato al Worker (`d1_databases`, binding `DB`)
+- [x] Migrazione SQL: tabelle `sales` (id vendita, evento, data, pagamento, totali in centesimi, email cliente, stato, piano giacenze, applicata) e `sale_lines` (prodotto, nome, quantità, prezzo, sconto, totale riga)
+- [ ] Migrazioni applicate automaticamente a ogni deploy (comando di deploy di Workers Builds) e in locale (`npm run db:migrate:local`)
+- [x] D1 anche in sviluppo locale (`initOpenNextCloudflareForDev`)
+- [x] Server action che registra la vendita: rilettura dei soli prodotti del carrello, controllo di evento, prezzi, pezzi al banco e totale; registrazione su D1; un solo batch su WooCommerce (giacenza totale per i prodotti gestiti + pezzi al banco per quelli contati); vendita segnata come applicata
+- [x] Idempotenza: id della vendita (UUID dal browser) come chiave su D1; un nuovo tentativo riprende la stessa vendita e riapplica gli stessi valori finali (assoluti), senza doppioni
+- [x] Prodotti senza gestione scorte: nessuna giacenza WooCommerce da scalare; pezzi al banco scalati solo se contati
+- [x] Modalità test: solo prodotti dell'allowlist
+- [x] Email del cliente salvata su D1 (per Brevo, in fondo alla lista)
+- [x] Pulsante disattivato durante l'invio; in caso di errore il carrello resta intatto e si può ritentare
+- [x] Messaggio di conferma (numero vendita, incasso, resto) e svuotamento del carrello; giacenze aggiornate subito dopo
+- [x] ⚠️ Rischio accettato: tra la lettura e la scrittura della giacenza (pochi secondi) un ordine online contemporaneo potrebbe essere sovrascritto; da ridurre allo Step 9 con il webhook
+- [x] Test con SQL vero (`node:sqlite`) e WooCommerce finto
 - [ ] Commit e push
+
+---
+
+- Note:
+  - Verificato in locale sul live (prodotto di test): vendita in **3,3 s** (prima 16,4 s con gli ordini), giacenza 42→40 e pezzi al banco 6→4, nessun ordine creato, vendita n. 1 su D1 con righe, sconto, contanti ricevuti ed email; poi ripristinato
+  - Il segno `stock_applied` permette di riprendere una vendita rimasta a metà con un nuovo tentativo dalla cassa
 
 ---
 
@@ -241,7 +247,7 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 - [ ] 🆕 Prova del webhook con un ordine online del prodotto di test (già pubblicato e nascosto, acquistabile dal link diretto)
 - [ ] Webhook WooCommerce `order.created` verso `/api/webhooks/woo`, con verifica della firma HMAC (`X-WC-Webhook-Signature`)
-- [ ] Ignorare gli ordini con `_cp_source = pos`
+- [ ] ~~Ignorare gli ordini con `_cp_source = pos`~~ (non servono più: la cassa non crea ordini)
 - [ ] ⚠️🆕 Valutare se ascoltare anche `order.updated`: un ordine online appena creato può essere "in attesa di pagamento" e poi fallire o essere annullato
 - [ ] 🆕 Idempotenza del webhook: WooCommerce può inviare due volte lo stesso evento → registrare gli id degli ordini già elaborati
 - [ ] 🆕 Rispondere subito 200 alla richiesta di "ping" che WooCommerce invia alla creazione del webhook
@@ -260,9 +266,9 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ## Step 10 – Storico e annullamento
 
-- [ ] Lista delle vendite dell'evento attivo (ora, righe, totale, metodo di pagamento)
-- [ ] Annullamento: ordine annullato su WooCommerce e giacenza evento ripristinata
-- [ ] 🆕 Verificare che l'annullamento su WooCommerce **ripristini** `stock_quantity` automaticamente (e una sola volta)
+- [ ] Lista delle vendite dell'evento attivo (ora, righe, totale, metodo di pagamento), letta da D1
+- [ ] Annullamento: vendita segnata come annullata su D1 e giacenza ripristinata su WooCommerce (totale + pezzi al banco)
+- [ ] 🆕 Annullamento idempotente: la giacenza si ripristina una sola volta anche ritentando
 - [ ] 🆕 Conferma prima di annullare; un ordine già annullato non si può annullare di nuovo
 - [ ] 🆕 Valutare "modifica metodo di pagamento" per correggere un errore (contanti ↔ SumUp) senza annullare la vendita
 - [ ] Commit e push
@@ -271,7 +277,7 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ## Step 11 – Riepilogo evento (nice to have)
 
-- [ ] Totale incassato, diviso tra contanti e SumUp
+- [ ] Totale incassato, diviso tra contanti e SumUp (da D1)
 - [ ] Pezzi venduti per prodotto
 - [ ] ~~Selezione degli eventi passati~~ (rimosso: nessuno storico degli eventi)
 - [ ] 🆕 Riepilogo dell'evento attivo, mostrato anche prima di "Chiudi evento"

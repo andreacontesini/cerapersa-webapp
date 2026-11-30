@@ -1,0 +1,202 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createTestDb } from "./db/sqlite-test";
+import type { WooEnv } from "./env";
+import type { SaleInput } from "./sale";
+import { registerSale } from "./sales-service";
+import type { WooProduct } from "./woo/types";
+
+const env: WooEnv = {
+  WOO_BASE_URL: "https://shop.test",
+  WOO_CONSUMER_KEY: "ck_k",
+  WOO_CONSUMER_SECRET: "cs_s",
+  WOO_TEST_PRODUCT_ID: null,
+  WOO_WRITE_ALLOWLIST: [],
+};
+const EVENT = { id: "e1", name: "Beauty Garden", date: "2026-11-30" };
+
+/** WooCommerce finto: solo lettura prodotti e batch; registra le chiamate. */
+function fakeWoo() {
+  const products: WooProduct[] = [
+    {
+      id: 1,
+      name: "Ambra",
+      status: "publish",
+      type: "simple",
+      price: "24",
+      regular_price: "24",
+      sale_price: "",
+      on_sale: false,
+      manage_stock: true,
+      stock_quantity: 5,
+      stock_status: "instock",
+      categories: [],
+      images: [],
+      meta_data: [
+        { key: "_cp_event_stock", value: "3" },
+        { key: "_cp_event", value: EVENT },
+      ],
+    },
+  ];
+  const calls: string[] = [];
+  let failBatch = 0;
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { "x-wp-totalpages": "1" } });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: URL | string, init: RequestInit = {}) => {
+      const u = new URL(String(url));
+      const key = `${init.method ?? "GET"} ${u.pathname.replace("/wp-json/wc/v3/", "")}`;
+      calls.push(key);
+      if (key === "GET products") return json(products);
+      if (key === "POST products/batch") {
+        if (failBatch > 0) {
+          failBatch--;
+          return json({ message: "errore simulato" }, 500);
+        }
+        const body = JSON.parse(String(init.body));
+        for (const up of body.update) {
+          const p = products.find((x) => x.id === up.id)!;
+          if (up.stock_quantity !== undefined) p.stock_quantity = up.stock_quantity;
+          for (const m of up.meta_data ?? []) {
+            p.meta_data = [...p.meta_data.filter((x) => x.key !== m.key), m];
+          }
+        }
+        return json({ update: body.update });
+      }
+      return json({ message: `non gestito: ${key}` }, 404);
+    }),
+  );
+  return {
+    products,
+    calls,
+    failBatchTimes: (n: number) => {
+      failBatch = n;
+    },
+    stock: () => products[0].stock_quantity,
+    eventStock: () => products[0].meta_data.find((m) => m.key === "_cp_event_stock")?.value,
+  };
+}
+
+const sale = (over: Partial<SaleInput> = {}): SaleInput => ({
+  saleId: "6f1c2a52-6a3f-4c41-9d0f-2b8f5b3c9a10",
+  eventId: "e1",
+  payment: "contanti",
+  customerEmail: "",
+  cashReceivedCents: 5000,
+  expectedTotalCents: 4800,
+  lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 2, discount: null }],
+  ...over,
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("registrazione della vendita (senza ordine WooCommerce)", () => {
+  it("salva la vendita su D1 e scala giacenza e pezzi al banco con un solo batch", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    const res = await registerSale(sale({ customerEmail: "Giulia@Gmail.com" }), db, env);
+    expect(res).toEqual({ saleNumber: 1, totalCents: 4800, resumed: false });
+    expect(woo.calls).toEqual(["GET products", "POST products/batch"]);
+    expect(woo.stock()).toBe(3);
+    expect(woo.eventStock()).toBe("1");
+    const row = db.raw.prepare("SELECT * FROM sales").get() as Record<string, unknown>;
+    expect(row).toMatchObject({
+      event_name: "Beauty Garden",
+      payment: "contanti",
+      total_cents: 4800,
+      cash_received_cents: 5000,
+      customer_email: "giulia@gmail.com",
+      status: "completed",
+      stock_applied: 1,
+    });
+    expect(db.raw.prepare("SELECT product_id, qty, total_cents FROM sale_lines").all()).toEqual([
+      { product_id: 1, qty: 2, total_cents: 4800 },
+    ]);
+  });
+
+  it("i numeri di vendita sono progressivi", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    const second = await registerSale(
+      sale({
+        saleId: "0b9f6a1e-2d3c-4e5f-8a7b-1c2d3e4f5a6b",
+        expectedTotalCents: 2400,
+        lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null }],
+      }),
+      db,
+      env,
+    );
+    expect(second.saleNumber).toBe(2);
+  });
+
+  it("se WooCommerce non risponde, il nuovo tentativo riprende la stessa vendita senza doppioni", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    woo.failBatchTimes(3); // anche i 2 nuovi tentativi automatici falliscono
+    await expect(registerSale(sale(), db, env)).rejects.toThrow();
+    expect(db.raw.prepare("SELECT stock_applied FROM sales").get()).toEqual({ stock_applied: 0 });
+    expect(woo.stock()).toBe(5);
+
+    const res = await registerSale(sale(), db, env);
+    expect(res.resumed).toBe(true);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sales").get()).toEqual({ n: 1 });
+    expect(woo.stock()).toBe(3);
+    expect(woo.eventStock()).toBe("1");
+  });
+
+  it("un doppio invio della stessa vendita non scala due volte", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    const again = await registerSale(sale(), db, env);
+    expect(again).toMatchObject({ saleNumber: 1, resumed: true });
+    expect(woo.stock()).toBe(3);
+    expect(woo.calls.filter((c) => c === "POST products/batch")).toHaveLength(1);
+  });
+
+  it("se il carrello è cambiato rispetto a una vendita già registrata, si ferma", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    await expect(
+      registerSale(
+        sale({
+          expectedTotalCents: 2400,
+          lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null }],
+        }),
+        db,
+        env,
+      ),
+    ).rejects.toThrow(/già la vendita n. 1/);
+  });
+
+  it("rifiuta la vendita se l'evento è cambiato o i pezzi non bastano, senza scrivere nulla", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    await expect(registerSale(sale({ eventId: "altro" }), db, env)).rejects.toThrow(
+      /evento attivo è cambiato/,
+    );
+    await expect(
+      registerSale(
+        sale({
+          expectedTotalCents: 9600,
+          lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 4, discount: null }],
+        }),
+        db,
+        env,
+      ),
+    ).rejects.toThrow(/ne restano 3/);
+    expect(woo.calls).not.toContain("POST products/batch");
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sales").get()).toEqual({ n: 0 });
+  });
+
+  it("in modalità test blocca i prodotti fuori dall'allowlist prima di leggere o scrivere", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    await expect(registerSale(sale(), db, { ...env, WOO_WRITE_ALLOWLIST: [1228] })).rejects.toThrow(
+      /WOO_WRITE_ALLOWLIST/,
+    );
+    expect(woo.calls).toEqual([]);
+  });
+});

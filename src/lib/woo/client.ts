@@ -150,7 +150,9 @@ export function fetchProducts(env: WooEnv = getWooEnv()): Promise<WooProduct[]> 
   return wooGetAll<WooProduct>("products", { status: "any", _fields: PRODUCT_FIELDS }, env);
 }
 
-export type ProductUpdate = { id: number } & Partial<Pick<WooProduct, "meta_data">>;
+export type ProductUpdate = { id: number } & Partial<
+  Pick<WooProduct, "meta_data" | "stock_quantity">
+>;
 
 /**
  * Aggiornamento multiplo di prodotti (POST /products/batch), protetto da WOO_WRITE_ALLOWLIST.

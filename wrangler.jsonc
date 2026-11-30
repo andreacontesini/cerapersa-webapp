@@ -16,6 +16,16 @@
       "service": "cerapersa",
     },
   ],
+  // Database delle vendite della cassa (Cloudflare D1)
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "cerapersa-cassa",
+      // Sostituire con l'id del database creato su Cloudflare (Storage & Databases → D1)
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations",
+    },
+  ],
   "observability": { "enabled": true },
   // Non cancellare le variabili inserite dal pannello Cloudflare a ogni deploy
   "keep_vars": true,

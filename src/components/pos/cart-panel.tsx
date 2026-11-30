@@ -1,8 +1,8 @@
 "use client";
 
-import { Minus, Percent, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
+import { Check, Minus, Percent, Plus, Trash2 } from "lucide-react";
+import { useState, useTransition } from "react";
+import { confirmSale } from "@/app/(cassa)/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
@@ -25,14 +25,22 @@ import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
 
 export function CartPanel({
+  eventId,
   stockOf,
   canSell,
+  onSold,
 }: {
+  eventId: string;
   /** Pezzi al banco per prodotto (null = senza limite) */
   stockOf: (productId: number) => number | null;
   canSell: boolean;
+  /** Dopo una vendita riuscita: aggiorna le giacenze */
+  onSold: () => void;
 }) {
   const cart = useCart();
+  const [pending, startTransition] = useTransition();
+  const [saleError, setSaleError] = useState<string | null>(null);
+  const [done, setDone] = useState<CompletedSale | null>(null);
   const totals = cartTotals(cart.lines);
   const blocker = checkoutBlocker({
     lines: cart.lines,
@@ -116,20 +124,110 @@ export function CartPanel({
         <Button
           size="xl"
           className="w-full"
-          disabled={blocker !== null}
-          onClick={() =>
-            toast.info(
-              "Pronto per la registrazione: la creazione dell'ordine arriva con lo Step 7.",
-            )
-          }
+          disabled={blocker !== null || pending}
+          onClick={() => {
+            setSaleError(null);
+            const saleId = cart.ensureSaleId();
+            const snapshot: CompletedSale = {
+              saleNumber: 0,
+              totalCents: totals.total,
+              payment: cart.payment!,
+              changeCents:
+                cart.payment === "contanti"
+                  ? changeDue(totals.total, cart.cashReceivedCents)
+                  : null,
+              email: cart.customerEmail.trim() || null,
+            };
+            startTransition(async () => {
+              const res = await confirmSale({
+                saleId,
+                eventId,
+                payment: cart.payment,
+                customerEmail: cart.customerEmail,
+                cashReceivedCents: cart.payment === "contanti" ? cart.cashReceivedCents : null,
+                expectedTotalCents: totals.total,
+                lines: cart.lines,
+              });
+              if (!res.ok) {
+                setSaleError(res.error);
+                return;
+              }
+              setDone({ ...snapshot, saleNumber: res.sale.saleNumber });
+              cart.clear();
+              onSold();
+            });
+          }}
         >
-          Conferma vendita
+          {pending ? "Registrazione in corso…" : "Conferma vendita"}
         </Button>
+        {saleError ? (
+          <p role="alert" className="rounded-md bg-mattone-chiaro px-3 py-2 text-sm text-mattone">
+            {saleError} Il carrello è intatto: puoi riprovare.
+          </p>
+        ) : null}
         {blocker && cart.lines.length > 0 ? (
           <p className="text-center text-xs text-muted-foreground">{blocker}</p>
         ) : null}
       </div>
+      {done ? <SaleDone sale={done} onNext={() => setDone(null)} /> : null}
     </aside>
+  );
+}
+
+interface CompletedSale {
+  saleNumber: number;
+  totalCents: number;
+  payment: "contanti" | "sumup";
+  changeCents: number | null;
+  email: string | null;
+}
+
+/** Conferma a tutto schermo: numero d'ordine, incasso e resto. */
+function SaleDone({ sale, onNext }: { sale: CompletedSale; onNext: () => void }) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="sale-done-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-antracite/40 p-4 backdrop-blur-[2px]"
+    >
+      <div className="flex w-full max-w-sm flex-col gap-5 rounded-lg border border-linea bg-card p-6 shadow-[0_12px_40px_rgb(59_55_56/0.18)]">
+        <div className="flex items-center gap-3">
+          <span className="flex size-9 items-center justify-center rounded-full bg-salvia-chiara text-salvia-scura">
+            <Check aria-hidden className="size-5" />
+          </span>
+          <div>
+            <h2 id="sale-done-title" className="text-lg font-semibold">
+              Vendita registrata
+            </h2>
+            <p className="text-sm text-muted-foreground">Vendita n. {sale.saleNumber}</p>
+          </div>
+        </div>
+        <dl className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between">
+            <dt className="text-sm text-muted-foreground">
+              {sale.payment === "contanti" ? "Incassato in contanti" : "Incassato con SumUp"}
+            </dt>
+            <dd className="text-xl font-semibold">{formatEuro(sale.totalCents)}</dd>
+          </div>
+          {sale.changeCents !== null ? (
+            <div className="flex items-baseline justify-between">
+              <dt className="text-sm text-muted-foreground">Resto da dare</dt>
+              <dd className="text-xl font-semibold">{formatEuro(sale.changeCents)}</dd>
+            </div>
+          ) : null}
+          {sale.email ? (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm text-muted-foreground">Cliente</dt>
+              <dd className="truncate text-sm">{sale.email}</dd>
+            </div>
+          ) : null}
+        </dl>
+        <Button size="lg" autoFocus onClick={onNext}>
+          Nuova vendita
+        </Button>
+      </div>
+    </div>
   );
 }
 

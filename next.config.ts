@@ -1,3 +1,4 @@
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -14,3 +15,6 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+// In sviluppo (next dev) rende disponibili i binding Cloudflare, come il database D1 locale
+void initOpenNextCloudflareForDev();

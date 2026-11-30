@@ -1,0 +1,154 @@
+import { z } from "zod";
+import {
+  cartTotals,
+  isValidEmail,
+  lineDiscountCents,
+  lineSubtotal,
+  normalizeEmail,
+  type CartLine,
+} from "./cart";
+import type { PosProduct } from "./catalog";
+
+const discountSchema = z.union([
+  z.object({ type: z.literal("amount"), cents: z.number().int() }),
+  z.object({ type: z.literal("percent"), percent: z.number() }),
+]);
+
+/** Dati inviati dalla cassa per registrare una vendita. */
+export const saleInputSchema = z.object({
+  /** Id univoco della vendita, generato nel browser: protegge da doppioni */
+  saleId: z.uuid(),
+  eventId: z.string().min(1),
+  payment: z.enum(["contanti", "sumup"]),
+  customerEmail: z.string().max(254).optional().default(""),
+  cashReceivedCents: z.number().int().nonnegative().nullable().optional().default(null),
+  /** Totale mostrato in cassa: se il server calcola un totale diverso, la vendita si ferma */
+  expectedTotalCents: z.number().int().nonnegative(),
+  lines: z
+    .array(
+      z.object({
+        productId: z.number().int().positive(),
+        name: z.string(),
+        unitPriceCents: z.number().int().nonnegative(),
+        qty: z.number().int().positive().max(999),
+        discount: discountSchema.nullable(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+export type SaleInput = z.infer<typeof saleInputSchema>;
+
+export interface PlannedLine {
+  productId: number;
+  name: string;
+  qty: number;
+  unitPriceCents: number;
+  discountType: "amount" | "percent" | null;
+  discountValue: number | null;
+  discountCents: number;
+  totalCents: number;
+  /** Giacenza WooCommerce gestita: va scalata */
+  manageStock: boolean;
+  /** Pezzi al banco contati: vanno scalati */
+  counted: boolean;
+}
+
+/** Valori finali dopo la vendita, per prodotto: giacenza WooCommerce e pezzi al banco. */
+export type StockPlan = Record<string, { stock?: number; event?: number }>;
+
+export interface SalePlan {
+  errors: string[];
+  lines: PlannedLine[];
+  subtotalCents: number;
+  discountCents: number;
+  totalCents: number;
+  email: string | null;
+  stockPlan: StockPlan;
+}
+
+/**
+ * Controlla la vendita con i dati appena letti da WooCommerce e calcola i valori finali
+ * di giacenze e pezzi al banco. Se un prezzo è cambiato rispetto al carrello, la vendita si
+ * ferma: il cliente deve pagare l'importo che gli è stato detto.
+ */
+export function planSale(input: SaleInput, products: PosProduct[]): SalePlan {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const errors: string[] = [];
+  const merged = new Map<number, CartLine>();
+  for (const l of input.lines) {
+    if (merged.has(l.productId)) errors.push(`${l.name} compare due volte nel carrello.`);
+    else merged.set(l.productId, l);
+  }
+
+  const lines: PlannedLine[] = [];
+  const stockPlan: StockPlan = {};
+  for (const l of merged.values()) {
+    const p = byId.get(l.productId);
+    if (!p) {
+      errors.push(`${l.name} non è più disponibile in cassa.`);
+      continue;
+    }
+    if (p.priceCents !== l.unitPriceCents) {
+      errors.push(`Il prezzo di ${p.name} è cambiato: ricontrolla il carrello.`);
+    }
+    if (p.eventStock !== null && l.qty > p.eventStock) {
+      errors.push(
+        p.eventStock === 0
+          ? `${p.name} è finito al banco.`
+          : `${p.name}: al banco ne restano ${p.eventStock}, nel carrello ne hai ${l.qty}.`,
+      );
+    }
+    if (p.manageStock && l.qty > Math.max(0, p.stockTotal ?? 0)) {
+      errors.push(`${p.name}: su WooCommerce la giacenza totale è ${p.stockTotal ?? 0}.`);
+    }
+    const discountCents = lineDiscountCents(l);
+    lines.push({
+      productId: p.id,
+      name: p.name,
+      qty: l.qty,
+      unitPriceCents: l.unitPriceCents,
+      discountType: l.discount?.type ?? null,
+      discountValue: l.discount
+        ? l.discount.type === "amount"
+          ? l.discount.cents
+          : l.discount.percent
+        : null,
+      discountCents,
+      totalCents: lineSubtotal(l) - discountCents,
+      manageStock: p.manageStock,
+      counted: p.eventStock !== null,
+    });
+    const target: { stock?: number; event?: number } = {};
+    if (p.manageStock) target.stock = (p.stockTotal ?? 0) - l.qty;
+    if (p.eventStock !== null) target.event = Math.max(0, p.eventStock - l.qty);
+    if (target.stock !== undefined || target.event !== undefined) stockPlan[String(p.id)] = target;
+  }
+
+  const totals = cartTotals([...merged.values()]);
+  if (errors.length === 0 && totals.total !== input.expectedTotalCents) {
+    errors.push("Il totale è cambiato: ricontrolla il carrello prima di confermare.");
+  }
+  const rawEmail = input.customerEmail.trim();
+  if (rawEmail && !isValidEmail(rawEmail)) errors.push("L'email del cliente non è valida.");
+
+  return {
+    errors,
+    lines,
+    subtotalCents: totals.subtotal,
+    discountCents: totals.discount,
+    totalCents: totals.total,
+    email: rawEmail ? normalizeEmail(rawEmail) : null,
+    stockPlan,
+  };
+}
+
+/** Aggiornamenti per WooCommerce (batch prodotti) a partire dal piano: valori assoluti. */
+export function stockPlanToUpdates(plan: StockPlan, metaKey: string) {
+  return Object.entries(plan).map(([id, t]) => ({
+    id: Number(id),
+    ...(t.stock !== undefined ? { stock_quantity: t.stock } : {}),
+    ...(t.event !== undefined ? { meta_data: [{ key: metaKey, value: String(t.event) }] } : {}),
+  }));
+}

@@ -1,0 +1,30 @@
+"use server";
+
+import { hasValidSession } from "@/lib/auth/server";
+import { getDb } from "@/lib/db/server";
+import { EnvError } from "@/lib/env";
+import { saleInputSchema } from "@/lib/sale";
+import { registerSale, SaleError, type SaleResult } from "@/lib/sales-service";
+import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
+
+export type ConfirmSaleResult = { ok: true; sale: SaleResult } | { ok: false; error: string };
+
+export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
+  if (!(await hasValidSession())) return { ok: false, error: "Sessione scaduta: accedi di nuovo." };
+  const parsed = saleInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Dati della vendita non validi: ricarica la cassa." };
+  }
+  try {
+    return { ok: true, sale: await registerSale(parsed.data, getDb()) };
+  } catch (e) {
+    if (e instanceof WooWriteBlockedError) {
+      return { ok: false, error: "Modalità test: si possono vendere solo i prodotti di test." };
+    }
+    if (e instanceof SaleError || e instanceof WooError || e instanceof EnvError) {
+      return { ok: false, error: e.message };
+    }
+    console.error("Vendita non registrata", e);
+    return { ok: false, error: "Errore imprevisto: la vendita non è stata registrata." };
+  }
+}
