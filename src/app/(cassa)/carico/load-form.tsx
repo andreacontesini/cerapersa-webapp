@@ -1,11 +1,11 @@
 "use client";
 
 import { Minus, Plus, Printer } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { PosProduct } from "@/lib/catalog";
-import { clampLoad, loadSummary, type LoadConflict } from "@/lib/load";
+import { clampLoad, loadSummary, MAX_UNMANAGED_LOAD, type LoadConflict } from "@/lib/load";
 import { cn } from "@/lib/utils";
 import { saveLoad } from "./actions";
 
@@ -16,18 +16,20 @@ interface Props {
   eventDate: string;
 }
 
+type Values = Record<number, number | null>;
+
 const categoryOf = (p: PosProduct) => p.categories[0]?.name ?? "Altri prodotti";
 
 export function LoadForm({ products, writableIds, eventName, eventDate }: Props) {
-  const stocked = products.filter((p) => p.manageStock);
-  const alwaysAvailable = products.filter((p) => !p.manageStock);
-  const initial = useMemo(
-    () => Object.fromEntries(stocked.map((p) => [p.id, p.eventStock ?? 0])),
-    [stocked],
+  // Il componente viene ricreato (key) a ogni salvataggio: i valori iniziali restano stabili
+  const [initial] = useState<Values>(() =>
+    Object.fromEntries(
+      products.map((p) => [p.id, p.manageStock ? (p.eventStock ?? 0) : p.eventStock]),
+    ),
   );
-  const [values, setValues] = useState<Record<number, number>>(initial);
+  const [values, setValues] = useState<Values>(initial);
   const [totals, setTotals] = useState<Record<number, number | null>>(() =>
-    Object.fromEntries(stocked.map((p) => [p.id, p.stockTotal])),
+    Object.fromEntries(products.map((p) => [p.id, p.stockTotal])),
   );
   const [showSoldOut, setShowSoldOut] = useState(false);
   const [conflicts, setConflicts] = useState<LoadConflict[]>([]);
@@ -35,44 +37,52 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
   const [pending, startTransition] = useTransition();
 
   const canEdit = (id: number) => writableIds === null || writableIds.includes(id);
-  const dirty = stocked.some((p) => values[p.id] !== initial[p.id]);
+  const dirty = products.some((p) => values[p.id] !== initial[p.id]);
   const summary = loadSummary(values);
 
-  const set = (id: number, v: number) =>
-    setValues((prev) => ({ ...prev, [id]: clampLoad(v, totals[id] ?? 0) }));
-  const setAll = (fn: (p: PosProduct) => number) =>
+  const set = (p: PosProduct, v: number | null) =>
+    setValues((prev) => ({
+      ...prev,
+      [p.id]: v === null ? null : clampLoad(v, totals[p.id] ?? 0, p.manageStock),
+    }));
+
+  /** "Porta tutto" e "Azzera" valgono per i prodotti con un totale su WooCommerce. */
+  const setAllManaged = (fn: (p: PosProduct) => number) =>
     setValues((prev) => {
       const next = { ...prev };
-      for (const p of stocked) if (canEdit(p.id)) next[p.id] = clampLoad(fn(p), totals[p.id] ?? 0);
+      for (const p of products) {
+        if (p.manageStock && canEdit(p.id)) next[p.id] = clampLoad(fn(p), totals[p.id] ?? 0);
+      }
       return next;
     });
 
-  const visible = stocked.filter(
-    (p) => showSoldOut || (totals[p.id] ?? 0) > 0 || (values[p.id] ?? 0) > 0,
+  const visible = products.filter(
+    (p) => !p.manageStock || showSoldOut || (totals[p.id] ?? 0) > 0 || (values[p.id] ?? 0) > 0,
   );
-  const hiddenCount = stocked.length - visible.length;
+  const hiddenCount = products.length - visible.length;
   const groups = Map.groupBy(visible, categoryOf);
 
   function save() {
     setError(null);
     startTransition(async () => {
       const res = await saveLoad(
-        stocked.map((p) => ({
+        products.map((p) => ({
           id: p.id,
-          eventStock: values[p.id] ?? 0,
+          eventStock: values[p.id] ?? (p.manageStock ? 0 : null),
           expectedTotal: totals[p.id] ?? null,
         })),
       );
       if (res.conflicts?.length) {
-        setConflicts(res.conflicts);
+        const changed = res.conflicts;
+        setConflicts(changed);
         setTotals((prev) => {
           const next = { ...prev };
-          for (const c of res.conflicts!) next[c.id] = c.currentTotal;
+          for (const c of changed) next[c.id] = c.currentTotal;
           return next;
         });
         setValues((prev) => {
           const next = { ...prev };
-          for (const c of res.conflicts!) next[c.id] = clampLoad(prev[c.id] ?? 0, c.currentTotal);
+          for (const c of changed) next[c.id] = clampLoad(prev[c.id] ?? 0, c.currentTotal);
           return next;
         });
         return;
@@ -86,16 +96,16 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
     });
   }
 
-  const printList = stocked.filter((p) => (values[p.id] ?? 0) > 0);
+  const printList = products.filter((p) => (values[p.id] ?? 0) > 0);
 
   return (
     <>
       <div className="flex flex-col gap-6 print:hidden">
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setAll((p) => totals[p.id] ?? 0)}>
+          <Button variant="outline" onClick={() => setAllManaged((p) => totals[p.id] ?? 0)}>
             Porta tutto
           </Button>
-          <Button variant="outline" onClick={() => setAll(() => 0)}>
+          <Button variant="outline" onClick={() => setAllManaged(() => 0)}>
             Azzera
           </Button>
           <Button variant="ghost" onClick={() => window.print()} disabled={printList.length === 0}>
@@ -143,84 +153,21 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
                 <span className="text-right">Al banco</span>
               </div>
               <ul className="divide-y divide-linea">
-                {items.map((p) => {
-                  const total = totals[p.id] ?? 0;
-                  const v = values[p.id] ?? 0;
-                  const editable = canEdit(p.id);
-                  const changed = v !== initial[p.id];
-                  return (
-                    <li
-                      key={p.id}
-                      className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[1fr_5rem_5rem_15rem]"
-                    >
-                      <span className="flex min-w-0 flex-col">
-                        <span className={cn("font-medium", total === 0 && "text-muted-foreground")}>
-                          {p.name}
-                        </span>
-                        {!editable ? (
-                          <span className="text-sm text-muted-foreground">
-                            Sola lettura in modalità test
-                          </span>
-                        ) : changed ? (
-                          <span className="text-sm text-salvia-scura">Modificato</span>
-                        ) : null}
-                      </span>
-                      <span className="hidden text-right sm:block">{total}</span>
-                      <span className="hidden text-right sm:block">{Math.max(0, total - v)}</span>
-                      <span className="col-span-2 flex items-center justify-end gap-2 sm:col-span-1">
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Un pezzo in meno di ${p.name}`}
-                          disabled={!editable || v <= 0}
-                          onClick={() => set(p.id, v - 1)}
-                        >
-                          <Minus aria-hidden />
-                        </Button>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={0}
-                          max={total}
-                          value={v}
-                          disabled={!editable || total === 0}
-                          aria-label={`Pezzi di ${p.name} al banco`}
-                          onChange={(e) => set(p.id, Number(e.target.value))}
-                          onFocus={(e) => e.target.select()}
-                          className="h-11 w-16 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none"
-                        />
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          aria-label={`Un pezzo in più di ${p.name}`}
-                          disabled={!editable || v >= total}
-                          onClick={() => set(p.id, v + 1)}
-                        >
-                          <Plus aria-hidden />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={!editable || total === 0 || v === total}
-                          onClick={() => set(p.id, total)}
-                        >
-                          Tutti
-                        </Button>
-                      </span>
-                    </li>
-                  );
-                })}
+                {items.map((p) => (
+                  <LoadRow
+                    key={p.id}
+                    product={p}
+                    total={totals[p.id] ?? null}
+                    value={values[p.id] ?? null}
+                    changed={values[p.id] !== initial[p.id]}
+                    editable={canEdit(p.id)}
+                    onChange={(v) => set(p, v)}
+                  />
+                ))}
               </ul>
             </div>
           </section>
         ))}
-
-        {alwaysAvailable.length > 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Sempre disponibili in cassa, senza giacenza da caricare:{" "}
-            {alwaysAvailable.map((p) => p.name).join(", ")}.
-          </p>
-        ) : null}
 
         {error ? (
           <p role="alert" className="rounded-xl bg-mattone-chiaro px-4 py-3 text-mattone">
@@ -292,5 +239,115 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
         </table>
       </div>
     </>
+  );
+}
+
+function LoadRow({
+  product: p,
+  total,
+  value,
+  changed,
+  editable,
+  onChange,
+}: {
+  product: PosProduct;
+  total: number | null;
+  value: number | null;
+  changed: boolean;
+  editable: boolean;
+  onChange: (v: number | null) => void;
+}) {
+  const managed = p.manageStock;
+  const max = managed ? Math.max(0, total ?? 0) : MAX_UNMANAGED_LOAD;
+  const v = value ?? 0;
+  const note = !editable
+    ? "Sola lettura in modalità test"
+    : !managed && value === null
+      ? "Non contato: in cassa sempre vendibile"
+      : !managed
+        ? "Giacenza non gestita su WooCommerce"
+        : changed
+          ? "Modificato"
+          : null;
+
+  return (
+    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[1fr_5rem_5rem_15rem]">
+      <span className="flex min-w-0 flex-col">
+        <span className={cn("font-medium", managed && max === 0 && "text-muted-foreground")}>
+          {p.name}
+        </span>
+        {note ? (
+          <span
+            className={cn(
+              "text-sm",
+              changed && editable ? "text-salvia-scura" : "text-muted-foreground",
+            )}
+          >
+            {changed && editable && !managed ? "Modificato" : note}
+          </span>
+        ) : null}
+      </span>
+      <span className="hidden text-right sm:block">{managed ? (total ?? 0) : "—"}</span>
+      <span className="hidden text-right sm:block">
+        {managed ? Math.max(0, (total ?? 0) - v) : "—"}
+      </span>
+      <span className="col-span-2 flex items-center justify-end gap-2 sm:col-span-1">
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={`Un pezzo in meno di ${p.name}`}
+          disabled={!editable || v <= 0}
+          onClick={() => onChange(v - 1)}
+        >
+          <Minus aria-hidden />
+        </Button>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={max}
+          value={value ?? ""}
+          placeholder={managed ? "0" : "—"}
+          disabled={!editable || (managed && max === 0)}
+          aria-label={`Pezzi di ${p.name} al banco`}
+          onChange={(e) =>
+            onChange(e.target.value === "" ? (managed ? 0 : null) : Number(e.target.value))
+          }
+          onFocus={(e) => e.target.select()}
+          className="h-11 w-16 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none"
+        />
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={`Un pezzo in più di ${p.name}`}
+          disabled={!editable || v >= max}
+          onClick={() => onChange(v + 1)}
+        >
+          <Plus aria-hidden />
+        </Button>
+        {managed ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-16"
+            disabled={!editable || max === 0 || v === max}
+            onClick={() => onChange(max)}
+          >
+            Tutti
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-16"
+            disabled={!editable || value === null}
+            onClick={() => onChange(null)}
+            title="Non contare: in cassa resta sempre vendibile"
+          >
+            Svuota
+          </Button>
+        )}
+      </span>
+    </li>
   );
 }

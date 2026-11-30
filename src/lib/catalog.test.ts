@@ -3,6 +3,7 @@ import {
   buildCatalog,
   computeHomeStock,
   eventWriteTargets,
+  isAlwaysAvailable,
   readActiveEvent,
   readEvent,
   readEventStock,

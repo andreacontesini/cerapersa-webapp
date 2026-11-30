@@ -40,7 +40,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [x] Verificare HTTPS e `/wp-json` raggiungibile; **l'URL va scritto con `www`** (`https://www.cera-persa.it`): senza, il redirect fa perdere le credenziali
 - [x] Verificare che firewall o plugin di sicurezza non blocchino le chiamate REST
 - [x] Controllare il catalogo: 41 prodotti, tutti semplici; 31 pubblicati, 9 in bozza, più il prodotto di test; nessun backorder
-- [x] **Regola generale: i prodotti senza gestione scorte sono sempre vendibili** in cassa e non scalano nessuna giacenza (oggi è solo Palo Santo 3pz #964)
+- [x] **Regola per i prodotti senza gestione scorte** (oggi solo Palo Santo 3pz #964): compaiono in Carico con una quantità facoltativa e senza massimo (non hanno un totale su WooCommerce). Se contati, in cassa si comportano come gli altri (la vendita scala i pezzi al banco, a zero si bloccano); se lasciati vuoti ("non contati") sono sempre vendibili. Non scalano mai la giacenza WooCommerce
 - [x] Giacenze a 0 su 27 prodotti pubblicati: confermate come corrette (prodotti esauriti, non disponibili in cassa)
 - [x] **Tasse disattivate** in WooCommerce (`calc_taxes = no`): le righe si inviano col prezzo finale, nessuno scorporo IVA
 - [x] Email "Nuovo ordine" all'admin attiva → **da bloccare solo per gli ordini della cassa** (Step 7)
@@ -166,7 +166,8 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 ---
 
 - Note:
-  - Prodotti esauriti nascosti per default (con interruttore "Mostra anche gli esauriti"); prodotti senza giacenza gestita elencati a parte
+  - Prodotti esauriti nascosti per default (con interruttore "Mostra anche gli esauriti")
+  - Prodotti senza giacenza gestita: quantità facoltativa senza massimo (999), "Svuota" = non contato; alla chiusura tornano non contati (`_cp_event_stock` vuoto)
   - Si salvano solo le righe modificate; se un totale è cambiato nel frattempo nulla viene scritto e la pagina mostra cosa è cambiato
   - Chiusura: ripulisce `_cp_event_stock` e `_cp_event` su tutti i prodotti che li hanno (anche se non più in cassa), in un solo batch
   - Verificato sul live (#1228): carico 5, conflitto con totale cambiato, stampa, chiusura; totale WooCommerce invariato

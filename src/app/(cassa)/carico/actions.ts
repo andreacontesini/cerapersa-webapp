@@ -6,7 +6,13 @@ import { hasValidSession } from "@/lib/auth/server";
 import { META_EVENT_STOCK } from "@/lib/catalog";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { loadPosSnapshot, pendingOnlineAlerts, writableFor } from "@/lib/events";
-import { clearEventMeta, closeTargets, planLoad, type LoadConflict } from "@/lib/load";
+import {
+  clearEventMeta,
+  closeTargets,
+  eventStockMetaValue,
+  planLoad,
+  type LoadConflict,
+} from "@/lib/load";
 import { batchUpdateProducts } from "@/lib/woo/client";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
@@ -23,7 +29,7 @@ const entriesSchema = z
   .array(
     z.object({
       id: z.number().int().positive(),
-      eventStock: z.number(),
+      eventStock: z.number().nullable(),
       expectedTotal: z.number().int().nullable(),
     }),
   )
@@ -54,7 +60,7 @@ export async function saveLoad(input: unknown): Promise<LoadResult> {
       await batchUpdateProducts(
         plan.updates.map((u) => ({
           id: u.id,
-          meta_data: [{ key: META_EVENT_STOCK, value: String(u.eventStock) }],
+          meta_data: [{ key: META_EVENT_STOCK, value: eventStockMetaValue(u.eventStock) }],
         })),
         env,
       );

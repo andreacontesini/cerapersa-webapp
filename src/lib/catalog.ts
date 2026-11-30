@@ -29,11 +29,14 @@ export interface PosProduct {
   regularPriceCents: number;
   onSale: boolean;
   imageUrl: string | null;
-  /** false = giacenza non gestita in WooCommerce: sempre vendibile, nessuna giacenza */
+  /** false = giacenza non gestita in WooCommerce: nessun totale, carico facoltativo */
   manageStock: boolean;
   /** Giacenza totale WooCommerce (casa + evento); null se non gestita */
   stockTotal: number | null;
-  /** Pezzi portati all'evento; null se giacenza non gestita */
+  /**
+   * Pezzi al banco. null solo per i prodotti senza giacenza gestita e non contati al carico:
+   * in quel caso sono sempre vendibili.
+   */
   eventStock: number | null;
   /** Casa = totale − evento, mai negativa; null se non gestita */
   homeStock: number | null;
@@ -45,12 +48,24 @@ export interface PosProduct {
 export const getMeta = (meta: WooMetaData[], key: string): unknown =>
   meta.find((m) => m.key === key)?.value;
 
-/** Giacenza evento dal metadato: assente, vuota o non valida → 0. */
-export function readEventStock(meta: WooMetaData[]): number {
+/** Giacenza evento dal metadato: null se assente o vuota, numero intero ≥ 0 altrimenti. */
+export function readEventStockOptional(meta: WooMetaData[]): number | null {
   const raw = getMeta(meta, META_EVENT_STOCK);
+  if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) {
+    return null;
+  }
   const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : NaN;
   return Number.isInteger(n) && n > 0 ? n : 0;
 }
+
+/** Giacenza evento dal metadato: assente, vuota o non valida → 0. */
+export function readEventStock(meta: WooMetaData[]): number {
+  return readEventStockOptional(meta) ?? 0;
+}
+
+/** Prodotto vendibile senza limiti: giacenza non gestita e non contato al carico. */
+export const isAlwaysAvailable = (p: Pick<PosProduct, "manageStock" | "eventStock">) =>
+  !p.manageStock && p.eventStock === null;
 
 const eventSchema = z.object({
   id: z.string().min(1),
@@ -95,7 +110,7 @@ export function toPosProduct(p: WooProduct, testProductId: number | null): PosPr
       ...base,
       manageStock: false,
       stockTotal: null,
-      eventStock: null,
+      eventStock: readEventStockOptional(p.meta_data),
       homeStock: null,
       stockMismatch: false,
     };
