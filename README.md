@@ -1,4 +1,4 @@
-# Cassa Cera Persa
+# Cerapersa – Cassa eventi
 
 App-cassa personale per le vendite ai mercatini, collegata a WooCommerce (cera-persa.it).
 Si usa da un solo dispositivo (Mac, via browser). Ogni vendita crea un ordine su WooCommerce

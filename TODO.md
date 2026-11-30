@@ -1,4 +1,4 @@
-# TODO – Cassa Cera Persa
+# TODO – Cerapersa – Cassa eventi
 
 Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
@@ -323,23 +323,14 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ## Step 12 – Deploy
 
-- [ ] Deploy sull'hosting gratuito scelto allo Step 1 (Netlify o Cloudflare) con le variabili d'ambiente (`SESSION_SECRET` nuovo, `WOO_WRITE_ALLOWLIST` vuota)
-- [ ] 🆕 Generare nuove chiavi REST dedicate alla produzione, diverse da quelle usate in sviluppo
-- [ ] Configurare il webhook WooCommerce con l'URL di produzione e il segreto
-- [ ] 🆕 Aggiungere la cassa ai preferiti del browser sul Mac e verificare il login
-- [ ] Test completo con un evento di prova: carico → vendita contanti → vendita SumUp con sconto → ordine online con avviso → annullamento → riepilogo → chiusura evento
-- [ ] 🆕 Annullare/eliminare gli ordini di prova e ricontrollare che le giacenze di produzione siano corrette
+- [x] Deploy su Cloudflare Workers già attivo: si mantiene così (decisione dell'utente)
+- [x] Chiavi REST e webhook WooCommerce: si mantengono quelli attuali (decisione dell'utente)
+- [x] Prova completa online in modalità test, in autonomia (prodotto di test): evento → carico (WooCommerce invariato) → vendita contanti 2 pezzi (3,3 s) → vendita SumUp con sconto 10% (3,3 s) → spesa → correzione pagamento → annullamento (3,3 s) → riepilogo e prodotti venduti → chiusura (4,4 s) → eliminazione dallo storico; nessun ordine creato su WooCommerce; giacenza riportata al valore di partenza (40)
+- [x] Ordini online: logica verificata con notifiche firmate in locale e webhook online già provato (ordine #1231); niente nuovi ordini veri
+- [x] Nome dell'app: "Cerapersa – Cassa eventi"
+- [ ] **Passaggio in produzione**: su Cloudflare svuotare `WOO_WRITE_ALLOWLIST` (unica variabile da cambiare) → si vendono tutti i prodotti, il prodotto di test sparisce dalla cassa
+- [ ] Verifica in sola lettura dopo il passaggio: catalogo completo, prodotto di test escluso, nessuna scrittura di prova sui prodotti veri
 - [ ] Commit, push e tag `v1.0`
-
----
-
-## Step 13 – Manutenzione e documentazione 🆕
-
-- [ ] Manuale d'uso breve (1 pagina): cosa fare prima, durante e dopo un mercatino
-- [ ] Procedura di emergenza: cosa fare se manca la rete o l'app non funziona al banco (hotspot dal telefono; altrimenti annotare a mano e inserire le vendite appena torna la rete)
-- [ ] Logging degli errori lato server (log dell'hosting o servizio tipo Sentry)
-- [ ] Rotazione delle chiavi REST e della password: dove cambiarle
-- [ ] Aggiornare il README con lo stato finale e il funzionamento
 
 ---
 

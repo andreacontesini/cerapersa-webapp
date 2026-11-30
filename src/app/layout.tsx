@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Cassa Cera Persa", template: "%s · Cassa Cera Persa" },
+  title: { default: "Cerapersa – Cassa eventi", template: "%s – Cerapersa Cassa eventi" },
   description: "Cassa per i mercatini di Cera Persa, collegata al negozio online",
   robots: { index: false, follow: false },
 };
