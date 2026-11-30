@@ -32,7 +32,7 @@ const COLORS = [
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-linea flex flex-col gap-4 border-t pt-6">
+    <section className="flex flex-col gap-4 border-t border-linea pt-6">
       <h2 className="text-lg font-semibold">{title}</h2>
       {children}
     </section>
@@ -44,7 +44,7 @@ export default function StilePage() {
     <div className="flex max-w-5xl flex-col gap-10">
       <header className="flex flex-col gap-2">
         <h1 className="text-3xl font-semibold tracking-tight">Stile della cassa</h1>
-        <p className="text-muted-foreground max-w-prose">
+        <p className="max-w-prose text-muted-foreground">
           Colori, caratteri e componenti di base, presi dal sito cera-persa.it. Tutte le schermate
           della cassa useranno questi elementi.
         </p>
@@ -52,12 +52,12 @@ export default function StilePage() {
 
       <Section title="Logo">
         <div className="flex flex-wrap items-end gap-10">
-          <Logo className="text-antracite h-8" />
-          <Logo variant="stacked" className="text-antracite h-20" />
-          <div className="bg-antracite rounded-xl px-6 py-5">
-            <Logo className="text-crema h-6" />
+          <Logo className="h-8 text-antracite" />
+          <Logo variant="stacked" className="h-20 text-antracite" />
+          <div className="rounded-xl bg-antracite px-6 py-5">
+            <Logo className="h-6 text-crema" />
           </div>
-          <Logo className="text-salvia-scura h-6" />
+          <Logo className="h-6 text-salvia-scura" />
         </div>
       </Section>
 
@@ -65,10 +65,10 @@ export default function StilePage() {
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
           {COLORS.map((c) => (
             <li key={c.hex} className="flex items-center gap-3">
-              <span className={`border-linea size-12 shrink-0 rounded-xl border ${c.className}`} />
+              <span className={`size-12 shrink-0 rounded-xl border border-linea ${c.className}`} />
               <span className="flex flex-col">
                 <span className="font-medium">{c.name}</span>
-                <span className="text-muted-foreground text-sm">
+                <span className="text-sm text-muted-foreground">
                   {c.hex}, {c.use.toLowerCase()}
                 </span>
               </span>
@@ -85,7 +85,7 @@ export default function StilePage() {
             Poppins, il carattere del sito, in tre pesi. Le cifre hanno tutte la stessa larghezza,
             così prezzi e totali restano allineati in colonna.
           </p>
-          <p className="text-muted-foreground text-sm">Testo secondario per note e dettagli.</p>
+          <p className="text-sm text-muted-foreground">Testo secondario per note e dettagli.</p>
           <p className="text-5xl font-semibold tracking-tight">{formatEuro(11250)}</p>
         </div>
       </Section>
@@ -122,7 +122,7 @@ export default function StilePage() {
           <div className="flex flex-col gap-2">
             <Label htmlFor="sconto">Sconto sulla riga</Label>
             <Input id="sconto" inputMode="decimal" placeholder="10%" aria-invalid />
-            <p className="text-mattone text-sm">Lo sconto non può superare il prezzo.</p>
+            <p className="text-sm text-mattone">Lo sconto non può superare il prezzo.</p>
           </div>
         </div>
       </Section>
@@ -131,7 +131,7 @@ export default function StilePage() {
         <div className="flex max-w-2xl flex-col gap-3">
           <div
             role="alert"
-            className="bg-mattone flex items-start gap-3 rounded-xl px-4 py-3 text-white"
+            className="flex items-start gap-3 rounded-xl bg-mattone px-4 py-3 text-white"
           >
             <WifiOff aria-hidden className="mt-0.5 size-5 shrink-0" />
             <p>
@@ -141,9 +141,9 @@ export default function StilePage() {
           </div>
           <div
             role="alert"
-            className="border-ambra/30 bg-ambra-chiara flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-ambra/30 bg-ambra-chiara px-4 py-3"
           >
-            <TriangleAlert aria-hidden className="text-ambra size-5 shrink-0" />
+            <TriangleAlert aria-hidden className="size-5 shrink-0 text-ambra" />
             <p className="min-w-0 flex-1">
               <span className="font-semibold">Ordine online #2481:</span> metti da parte 1 Ambra per
               Giulia R. A casa non ce ne sono.
@@ -156,7 +156,7 @@ export default function StilePage() {
       </Section>
 
       <Section title="Totale">
-        <div className="border-linea bg-card flex max-w-sm flex-col gap-3 rounded-2xl border p-5">
+        <div className="flex max-w-sm flex-col gap-3 rounded-2xl border border-linea bg-card p-5">
           <dl className="flex flex-col gap-2 text-[15px]">
             <div className="flex justify-between">
               <dt>2 × Ambra</dt>
@@ -166,12 +166,12 @@ export default function StilePage() {
               <dt>1 × Té Matcha</dt>
               <dd>{formatEuro(1400)}</dd>
             </div>
-            <div className="text-salvia-scura flex justify-between">
+            <div className="flex justify-between text-salvia-scura">
               <dt>Sconto 10% su Té Matcha</dt>
               <dd>−{formatEuro(140)}</dd>
             </div>
           </dl>
-          <div className="border-linea flex items-baseline justify-between border-t pt-3">
+          <div className="flex items-baseline justify-between border-t border-linea pt-3">
             <span className="font-medium">Totale</span>
             <span className="text-4xl font-semibold tracking-tight">{formatEuro(6060)}</span>
           </div>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCatalog,
   computeHomeStock,
+  eventWriteTargets,
   readActiveEvent,
   readEvent,
   readEventStock,
@@ -139,5 +140,15 @@ describe("evento attivo", () => {
         product({ id: 2, meta_data: meta("_cp_event", other) }),
       ]).status,
     ).toBe("conflict");
+  });
+});
+
+describe("prodotti su cui scrivere l'evento", () => {
+  const pos = [product({ id: 1 }), product({ id: 1228 }), product({ id: 5 })];
+  it("in produzione: tutti i prodotti della cassa", () => {
+    expect(eventWriteTargets(pos, [])).toEqual([1, 1228, 5]);
+  });
+  it("in modalità test: solo quelli permessi", () => {
+    expect(eventWriteTargets(pos, [1228])).toEqual([1228]);
   });
 });

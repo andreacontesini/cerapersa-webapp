@@ -38,7 +38,7 @@ export function TileDemo() {
           />
         ))}
       </div>
-      <p className="text-muted-foreground text-sm">
+      <p className="text-sm text-muted-foreground">
         Prova a cliccare: i pezzi disponibili scendono man mano che finiscono nel carrello.
       </p>
     </div>

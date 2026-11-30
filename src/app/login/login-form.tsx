@@ -24,7 +24,7 @@ export function LoginForm({ next }: { next?: string }) {
           aria-describedby={state.error ? "login-error" : undefined}
         />
         {state.error ? (
-          <p id="login-error" role="alert" className="text-mattone text-sm">
+          <p id="login-error" role="alert" className="text-sm text-mattone">
             {state.error}
           </p>
         ) : null}

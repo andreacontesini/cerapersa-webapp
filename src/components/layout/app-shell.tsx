@@ -8,31 +8,23 @@ import { MainNav } from "./main-nav";
 
 /** Struttura comune delle pagine della cassa. */
 export function AppShell({
-  eventName,
+  eventSlot,
   children,
 }: {
-  /** Evento attivo, mostrato in alto (arriva allo Step 4) */
-  eventName?: string | null;
+  /** Evento attivo, mostrato in alto */
+  eventSlot?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="border-linea bg-crema/95 sticky top-0 z-30 border-b backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-linea bg-crema/95 backdrop-blur-sm">
         <div className="flex h-16 items-center gap-6 px-4 sm:px-6">
-          <Link href="/" aria-label="Cassa" className="text-antracite shrink-0">
+          <Link href="/" aria-label="Cassa" className="shrink-0 text-antracite">
             <Logo className="h-5" />
           </Link>
           <MainNav />
           <div className="ml-auto flex min-w-0 items-center gap-4">
-            <p className="text-muted-foreground hidden min-w-0 truncate text-sm md:block">
-              {eventName ? (
-                <>
-                  Evento: <span className="text-foreground font-medium">{eventName}</span>
-                </>
-              ) : (
-                "Nessun evento attivo"
-              )}
-            </p>
+            <div className="hidden min-w-0 md:flex">{eventSlot}</div>
             <ConnectionStatus />
             <form action={logout}>
               <Button type="submit" variant="ghost" size="sm" className="text-muted-foreground">

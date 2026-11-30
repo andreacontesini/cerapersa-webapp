@@ -128,15 +128,24 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 4 – Gestione eventi
+## Step 4 – Gestione eventi ✅
 
-- [ ] Pagina Eventi: creare un evento (nome, data) e impostarlo come attivo
-- [ ] Salvare l'evento attivo su WooCommerce: metadato `_cp_event` = `{ id, name, date }` scritto con un batch update su tutti i prodotti della cassa (id generato come UUID)
-- [ ] 🆕 Lettura dell'evento attivo dai prodotti; se i prodotti riportano eventi diversi (salvataggio interrotto) mostrare un avviso e permettere di ripararlo
-- [ ] 🆕 Un solo evento attivo alla volta: non se ne crea un altro finché quello corrente non è chiuso (Step 5)
-- [ ] 🆕 Nessuno storico degli eventi: alla chiusura `_cp_event` si svuota
-- [ ] 🆕 Nome dell'evento attivo sempre visibile nell'intestazione della cassa; senza evento attivo la cassa invita a crearne uno
-- [ ] Commit e push
+- [x] Pagina Eventi: creare un evento (nome, data) e impostarlo come attivo
+- [x] Salvare l'evento attivo su WooCommerce: metadato `_cp_event` = `{ id, name, date }` scritto con un batch update su tutti i prodotti della cassa (id generato come UUID)
+- [x] 🆕 Lettura dell'evento attivo dai prodotti; se i prodotti riportano eventi diversi (salvataggio interrotto) mostrare un avviso e permettere di ripararlo
+- [x] 🆕 Un solo evento attivo alla volta: non se ne crea un altro finché quello corrente non è chiuso (Step 5)
+- [ ] 🆕 Nessuno storico degli eventi: alla chiusura `_cp_event` si svuota (la chiusura è allo Step 5)
+- [x] 🆕 Nome dell'evento attivo sempre visibile nell'intestazione della cassa; senza evento attivo la cassa invita a crearne uno
+- [x] Commit e push
+
+---
+
+- Note:
+  - Evento modificabile (nome e data) mantenendo lo stesso id: le vendite restano collegate
+  - In modalità test l'evento si scrive solo sul prodotto di test; verificato sul live che gli altri prodotti restano intatti
+  - Ogni Server Action verifica la sessione (sono raggiungibili anche con POST diretti); regole controllate su dati letti al momento da WooCommerce
+  - Evento nell'intestazione caricato in streaming (Suspense): la pagina non aspetta WooCommerce
+  - Nessuna cache tra richieste: una cache per istanza non si svuotava tra Server Action e rendering
 
 ---
 

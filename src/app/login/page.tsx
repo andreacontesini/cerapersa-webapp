@@ -10,9 +10,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="flex flex-1 items-center justify-center px-4 py-12">
       <div className="flex w-full max-w-sm flex-col gap-8">
         <div className="flex justify-center">
-          <Logo variant="stacked" className="text-antracite h-20" />
+          <Logo variant="stacked" className="h-20 text-antracite" />
         </div>
-        <div className="border-linea bg-card rounded-2xl border p-6">
+        <div className="rounded-2xl border border-linea bg-card p-6">
           <LoginForm next={typeof next === "string" ? next : undefined} />
         </div>
       </div>

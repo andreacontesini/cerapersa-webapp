@@ -156,3 +156,17 @@ export function readActiveEvent(products: WooProduct[]): ActiveEventState {
   if (events.length === 1) return { status: "active", event: events[0] };
   return { status: "conflict", events };
 }
+
+/**
+ * Prodotti su cui scrivere i dati dell'evento: tutti quelli della cassa.
+ * In modalità test (allowlist non vuota) solo quelli permessi, per non toccare il sito live.
+ */
+export function eventWriteTargets(
+  posProducts: WooProduct[],
+  allowlist: readonly number[],
+): number[] {
+  const ids = posProducts.map((p) => p.id);
+  if (allowlist.length === 0) return ids;
+  const allowed = new Set(allowlist);
+  return ids.filter((id) => allowed.has(id));
+}

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDateTime, formatTime, isoDateInRome, parseWooGmt } from "./time";
+import {
+  formatDate,
+  formatDateTime,
+  formatEventDate,
+  formatTime,
+  isoDateInRome,
+  parseWooGmt,
+} from "./time";
 
 describe("fuso orario Europe/Rome", () => {
   it("converte da UTC all'ora italiana in inverno (UTC+1)", () => {
@@ -21,5 +28,12 @@ describe("fuso orario Europe/Rome", () => {
   it("interpreta le date GMT di WooCommerce come UTC", () => {
     expect(parseWooGmt("2026-11-30T13:05:00").toISOString()).toBe("2026-11-30T13:05:00.000Z");
     expect(parseWooGmt("2026-11-30T13:05:00Z").toISOString()).toBe("2026-11-30T13:05:00.000Z");
+  });
+});
+
+describe("data dell'evento", () => {
+  it("scrive la data per esteso senza spostarla di giorno", () => {
+    expect(formatEventDate("2026-12-08")).toBe("martedì 8 dicembre 2026");
+    expect(formatEventDate("2026-03-29")).toBe("domenica 29 marzo 2026");
   });
 });

@@ -35,3 +35,15 @@ export const isoDateInRome = (d: Date = new Date()): string => isoDateFmt.format
  */
 export const parseWooGmt = (value: string): Date =>
   new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
+
+const longDateFmt = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: "UTC",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** Data ISO di un evento ("2026-12-08") → "martedì 8 dicembre 2026" (senza spostamenti di fuso). */
+export const formatEventDate = (isoDate: string): string =>
+  longDateFmt.format(new Date(`${isoDate}T12:00:00Z`));

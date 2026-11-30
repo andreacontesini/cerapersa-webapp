@@ -59,9 +59,9 @@ export function ProductTile({
       onClick={onSelect}
       disabled={soldOut}
       className={cn(
-        "group border-linea bg-card flex min-h-36 w-full flex-col justify-between gap-4 rounded-2xl border p-4 text-left transition-[border-color,transform]",
-        "hover:border-salvia focus-visible:ring-ring/50 focus-visible:ring-3 focus-visible:outline-none active:scale-[0.98]",
-        "disabled:bg-muted disabled:cursor-not-allowed disabled:active:scale-100",
+        "group flex min-h-36 w-full flex-col justify-between gap-4 rounded-2xl border border-linea bg-card p-4 text-left transition-[border-color,transform]",
+        "hover:border-salvia focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.98]",
+        "disabled:cursor-not-allowed disabled:bg-muted disabled:active:scale-100",
       )}
     >
       <span className="flex flex-col gap-1">
@@ -78,7 +78,7 @@ export function ProductTile({
             {formatEuro(priceCents)}
           </span>
           {onSale && regularPriceCents && regularPriceCents > priceCents ? (
-            <span className="text-muted-foreground text-sm line-through">
+            <span className="text-sm text-muted-foreground line-through">
               {formatEuro(regularPriceCents)}
             </span>
           ) : null}
@@ -87,7 +87,7 @@ export function ProductTile({
 
       <span className="flex flex-col gap-2">
         {available === null ? (
-          <span aria-hidden className="bg-salvia h-1.5 rounded-full" />
+          <span aria-hidden className="h-1.5 rounded-full bg-salvia" />
         ) : (
           <StockSegments count={available} />
         )}
@@ -97,7 +97,7 @@ export function ProductTile({
             soldOut
               ? "text-muted-foreground"
               : available === 1
-                ? "text-ambra font-medium"
+                ? "font-medium text-ambra"
                 : "text-muted-foreground",
           )}
         >
