@@ -94,14 +94,15 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 ## Step 2b – Base grafica 🆕
 
 - [x] Logo vettoriale ricavato dal logo del sito (600px, vettorializzato): `public/brand/logo-stacked.svg` (su due righe) e `public/brand/logo-horizontal.svg` (orizzontale), colore `currentColor` per usarlo in qualsiasi tinta
-- [ ] Correggere il bug dei font (`--font-sans: var(--font-sans)` in `globals.css`)
-- [ ] Stile del sito: font **Poppins** (testi) e colori del negozio — antracite caldo `#3b3738`, crema `#fcfaf6`, salvia `#bbbfb4`, grigio `#909097`
-- [ ] Componente `<Logo>` e favicon/icona coerenti
-- [ ] Struttura comune delle pagine: intestazione con logo e nome evento, menu Cassa / Carico / Vendite / Eventi, stato della connessione
-- [ ] Componenti a misura di banco: pulsanti e campi grandi, contrasto leggibile, utilizzabili col trackpad
-- [ ] Pagina di prova con tutti i componenti, da approvare prima di usarli negli step successivi
-- [ ] Verificare `npm run cf:size` (i font e le immagini in `public/` non pesano sul Worker)
-- [ ] Commit e push
+- [x] Correggere il bug dei font (`--font-sans: var(--font-sans)` in `globals.css`)
+- [x] Stile del sito: font **Poppins** (testi) e colori del negozio — antracite caldo `#3b3738`, crema `#fcfaf6`, salvia `#bbbfb4`, grigio `#909097`
+- [x] Componente `<Logo>` e favicon/icona coerenti
+- [x] Struttura comune delle pagine: intestazione con logo e nome evento, menu Cassa / Carico / Vendite / Eventi, stato della connessione
+- [x] Componenti a misura di banco: pulsanti e campi grandi, contrasto leggibile, utilizzabili col trackpad
+- [x] Pagina di prova `/stile` con tutti i componenti; [ ] **da approvare** prima di usarli negli step successivi
+- [x] Verificare `npm run cf:size` (1,10 MiB su 3 MiB) (i font e le immagini in `public/` non pesano sul Worker)
+- [ ] Commit e push (chiusura dopo l'approvazione dello stile)
+- Note: tessere prodotto con un segmento per pezzo al banco (ambra all'ultimo pezzo, barra continua per i prodotti sempre disponibili); solo tema chiaro; testo secondario `#67636a` perché `#909097` sul crema non è abbastanza leggibile
 
 ---
 
