@@ -1,10 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { EnvError, getAuthEnv } from "@/lib/env";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
+import { readSessionState, SESSION_COOKIE } from "@/lib/auth/session";
 
-/** Percorsi raggiungibili senza login. Il webhook è protetto dalla sua firma (Step 9). */
+/** Percorsi raggiungibili senza login. Il webhook è protetto dalla sua firma. */
 const isPublic = (pathname: string) =>
   pathname === "/login" || pathname.startsWith("/api/webhooks/");
+
+const LOCK_PAGE = "/blocco";
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
@@ -20,22 +22,41 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(message, { status: 500 });
   }
 
-  const loggedIn = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value, secrets);
+  const state = await readSessionState(request.cookies.get(SESSION_COOKIE)?.value, secrets);
+  const redirectTo = (path: string, next?: string) => {
+    const url = new URL(path, request.url);
+    if (next && next !== "/") url.searchParams.set("next", next);
+    return NextResponse.redirect(url);
+  };
 
-  if (pathname === "/login" && loggedIn) {
-    return NextResponse.redirect(new URL("/", request.url));
+  // Cassa bloccata: solo la schermata di blocco (e il login), il resto è inaccessibile
+  if (state === "locked") {
+    if (pathname === LOCK_PAGE || pathname === "/login" || pathname.startsWith("/api/webhooks/")) {
+      return NextResponse.next();
+    }
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json(
+        { error: "Cassa bloccata" },
+        { status: 423, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    return redirectTo(LOCK_PAGE, pathname + search);
   }
-  if (loggedIn || isPublic(pathname)) return NextResponse.next();
 
+  if (state === "unlocked") {
+    if (pathname === "/login" || pathname === LOCK_PAGE) return redirectTo("/");
+    return NextResponse.next();
+  }
+
+  // Nessuna sessione valida
+  if (isPublic(pathname)) return NextResponse.next();
   if (pathname.startsWith("/api/")) {
     return NextResponse.json(
       { error: "Accesso richiesto" },
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
   }
-  const login = new URL("/login", request.url);
-  if (pathname !== "/") login.searchParams.set("next", pathname + search);
-  return NextResponse.redirect(login);
+  return redirectTo("/login", pathname === LOCK_PAGE ? "/" : pathname + search);
 }
 
 export const config = {

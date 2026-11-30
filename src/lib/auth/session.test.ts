@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkPassword,
   createSessionToken,
+  readSessionState,
   safeNextPath,
   SESSION_MAX_AGE_S,
   verifySessionToken,
@@ -69,5 +70,38 @@ describe("destinazione dopo il login", () => {
     expect(safeNextPath("/login")).toBe("/");
     expect(safeNextPath("/api/products")).toBe("/");
     expect(safeNextPath(null)).toBe("/");
+  });
+});
+
+describe("cassa bloccata", () => {
+  it("una sessione bloccata è valida ma non dà accesso", async () => {
+    const locked = await createSessionToken(secrets, T0, { locked: true });
+    expect(await readSessionState(locked, secrets, T0)).toBe("locked");
+    expect(await verifySessionToken(locked, secrets, T0)).toBe(false);
+  });
+
+  it("una sessione normale è sbloccata", async () => {
+    const token = await createSessionToken(secrets, T0);
+    expect(await readSessionState(token, secrets, T0)).toBe("unlocked");
+  });
+
+  it("non si sblocca manomettendo il token", async () => {
+    const locked = await createSessionToken(secrets, T0, { locked: true });
+    const [body, sig] = locked.split(".");
+    const json = JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/")));
+    delete json.lk;
+    const forged = btoa(JSON.stringify(json))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+    expect(await readSessionState(`${forged}.${sig}`, secrets, T0)).toBeNull();
+  });
+
+  it("sessioni scadute o con password cambiata non valgono, bloccate o no", async () => {
+    const locked = await createSessionToken(secrets, T0, { locked: true });
+    expect(
+      await readSessionState(locked, { ...secrets, password: "altra-password-1" }, T0),
+    ).toBeNull();
+    expect(await readSessionState(locked, secrets, T0 + 31 * 24 * 3600 * 1000)).toBeNull();
   });
 });

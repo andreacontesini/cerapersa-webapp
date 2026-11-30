@@ -4,6 +4,7 @@ import { logout } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 import { ConnectionStatus } from "./connection-status";
+import { LockButton } from "./lock-button";
 import { MainNav } from "./main-nav";
 
 /** Struttura comune delle pagine della cassa. */
@@ -26,6 +27,7 @@ export function AppShell({
           <div className="ml-auto flex min-w-0 items-center gap-3">
             <div className="hidden min-w-0 md:flex">{eventSlot}</div>
             <ConnectionStatus />
+            <LockButton />
             <form action={logout}>
               <Button type="submit" variant="ghost" size="xs" className="text-muted-foreground">
                 <LogOut aria-hidden />

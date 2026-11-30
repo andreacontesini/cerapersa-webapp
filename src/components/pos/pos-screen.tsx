@@ -58,6 +58,11 @@ export function PosScreen({
         router.push("/login");
         return;
       }
+      if (res.status === 423) {
+        // Cassa bloccata (anche da un'altra scheda)
+        router.push("/blocco");
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as {
         products: PosProduct[];

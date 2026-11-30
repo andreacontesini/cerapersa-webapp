@@ -307,7 +307,8 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ## Nice to have
 
-- [ ] **Schermata di blocco**: pulsante "Blocca cassa" che copre l'app (es. quando ci si allontana dal banco); si sblocca solo con la password, senza perdere il carrello né la sessione. Blocco anche lato server (le API rifiutano le richieste finché la cassa è bloccata), non solo grafico. Opzionale: blocco automatico dopo N minuti di inattività
+- [x] **Schermata di blocco**: pulsante "Blocca" in alto; la sessione firmata diventa "bloccata" (anche lato server: pagine reindirizzate a `/blocco`, API con 423); si sblocca solo con la password (stesso rallentamento dei tentativi del login), poi si torna alla pagina di prima con il carrello intatto. Cancellare i cookie non sblocca: porta al login
+  - Blocco automatico per inattività: non attivato (scomodo al banco); da aggiungere se richiesto, con tempo a scelta
 - [ ] **Eventi futuri**: creare in anticipo più eventi (nome, data, eventualmente luogo) e scegliere ogni volta quale attivare
   - Pagina Eventi con l'elenco dei prossimi eventi, ordinati per data; "Attiva" su quello scelto (sempre un solo evento attivo alla volta)
   - Modifica ed eliminazione degli eventi futuri non ancora attivati

@@ -17,7 +17,12 @@ interface Payload {
   iat: number;
   exp: number;
   pv: string;
+  /** 1 = cassa bloccata: serve la password per tornare a lavorare */
+  lk?: 1;
 }
+
+/** Stato di una sessione valida. */
+export type SessionState = "unlocked" | "locked";
 
 const enc = new TextEncoder();
 
@@ -68,6 +73,7 @@ export async function checkPassword(attempt: string, secrets: AuthSecrets): Prom
 export async function createSessionToken(
   secrets: AuthSecrets,
   now: number = Date.now(),
+  opts: { locked?: boolean } = {},
 ): Promise<string> {
   const iat = Math.floor(now / 1000);
   const payload: Payload = {
@@ -75,39 +81,51 @@ export async function createSessionToken(
     iat,
     exp: iat + SESSION_MAX_AGE_S,
     pv: await passwordVersion(secrets),
+    ...(opts.locked ? { lk: 1 as const } : {}),
   };
   const body = toB64Url(enc.encode(JSON.stringify(payload)));
   return `${body}.${toB64Url(await sign(secrets.secret, body))}`;
 }
 
+/** Sessione valida e non bloccata: l'unica che dà accesso a pagine, API e azioni. */
 export async function verifySessionToken(
   token: string | undefined | null,
   secrets: AuthSecrets,
   now: number = Date.now(),
 ): Promise<boolean> {
-  if (!token) return false;
+  return (await readSessionState(token, secrets, now)) === "unlocked";
+}
+
+/** Stato della sessione: sbloccata, bloccata o null se non valida (firma, scadenza, password). */
+export async function readSessionState(
+  token: string | undefined | null,
+  secrets: AuthSecrets,
+  now: number = Date.now(),
+): Promise<SessionState | null> {
+  if (!token) return null;
   const [body, sig, extra] = token.split(".");
-  if (!body || !sig || extra !== undefined) return false;
+  if (!body || !sig || extra !== undefined) return null;
   const sigBytes = fromB64Url(sig);
-  if (!sigBytes) return false;
+  if (!sigBytes) return null;
   const valid = await crypto.subtle.verify(
     "HMAC",
     await hmacKey(secrets.secret),
     sigBytes,
     enc.encode(body),
   );
-  if (!valid) return false;
+  if (!valid) return null;
   const raw = fromB64Url(body);
-  if (!raw) return false;
+  if (!raw) return null;
   let payload: Payload;
   try {
     payload = JSON.parse(new TextDecoder().decode(raw)) as Payload;
   } catch {
-    return false;
+    return null;
   }
-  if (payload.v !== 1 || typeof payload.exp !== "number") return false;
-  if (payload.exp <= Math.floor(now / 1000)) return false;
-  return payload.pv === (await passwordVersion(secrets));
+  if (payload.v !== 1 || typeof payload.exp !== "number") return null;
+  if (payload.exp <= Math.floor(now / 1000)) return null;
+  if (payload.pv !== (await passwordVersion(secrets))) return null;
+  return payload.lk === 1 ? "locked" : "unlocked";
 }
 
 /** Destinazione dopo il login: solo percorsi interni (niente redirect verso altri siti). */
