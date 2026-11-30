@@ -6,6 +6,7 @@ import {
   listExpenses,
   parseExpenseInput,
   removeExpense,
+  productsSold,
 } from "./expenses-repo";
 
 describe("spese dell'evento", () => {
@@ -38,20 +39,45 @@ describe("spese dell'evento", () => {
   it("calcola il bilancio: incassi senza le vendite annullate, meno le spese", () => {
     const b = eventBalance(
       [
-        { status: "completed", payment: "contanti", total_cents: 4800 },
-        { status: "completed", payment: "sumup", total_cents: 2400 },
-        { status: "cancelled", payment: "contanti", total_cents: 9900 },
+        { status: "completed", payment: "contanti", total_cents: 4800, discount_cents: 480 },
+        { status: "completed", payment: "sumup", total_cents: 2400, discount_cents: 0 },
+        { status: "cancelled", payment: "contanti", total_cents: 9900, discount_cents: 100 },
       ],
       [{ amount_cents: 5000 }, { amount_cents: 3550 }],
     );
     expect(b).toEqual({
       salesCount: 2,
       cancelledCount: 1,
+      discounts: 480,
+      average: 3600,
       cash: 4800,
       sumup: 2400,
       income: 7200,
       spent: 8550,
       net: -1350,
     });
+  });
+});
+
+describe("pezzi venduti per prodotto", () => {
+  it("somma quantità e incasso delle vendite non annullate, dal più venduto", () => {
+    const line = (product_id: number, name: string, qty: number, total_cents: number) => ({
+      product_id,
+      name,
+      qty,
+      total_cents,
+    });
+    const list = productsSold([
+      {
+        sale: { status: "completed" },
+        lines: [line(1, "Ambra", 2, 4320), line(964, "Palo Santo", 1, 500)],
+      },
+      { sale: { status: "completed" }, lines: [line(1, "Ambra", 1, 2400)] },
+      { sale: { status: "cancelled" }, lines: [line(964, "Palo Santo", 5, 2500)] },
+    ]);
+    expect(list).toEqual([
+      { productId: 1, name: "Ambra", qty: 3, totalCents: 6720 },
+      { productId: 964, name: "Palo Santo", qty: 1, totalCents: 500 },
+    ]);
   });
 });

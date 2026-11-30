@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
-import { eventBalance, listExpenses } from "@/lib/expenses-repo";
+import { eventBalance, listExpenses, productsSold } from "@/lib/expenses-repo";
+import { formatEuro } from "@/lib/money";
 import { getEvent } from "@/lib/events-repo";
 import { listSales } from "@/lib/sales-repo";
 import { formatEventDate } from "@/lib/time";
@@ -49,6 +50,7 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
     listSales(db, shown.id),
     listExpenses(db, shown.id),
   ]);
+  const sold = productsSold(sales);
   const balance = eventBalance(
     sales.map((s) => s.sale),
     expenses,
@@ -67,6 +69,53 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
       </header>
 
       <EventSummary balance={balance} expenses={expenses} readOnly={shown.readOnly} />
+
+      {sold.length > 0 ? (
+        <section aria-labelledby="prodotti-venduti" className="flex flex-col gap-2">
+          <h2 id="prodotti-venduti" className="text-sm font-semibold">
+            Prodotti venduti
+          </h2>
+          <div className="overflow-x-auto rounded-lg border border-linea bg-card">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-linea text-left text-xs text-muted-foreground">
+                  <th scope="col" className="py-2 pl-4 font-normal">
+                    Prodotto
+                  </th>
+                  <th scope="col" className="w-24 py-2 text-right font-normal">
+                    Pezzi
+                  </th>
+                  <th scope="col" className="w-32 py-2 pr-4 text-right font-normal">
+                    Incassato
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-linea">
+                {sold.map((p) => (
+                  <tr key={p.productId}>
+                    <td className="py-2 pl-4">{p.name}</td>
+                    <td className="py-2 text-right tabular-nums">{p.qty}</td>
+                    <td className="py-2 pr-4 text-right tabular-nums">
+                      {formatEuro(p.totalCents)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t border-linea font-semibold">
+                  <td className="py-2 pl-4">Totale</td>
+                  <td className="py-2 text-right tabular-nums">
+                    {sold.reduce((a, p) => a + p.qty, 0)}
+                  </td>
+                  <td className="py-2 pr-4 text-right tabular-nums">
+                    {formatEuro(sold.reduce((a, p) => a + p.totalCents, 0))}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+      ) : null}
 
       <section aria-labelledby="elenco-vendite" className="flex flex-col gap-2">
         <h2 id="elenco-vendite" className="text-sm font-semibold">

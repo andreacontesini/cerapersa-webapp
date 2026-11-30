@@ -1,16 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { formatEuro } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import { closeEvent } from "./actions";
 
 export function CloseEvent({
   eventName,
   remaining,
+  summary,
 }: {
   eventName: string;
   remaining: { id: number; name: string; eventStock: number }[];
+  summary: { salesCount: number; income: number; spent: number; net: number };
 }) {
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +44,32 @@ export function CloseEvent({
         </p>
       </div>
 
+      <dl className="grid grid-cols-2 gap-3 rounded-md bg-muted px-4 py-3 text-sm sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-muted-foreground">Vendite</dt>
+          <dd className="font-semibold tabular-nums">{summary.salesCount}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Incassato</dt>
+          <dd className="font-semibold tabular-nums">{formatEuro(summary.income)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Spese</dt>
+          <dd className="font-semibold tabular-nums">{formatEuro(summary.spent)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Netto</dt>
+          <dd className={cn("font-semibold tabular-nums", summary.net < 0 && "text-mattone")}>
+            {formatEuro(summary.net)}
+          </dd>
+        </div>
+      </dl>
+      <Link
+        href="/vendite"
+        className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        Vedi il riepilogo completo (incassi, spese, prodotti venduti)
+      </Link>
       {!confirming ? (
         <div>
           <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>

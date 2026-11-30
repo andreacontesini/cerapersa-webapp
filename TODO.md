@@ -293,15 +293,15 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ---
 
-## Step 11 – Riepilogo evento (nice to have)
+## Step 11 – Riepilogo evento ✅
 
 - [x] Totale incassato, diviso tra contanti e SumUp (da D1) — nella pagina Vendite
 - [x] 🆕 Spese dell'evento e bilancio netto — nella pagina Vendite
-- [ ] Pezzi venduti per prodotto
-- [ ] 🆕 Riepilogo dell'evento attivo, mostrato anche prima di "Chiudi evento"
-- [ ] 🆕 Totale sconti concessi e numero di vendite (scontrino medio)
-- [ ] 🆕 Quadratura di cassa: contanti incassati e sumup totali
-- [ ] Commit e push
+- [x] Pezzi venduti per prodotto (tabella nella pagina Vendite, dal più venduto, con totale)
+- [x] 🆕 Riepilogo dell'evento attivo, mostrato anche prima di "Chiudi evento" (vendite, incassato, spese, netto e link al riepilogo completo)
+- [x] 🆕 Totale sconti concessi e numero di vendite (scontrino medio)
+- [x] 🆕 Quadratura di cassa: contanti incassati e SumUp totali (riquadro Incassi)
+- [x] Commit e push
 
 ---
 

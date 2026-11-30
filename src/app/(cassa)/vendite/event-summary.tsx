@@ -13,6 +13,8 @@ import { addExpenseAction, removeExpenseAction } from "./actions";
 interface Balance {
   salesCount: number;
   cancelledCount: number;
+  discounts: number;
+  average: number;
   cash: number;
   sumup: number;
   income: number;
@@ -112,6 +114,8 @@ export function EventSummary({
               value={balance.salesCount}
               muted
             />
+            <Row label="Scontrino medio" value={formatEuro(balance.average)} muted />
+            <Row label="Sconti concessi" value={formatEuro(balance.discounts)} muted />
             <Row label="Totale incassato" value={formatEuro(balance.income)} strong />
           </tbody>
         </table>

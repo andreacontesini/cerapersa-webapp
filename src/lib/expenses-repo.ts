@@ -61,7 +61,12 @@ export async function removeExpense(db: D1Database, id: number, eventId: string)
 
 /** Riepilogo dell'evento: incassi per metodo, spese e netto. */
 export function eventBalance(
-  sales: { status: string; payment: "contanti" | "sumup"; total_cents: number }[],
+  sales: {
+    status: string;
+    payment: "contanti" | "sumup";
+    total_cents: number;
+    discount_cents?: number;
+  }[],
   expenses: { amount_cents: number }[],
 ) {
   const valid = sales.filter((s) => s.status === "completed");
@@ -69,13 +74,51 @@ export function eventBalance(
   const sumup = valid.filter((s) => s.payment === "sumup").reduce((a, s) => a + s.total_cents, 0);
   const income = cash + sumup;
   const spent = expenses.reduce((a, e) => a + e.amount_cents, 0);
+  const discounts = valid.reduce((a, s) => a + (s.discount_cents ?? 0), 0);
   return {
     salesCount: valid.length,
     cancelledCount: sales.length - valid.length,
+    discounts,
+    /** Scontrino medio in centesimi (0 se nessuna vendita) */
+    average: valid.length > 0 ? Math.round(income / valid.length) : 0,
     cash,
     sumup,
     income,
     spent,
     net: income - spent,
   };
+}
+
+export interface ProductSold {
+  productId: number;
+  name: string;
+  qty: number;
+  totalCents: number;
+}
+
+/** Pezzi venduti e incasso per prodotto (vendite non annullate), dal più venduto. */
+export function productsSold(
+  sales: {
+    sale: { status: string };
+    lines: { product_id: number; name: string; qty: number; total_cents: number }[];
+  }[],
+): ProductSold[] {
+  const byId = new Map<number, ProductSold>();
+  for (const { sale, lines } of sales) {
+    if (sale.status !== "completed") continue;
+    for (const l of lines) {
+      const p = byId.get(l.product_id) ?? {
+        productId: l.product_id,
+        name: l.name,
+        qty: 0,
+        totalCents: 0,
+      };
+      p.qty += l.qty;
+      p.totalCents += l.total_cents;
+      byId.set(l.product_id, p);
+    }
+  }
+  return [...byId.values()].sort(
+    (a, b) => b.qty - a.qty || b.totalCents - a.totalCents || a.name.localeCompare(b.name, "it"),
+  );
 }

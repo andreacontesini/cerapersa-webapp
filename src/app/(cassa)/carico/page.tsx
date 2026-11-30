@@ -4,6 +4,9 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getWooEnv } from "@/lib/env";
 import { getCatalog } from "@/lib/catalog-cache";
+import { getDb } from "@/lib/db/server";
+import { eventBalance, listExpenses } from "@/lib/expenses-repo";
+import { listSales } from "@/lib/sales-repo";
 import { remainingAtEvent } from "@/lib/load";
 import { formatEventDate } from "@/lib/time";
 import { CloseEvent } from "./close-event";
@@ -44,6 +47,15 @@ export default async function CaricoPage() {
 
   const { event } = snap.event;
   const writableIds = snap.testMode ? env.WOO_WRITE_ALLOWLIST : null;
+  const db = getDb();
+  const [sales, expenses] = await Promise.all([
+    listSales(db, event.id),
+    listExpenses(db, event.id),
+  ]);
+  const summary = eventBalance(
+    sales.map((s) => s.sale),
+    expenses,
+  );
   const remaining = remainingAtEvent(snap.products).map((p) => ({
     id: p.id,
     name: p.name,
@@ -76,7 +88,7 @@ export default async function CaricoPage() {
         eventDate={formatEventDate(event.date)}
       />
 
-      <CloseEvent eventName={event.name} remaining={remaining} />
+      <CloseEvent eventName={event.name} remaining={remaining} summary={summary} />
     </div>
   );
 }
