@@ -314,7 +314,7 @@ function LoadRow({
             onChange(e.target.value === "" ? (managed ? 0 : null) : Number(e.target.value))
           }
           onFocus={(e) => e.target.select()}
-          className="h-11 w-16 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none"
+          className="h-9 w-14 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none"
         />
         <Button
           variant="outline"

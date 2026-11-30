@@ -106,7 +106,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-- Affinamento grafico (dopo lo Step 5): scala tipografica unica in `globals.css` (con Inter: 12/13/15/17/19/24/30/44 px, testo base 15), pesi 400/500/600, angoli 4/6/8 px, controlli a 40 px (principali 48–56), barra superiore 56 px; niente più misure arbitrarie nei componenti. Pagina `/stile` aggiornata con la scala
+- Affinamento grafico (dopo lo Step 5): scala tipografica unica in `globals.css` (con Inter: 12/13/15/17/19/24/30/44 px, testo base 15), pesi 400/500/600, angoli 4/6/8 px, controlli a 36 px, grandi a 40 px, "Conferma vendita" a 48 px, barra superiore 56 px; niente più misure arbitrarie nei componenti. Pagina `/stile` aggiornata con la scala
 
 ---
 
