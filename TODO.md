@@ -31,6 +31,15 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
+## In sospeso (da riprendere)
+
+- [ ] **Indirizzo della cassa (opzione B):** cambiare il sottodominio `workers.dev` dell'account Cloudflare (Workers & Pages → "Your subdomain" → Change, es. `cerapersa`); eventualmente rinominare il Worker in `cassa` per ottenere `cassa.cerapersa.workers.dev` → poi aggiornare `name` e il servizio `WORKER_SELF_REFERENCE` in `wrangler.jsonc` e verificare quale indirizzo risponde
+  - Scartato: spostare i nameserver di `cera-persa.it` su Cloudflare (i DNS Aruba servono anche email e sito)
+  - Alternativa di riserva: Netlify con CNAME `cassa.cera-persa.it` su Aruba (300 crediti/mese, 15 per ogni pubblicazione in produzione; uso commerciale e supporto Next 16 da verificare)
+- [ ] **Step 2b – Base grafica**: da completare (vedi sotto)
+
+---
+
 ## Step 0 – Prerequisiti WooCommerce 🆕
 
 - [x] **Backup** completo del sito live
