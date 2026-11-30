@@ -62,6 +62,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] 🆕 Fuso orario fisso `Europe/Rome` per date di eventi e ordini
 - [x] 🆕 Configurazione Cloudflare Workers (OpenNext), worker `cerapersa`; build locale ok, ~0,95 MiB compressi su 3 MiB
 - [x] 🆕 Script `npm run cf:size`: misura il Worker compresso, avviso oltre l'80% del limite, errore oltre il 100%
+- [x] 🆕 Lockfile compatibile con npm 10 (Cloudflare usa npm 10.9.2, in locale c'è npm 11): dopo ogni modifica alle dipendenze verificare con `npx npm@10.9.2 ci --ignore-scripts --dry-run`; la CI dovrà usare la stessa versione di npm di Cloudflare
 - [ ] 🆕 **Deploy di prova** dello scheletro su Netlify e su Cloudflare (gratuiti): scegliere l'hosting ora, per scoprire subito eventuali incompatibilità con Next 16 (dimensione del bundle, limiti del piano gratuito)
 - [ ] Commit e push
 
