@@ -17,4 +17,6 @@
     },
   ],
   "observability": { "enabled": true },
+  // Non cancellare le variabili inserite dal pannello Cloudflare a ogni deploy
+  "keep_vars": true,
 }
