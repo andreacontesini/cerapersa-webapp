@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
 import type { WooEnv } from "./env";
 import type { SaleInput } from "./sale";
-import { registerSale } from "./sales-service";
+import { listSales, setPayment } from "./sales-repo";
+import { cancelSale, registerSale } from "./sales-service";
 import type { WooProduct } from "./woo/types";
 
 const env: WooEnv = {
@@ -199,5 +200,83 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
       /WOO_WRITE_ALLOWLIST/,
     );
     expect(woo.calls).toEqual([]);
+  });
+});
+
+describe("annullamento della vendita", () => {
+  it("rimette giacenza e pezzi al banco e segna la vendita come annullata", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    expect([woo.stock(), woo.eventStock()]).toEqual([3, "1"]);
+    const plan = await cancelSale(sale().saleId, "e1", db, env);
+    expect(plan).toEqual({ "1": { stock: 5, event: 3 } });
+    expect([woo.stock(), woo.eventStock()]).toEqual([5, "3"]);
+    expect(db.raw.prepare("SELECT status FROM sales").get()).toEqual({ status: "cancelled" });
+  });
+
+  it("non si annulla due volte", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    await cancelSale(sale().saleId, "e1", db, env);
+    await expect(cancelSale(sale().saleId, "e1", db, env)).rejects.toThrow(/già annullata/);
+  });
+
+  it("dopo un errore, il nuovo tentativo riscrive gli stessi valori senza ripristinare due volte", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    woo.failBatchTimes(3);
+    await expect(cancelSale(sale().saleId, "e1", db, env)).rejects.toThrow();
+    expect(woo.stock()).toBe(3);
+    await cancelSale(sale().saleId, "e1", db, env);
+    await expect(cancelSale(sale().saleId, "e1", db, env)).rejects.toThrow(/già annullata/);
+    expect([woo.stock(), woo.eventStock()]).toEqual([5, "3"]);
+  });
+
+  it("solo per le vendite dell'evento attivo", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    await expect(cancelSale(sale().saleId, "altro-evento", db, env)).rejects.toThrow(
+      /evento attivo/,
+    );
+  });
+});
+
+describe("elenco vendite e correzione del pagamento", () => {
+  it("elenca le vendite dell'evento dalla più recente, con le righe", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    await registerSale(
+      sale({
+        saleId: "0b9f6a1e-2d3c-4e5f-8a7b-1c2d3e4f5a6b",
+        payment: "sumup",
+        cashReceivedCents: null,
+        expectedTotalCents: 2400,
+        lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null }],
+      }),
+      db,
+      env,
+    );
+    const list = await listSales(db, "e1");
+    expect(list.map((x) => [x.sale.number, x.sale.payment, x.lines.map((l) => l.qty)])).toEqual([
+      [2, "sumup", [1]],
+      [1, "contanti", [2]],
+    ]);
+    expect(await listSales(db, "altro")).toEqual([]);
+  });
+
+  it("corregge il metodo di pagamento (passando a SumUp i contanti ricevuti si azzerano)", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await registerSale(sale(), db, env);
+    await setPayment(db, sale().saleId, "sumup");
+    expect(db.raw.prepare("SELECT payment, cash_received_cents FROM sales").get()).toEqual({
+      payment: "sumup",
+      cash_received_cents: null,
+    });
   });
 });

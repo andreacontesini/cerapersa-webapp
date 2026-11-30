@@ -3,7 +3,13 @@ import { buildCatalog, isPosProduct, META_EVENT_STOCK, readActiveEvent } from ".
 import type { D1Database } from "./db/d1";
 import { getWooEnv, type WooEnv } from "./env";
 import { planSale, stockPlanToUpdates, type SaleInput, type StockPlan } from "./sale";
-import { getSale, insertSale, markStockApplied } from "./sales-repo";
+import {
+  claimCancelPlan,
+  getSale,
+  insertSale,
+  markCancelled,
+  markStockApplied,
+} from "./sales-repo";
 import { batchUpdateProducts, PRODUCT_FIELDS, wooGetAll } from "./woo/client";
 import { assertWriteAllowed, isTestMode } from "./woo/guard";
 import type { WooProduct } from "./woo/types";
@@ -125,4 +131,62 @@ async function resume(
     resumed: true,
     stockPlan: JSON.parse(sale.stock_plan) as StockPlan,
   };
+}
+
+/**
+ * Annulla una vendita: rimette giacenza totale e pezzi al banco.
+ * 1. valori finali calcolati dai dati attuali (attuale + pezzi venduti) e salvati nella vendita
+ * 2. scrittura su WooCommerce (valori assoluti: ritentare non raddoppia)
+ * 3. vendita segnata come annullata
+ * Solo per le vendite dell'evento attivo.
+ */
+export async function cancelSale(
+  saleId: string,
+  activeEventId: string,
+  db: D1Database,
+  env: WooEnv = getWooEnv(),
+): Promise<StockPlan> {
+  const found = await getSale(db, saleId);
+  if (!found) throw new SaleError("Vendita non trovata.");
+  const { sale, lines } = found;
+  if (sale.status === "cancelled")
+    throw new SaleError(`La vendita n. ${sale.number} è già annullata.`);
+  if (sale.event_id !== activeEventId) {
+    throw new SaleError("Si possono annullare solo le vendite dell'evento attivo.");
+  }
+  assertWriteAllowed(
+    lines.map((l) => l.product_id),
+    env.WOO_WRITE_ALLOWLIST,
+  );
+
+  let plan: StockPlan = sale.cancel_plan ? (JSON.parse(sale.cancel_plan) as StockPlan) : {};
+  if (!sale.cancel_plan) {
+    if (sale.stock_applied === 1) {
+      const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
+      const products = buildCatalog(
+        await fetchLineProducts(
+          lines.map((l) => l.product_id),
+          env,
+        ),
+        { testProductId: env.WOO_TEST_PRODUCT_ID, testMode },
+      );
+      const byId = new Map(products.map((p) => [p.id, p]));
+      for (const l of lines) {
+        const p = byId.get(l.product_id);
+        if (!p) continue;
+        const target: { stock?: number; event?: number } = {};
+        if (l.manage_stock === 1 && p.manageStock) target.stock = (p.stockTotal ?? 0) + l.qty;
+        if (l.counted === 1 && p.eventStock !== null) target.event = p.eventStock + l.qty;
+        if (target.stock !== undefined || target.event !== undefined) plan[String(p.id)] = target;
+      }
+    }
+    await claimCancelPlan(db, saleId, plan);
+    // Se un'altra richiesta ha salvato il piano per prima, si usa il suo
+    const again = await getSale(db, saleId);
+    plan = JSON.parse(again!.sale.cancel_plan ?? "{}") as StockPlan;
+  }
+
+  await applyStockPlan(plan, env);
+  await markCancelled(db, saleId);
+  return plan;
 }

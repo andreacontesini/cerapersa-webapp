@@ -17,6 +17,7 @@ export interface SaleRow {
   cancelled_at: string | null;
   stock_plan: string;
   stock_applied: number;
+  cancel_plan: string | null;
 }
 
 export interface SaleLineRow {
@@ -106,4 +107,55 @@ export async function insertSale(db: D1Database, s: NewSale) {
 
 export async function markStockApplied(db: D1Database, id: string) {
   await db.prepare("UPDATE sales SET stock_applied = 1 WHERE id = ?").bind(id).run();
+}
+
+export interface SaleWithLines {
+  sale: SaleRow;
+  lines: SaleLineRow[];
+}
+
+/** Vendite di un evento, dalla più recente, con le righe. */
+export async function listSales(db: D1Database, eventId: string): Promise<SaleWithLines[]> {
+  const [{ results: sales }, { results: lines }] = await Promise.all([
+    db
+      .prepare("SELECT * FROM sales WHERE event_id = ? ORDER BY number DESC")
+      .bind(eventId)
+      .all<SaleRow>(),
+    db
+      .prepare(
+        `SELECT l.* FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+         WHERE s.event_id = ? ORDER BY l.rowid`,
+      )
+      .bind(eventId)
+      .all<SaleLineRow>(),
+  ]);
+  const bySale = new Map<string, SaleLineRow[]>();
+  for (const l of lines) bySale.set(l.sale_id, [...(bySale.get(l.sale_id) ?? []), l]);
+  return sales.map((sale) => ({ sale, lines: bySale.get(sale.id) ?? [] }));
+}
+
+/** Salva il piano di annullamento solo se non ce n'è già uno (prima richiesta vince). */
+export async function claimCancelPlan(db: D1Database, id: string, plan: unknown) {
+  await db
+    .prepare("UPDATE sales SET cancel_plan = ? WHERE id = ? AND cancel_plan IS NULL")
+    .bind(JSON.stringify(plan), id)
+    .run();
+}
+
+export async function markCancelled(db: D1Database, id: string, at = new Date().toISOString()) {
+  await db
+    .prepare(
+      "UPDATE sales SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'completed'",
+    )
+    .bind(at, id)
+    .run();
+}
+
+export async function setPayment(db: D1Database, id: string, payment: "contanti" | "sumup") {
+  await db
+    .prepare(
+      "UPDATE sales SET payment = ?, cash_received_cents = CASE WHEN ? = 'sumup' THEN NULL ELSE cash_received_cents END WHERE id = ?",
+    )
+    .bind(payment, payment, id)
+    .run();
 }

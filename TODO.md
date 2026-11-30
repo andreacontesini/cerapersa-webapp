@@ -276,14 +276,16 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ---
 
-## Step 10 – Storico e annullamento
+## Step 10 – Storico e annullamento ✅
 
-- [ ] Lista delle vendite dell'evento attivo (ora, righe, totale, metodo di pagamento), letta da D1
-- [ ] Annullamento: vendita segnata come annullata su D1 e giacenza ripristinata su WooCommerce (totale + pezzi al banco)
-- [ ] 🆕 Annullamento idempotente: la giacenza si ripristina una sola volta anche ritentando
-- [ ] 🆕 Conferma prima di annullare; un ordine già annullato non si può annullare di nuovo
-- [ ] 🆕 Valutare "modifica metodo di pagamento" per correggere un errore (contanti ↔ SumUp) senza annullare la vendita
-- [ ] Commit e push
+- [x] Pagina Vendite: vendite dell'evento attivo lette da D1, dalla più recente (numero, ora, prodotti, sconti, email, pagamento, totale); in cima numero di vendite, contanti / SumUp e incassato
+- [x] Annullamento con conferma: vendita segnata come annullata su D1, giacenza totale e pezzi al banco ripristinati su WooCommerce; le vendite annullate restano visibili, barrate
+- [x] 🆕 Annullamento idempotente: i valori finali (attuale + pezzi venduti) si salvano nella vendita prima di scrivere (migrazione 0004), un nuovo tentativo riscrive gli stessi valori
+- [x] 🆕 Un annullamento non si ripete; solo vendite dell'evento attivo; modalità test rispettata
+- [x] 🆕 "Correggi pagamento" (contanti ↔ SumUp) senza annullare la vendita
+- [x] 🆕 Copia del catalogo corretta subito dopo l'annullamento
+- [x] Verificato in locale sul prodotto di test: 2 vendite (3 pezzi), correzione del pagamento, annullamento della vendita da 2 pezzi (giacenza 39→41, banco 5→7); poi ripristinato
+- [x] Commit e push
 
 ---
 
