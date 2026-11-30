@@ -68,21 +68,26 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 2 – Connessione a WooCommerce
+## Step 2 – Connessione a WooCommerce ✅
 
-- [ ] Verificare la connessione con una sola lettura (nessuna scrittura)
-- [ ] Client WooCommerce lato server con fetch tipizzato (`src/lib/woo/`), con `import "server-only"`
-- [ ] 🆕 **Protezione del live**: ogni scrittura (prodotti e ordini) passa da un controllo che, se `WOO_WRITE_ALLOWLIST` è impostata, blocca le modifiche a prodotti non elencati. In sviluppo contiene solo il prodotto di test; in produzione resta vuota
-- [ ] 🆕 Gestione errori del client: timeout, nuovi tentativi su errori di rete o 5xx, messaggi di errore leggibili
-- [ ] 🆕 Paginazione (`per_page=100`) per non perdere prodotti
-- [ ] 🆕 Tipi TypeScript per Product, Order, LineItem e MetaData, con lettura sicura di `_cp_event_stock` (assente → 0) e `_cp_event` (assente → nessun evento)
-- [ ] Endpoint `GET /api/products`: prodotti, prezzi, stock totale, giacenza evento, giacenza casa calcolata, categorie, immagine
-- [ ] 🆕 Prodotti in cassa: solo quelli **pubblicati** (le bozze no); il prodotto di test compare solo in sviluppo ed è **escluso in produzione** tramite `WOO_TEST_PRODUCT_ID` (è pubblicato, quindi non basta filtrare per stato); i prodotti senza gestione scorte sono **sempre vendibili**, senza giacenza evento
-- [ ] 🆕 Decodificare le entità HTML nei nomi (es. `Bergamot &amp; Pepper`)
-- [ ] 🆕 Verificare con un test reale che WooCommerce **accetti e restituisca** i metadati che iniziano con `_` (es. `_cp_event_stock`) via REST
-- [ ] 🆕 Test unitari: calcolo giacenza casa = totale − evento (mai negativa)
-- [ ] Commit e push
-- **Fatto quando**: `/api/products` restituisce i 30 prodotti con le tre giacenze corrette.
+- [x] Verificare la connessione con una sola lettura (nessuna scrittura)
+- [x] Client WooCommerce lato server con fetch tipizzato (`src/lib/woo/`), con `import "server-only"`
+- [x] 🆕 **Protezione del live**: ogni scrittura (prodotti e ordini) passa da un controllo che, se `WOO_WRITE_ALLOWLIST` è impostata, blocca le modifiche a prodotti non elencati. In sviluppo contiene solo il prodotto di test; in produzione resta vuota
+- [x] 🆕 Gestione errori del client: timeout, nuovi tentativi su errori di rete o 5xx, messaggi di errore leggibili
+- [x] 🆕 Paginazione (`per_page=100`) per non perdere prodotti
+- [x] 🆕 Tipi TypeScript per Product, Order, LineItem e MetaData, con lettura sicura di `_cp_event_stock` (assente → 0) e `_cp_event` (assente → nessun evento)
+- [x] Endpoint `GET /api/products`: prodotti, prezzi, stock totale, giacenza evento, giacenza casa calcolata, categorie, immagine
+- [x] 🆕 Prodotti in cassa: solo quelli **pubblicati** (le bozze no); il prodotto di test compare solo in sviluppo ed è **escluso in produzione** tramite `WOO_TEST_PRODUCT_ID` (è pubblicato, quindi non basta filtrare per stato); i prodotti senza gestione scorte sono **sempre vendibili**, senza giacenza evento
+- [x] 🆕 Decodificare le entità HTML nei nomi (es. `Bergamot &amp; Pepper`)
+- [x] 🆕 Verificare con un test reale che WooCommerce **accetti e restituisca** i metadati che iniziano con `_` (es. `_cp_event_stock`) via REST
+- [x] 🆕 Test unitari: calcolo giacenza casa = totale − evento (mai negativa)
+- [x] Commit e push
+- **Fatto quando**: `/api/products` restituisce i prodotti con le tre giacenze corrette. ✅ (31 pubblicati + prodotto di test in modalità test)
+- Note:
+  - **Modalità test** = `WOO_WRITE_ALLOWLIST` non vuota: il prodotto di test compare in cassa e si può scrivere solo su di lui. Allowlist vuota = produzione
+  - Verificato sul live (#1228): WooCommerce accetta `_cp_event_stock` e `_cp_event` (oggetto JSON restituito come oggetto), `stock_quantity` non cambia; valori riportati a vuoto
+  - Le notifiche push Brevo sono disattivate sui prodotti (`sib_push_send_notification = 0`): aggiornare i metadati non invia nulla
+  - I POST non vengono ritentati (niente ordini doppi); il batch dei prodotti sì, perché idempotente
 
 ---
 
