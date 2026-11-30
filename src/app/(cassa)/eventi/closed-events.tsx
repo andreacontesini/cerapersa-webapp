@@ -15,6 +15,8 @@ import {
 import { formatEuro } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { deleteClosedEventAction } from "./actions";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 export interface ClosedEventView {
   id: string;
@@ -37,7 +39,9 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
 
   const remove = (e: ClosedEventView) =>
     startTransition(async () => {
-      const res = await deleteClosedEventAction(e.id);
+      const res = await withProgress("Eliminazione dallo storico", EXPECTED_MS.deleteEvent, () =>
+        deleteClosedEventAction(e.id),
+      );
       if (res.error) {
         toast.error(res.error);
         return;

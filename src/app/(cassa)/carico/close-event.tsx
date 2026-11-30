@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { formatEuro } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { closeEvent } from "./actions";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 export function CloseEvent({
   eventName,
@@ -25,7 +27,7 @@ export function CloseEvent({
   function confirm() {
     setError(null);
     startTransition(async () => {
-      const res = await closeEvent();
+      const res = await withProgress("Chiusura evento", EXPECTED_MS.closeEvent, () => closeEvent());
       if (res.error) {
         setError(res.error);
         return;

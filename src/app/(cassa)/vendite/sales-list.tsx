@@ -17,6 +17,8 @@ import type { SaleWithLines } from "@/lib/sales-repo";
 import { formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { cancelSaleAction, changePaymentAction } from "./actions";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 const PAYMENT_LABEL = { contanti: "Contanti", sumup: "SumUp" } as const;
 
@@ -85,7 +87,9 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
 
   const cancel = () =>
     startTransition(async () => {
-      const res = await cancelSaleAction(sale.id);
+      const res = await withProgress("Annullamento vendita", EXPECTED_MS.cancelSale, () =>
+        cancelSaleAction(sale.id),
+      );
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -96,7 +100,9 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
 
   const switchPayment = () =>
     startTransition(async () => {
-      const res = await changePaymentAction(sale.id, other);
+      const res = await withProgress("Cambio pagamento", EXPECTED_MS.changePayment, () =>
+        changePaymentAction(sale.id, other),
+      );
       if (!res.ok) toast.error(res.error);
       else
         toast.success(`Vendita n. ${sale.number}: pagamento cambiato in ${PAYMENT_LABEL[other]}`);

@@ -23,6 +23,8 @@ import {
 import { centsToInput, formatEuro, parseEuroInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 export function CartPanel({
   eventId,
@@ -139,17 +141,19 @@ export function CartPanel({
               email: cart.customerEmail.trim() || null,
             };
             startTransition(async () => {
-              const res = await confirmSale({
-                saleId,
-                eventId,
-                payment: cart.payment,
-                customerEmail: cart.customerEmail,
-                customerFirstName: cart.customerFirstName,
-                customerLastName: cart.customerLastName,
-                cashReceivedCents: cart.payment === "contanti" ? cart.cashReceivedCents : null,
-                expectedTotalCents: totals.total,
-                lines: cart.lines,
-              });
+              const res = await withProgress("Registrazione vendita", EXPECTED_MS.sale, () =>
+                confirmSale({
+                  saleId,
+                  eventId,
+                  payment: cart.payment,
+                  customerEmail: cart.customerEmail,
+                  customerFirstName: cart.customerFirstName,
+                  customerLastName: cart.customerLastName,
+                  cashReceivedCents: cart.payment === "contanti" ? cart.cashReceivedCents : null,
+                  expectedTotalCents: totals.total,
+                  lines: cart.lines,
+                }),
+              );
               if (!res.ok) {
                 setSaleError(res.error);
                 return;

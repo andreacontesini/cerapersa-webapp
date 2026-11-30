@@ -7,6 +7,8 @@ import { handleAlert } from "@/app/(cassa)/actions";
 import { Button } from "@/components/ui/button";
 import type { AlertRow } from "@/lib/alerts-repo";
 import { cn } from "@/lib/utils";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 /** Avvisi degli ordini online: pezzi da mettere da parte o da rimettere al banco. */
 export function AlertsBanner({ alerts, onHandled }: { alerts: AlertRow[]; onHandled: () => void }) {
@@ -18,7 +20,9 @@ export function AlertsBanner({ alerts, onHandled }: { alerts: AlertRow[]; onHand
   const done = (a: AlertRow) =>
     startTransition(async () => {
       setHidden((h) => [...h, a.id]);
-      const res = await handleAlert(a.id);
+      const res = await withProgress("Aggiornamento avviso", EXPECTED_MS.alert, () =>
+        handleAlert(a.id),
+      );
       if (!res.ok) {
         setHidden((h) => h.filter((id) => id !== a.id));
         toast.error(res.error ?? "Avviso non aggiornato");

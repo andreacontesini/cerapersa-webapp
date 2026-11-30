@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createEvent, updateEvent, type EventFormState } from "./actions";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 export function EventForm({
   mode,
@@ -26,7 +28,12 @@ export function EventForm({
   onDone?: () => void;
 }) {
   const [state, action, pending] = useActionState<EventFormState, FormData>(
-    mode === "create" ? createEvent : updateEvent,
+    (prev, formData) =>
+      withProgress(
+        mode === "create" ? "Salvataggio evento" : "Aggiornamento evento",
+        EXPECTED_MS.saveEvent,
+        () => (mode === "create" ? createEvent : updateEvent)(prev, formData),
+      ),
     {},
   );
 

@@ -9,6 +9,8 @@ import { EXPENSE_SUGGESTIONS, type ExpenseRow } from "@/lib/expenses-repo";
 import { formatEuro } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { addExpenseAction, removeExpenseAction } from "./actions";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 interface Balance {
   salesCount: number;
@@ -72,7 +74,9 @@ export function EventSummary({
   const add = () =>
     startTransition(async () => {
       setError(null);
-      const res = await addExpenseAction({ label, amount });
+      const res = await withProgress("Aggiunta spesa", EXPECTED_MS.expense, () =>
+        addExpenseAction({ label, amount }),
+      );
       if (!res.ok) {
         setError(res.error);
         return;
@@ -83,7 +87,9 @@ export function EventSummary({
 
   const remove = (e: ExpenseRow) =>
     startTransition(async () => {
-      const res = await removeExpenseAction(e.id);
+      const res = await withProgress("Eliminazione spesa", EXPECTED_MS.expense, () =>
+        removeExpenseAction(e.id),
+      );
       if (!res.ok) toast.error(res.error);
     });
 

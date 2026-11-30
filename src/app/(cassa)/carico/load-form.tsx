@@ -8,6 +8,8 @@ import type { PosProduct } from "@/lib/catalog";
 import { clampLoad, loadSummary, MAX_UNMANAGED_LOAD, type LoadConflict } from "@/lib/load";
 import { cn } from "@/lib/utils";
 import { saveLoad } from "./actions";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 interface Props {
   products: PosProduct[];
@@ -65,12 +67,14 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
   function save() {
     setError(null);
     startTransition(async () => {
-      const res = await saveLoad(
-        products.map((p) => ({
-          id: p.id,
-          eventStock: values[p.id] ?? (p.manageStock ? 0 : null),
-          expectedTotal: totals[p.id] ?? null,
-        })),
+      const res = await withProgress("Salvataggio carico", EXPECTED_MS.load, () =>
+        saveLoad(
+          products.map((p) => ({
+            id: p.id,
+            eventStock: values[p.id] ?? (p.manageStock ? 0 : null),
+            expectedTotal: totals[p.id] ?? null,
+          })),
+        ),
       );
       if (res.conflicts?.length) {
         const changed = res.conflicts;

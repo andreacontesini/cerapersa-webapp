@@ -318,6 +318,7 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 - [x] **Brevo**: nel carrello blocco "Cliente" con nome, cognome ed email (facoltativi, salvati con la vendita, migrazione 0008). Dopo una vendita con email il contatto viene creato o aggiornato su Brevo (`updateEnabled`: esiste → aggiornato, non esiste → creato) con attributi FIRSTNAME, LASTNAME, EVENTO e lista 6 "Cerapersa - WooCommerce"; nome e cognome vuoti non sovrascrivono quelli presenti. Invio in background; se fallisce la vendita segna l'errore e la cassa ritenta ogni 30 s. Senza `BREVO_API_KEY` l'invio è spento
   - [x] Configurazione: chiave API (blocco per IP disattivato su Brevo, necessario per Cloudflare), lista 6 "Cerapersa - WooCommerce", attributi FIRSTNAME/LASTNAME/EVENTO; variabili su Cloudflare
   - [x] Prova con un contatto temporaneo: creato su Brevo con nome, cognome, evento e lista 6; vendita segnata come inviata
+- [x] **Timer delle operazioni**: le operazioni che scrivono (vendita, annullamento, cambio pagamento, carico, chiusura, eventi, spese, avvisi) mostrano un avviso con secondi trascorsi, stima del tempo che manca e barra di avanzamento; compare solo oltre mezzo secondo e lascia il posto all'esito
 
 ---
 

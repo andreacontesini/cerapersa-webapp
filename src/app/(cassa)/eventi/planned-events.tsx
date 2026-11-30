@@ -15,6 +15,8 @@ import type { EventRow } from "@/lib/events-repo";
 import { cn } from "@/lib/utils";
 import { activateEvent, deleteEvent } from "./actions";
 import { EventForm } from "./event-form";
+import { withProgress } from "@/components/progress-toast";
+import { EXPECTED_MS } from "@/lib/progress";
 
 export function PlannedEvents({
   events,
@@ -48,13 +50,17 @@ function PlannedRow({
 
   const activate = () =>
     startTransition(async () => {
-      const res = await activateEvent(event.id);
+      const res = await withProgress("Attivazione evento", EXPECTED_MS.activateEvent, () =>
+        activateEvent(event.id),
+      );
       if (res.error) toast.error(res.error);
       else toast.success(`${event.name} è ora l'evento attivo`);
     });
   const remove = () =>
     startTransition(async () => {
-      const res = await deleteEvent(event.id);
+      const res = await withProgress("Eliminazione evento", EXPECTED_MS.deleteEvent, () =>
+        deleteEvent(event.id),
+      );
       if (res.error) toast.error(res.error);
       else toast.success(`${event.name} eliminato`);
     });
