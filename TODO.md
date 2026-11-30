@@ -31,15 +31,6 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## In sospeso (da riprendere)
-
-- [ ] **Indirizzo della cassa (opzione B):** cambiare il sottodominio `workers.dev` dell'account Cloudflare (Workers & Pages → "Your subdomain" → Change, es. `cerapersa`); eventualmente rinominare il Worker in `cassa` per ottenere `cassa.cerapersa.workers.dev` → poi aggiornare `name` e il servizio `WORKER_SELF_REFERENCE` in `wrangler.jsonc` e verificare quale indirizzo risponde
-  - Scartato: spostare i nameserver di `cera-persa.it` su Cloudflare (i DNS Aruba servono anche email e sito)
-  - Alternativa di riserva: Netlify con CNAME `cassa.cera-persa.it` su Aruba (300 crediti/mese, 15 per ogni pubblicazione in produzione; uso commerciale e supporto Next 16 da verificare)
-- [ ] **Step 2b – Base grafica**: da completare (vedi sotto)
-
----
-
 ## Step 0 – Prerequisiti WooCommerce 🆕
 
 - [x] **Backup** completo del sito live
@@ -246,6 +237,15 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 - [ ] 🆕 Confronto del totale SumUp con il report dell'app SumUp
 - [ ] 🆕 Esportazione in CSV
 - [ ] Commit e push
+
+---
+
+## Nice to have / futuro 🆕
+
+- [ ] **Schermata di blocco**: pulsante "Blocca cassa" che copre l'app (es. quando ci si allontana dal banco); si sblocca solo con la password, senza perdere il carrello né la sessione. Blocco anche lato server (le API rifiutano le richieste finché la cassa è bloccata), non solo grafico. Opzionale: blocco automatico dopo N minuti di inattività
+- [ ] **Indirizzo della cassa** (rimandato): cambiare il sottodominio `workers.dev` dell'account Cloudflare (Workers & Pages → "Your subdomain" → Change) ed eventualmente rinominare il Worker in `cassa` (`cassa.cerapersa.workers.dev`), poi aggiornare `name` e `WORKER_SELF_REFERENCE` in `wrangler.jsonc`
+  - Scartato: spostare i nameserver di `cera-persa.it` su Cloudflare (i DNS Aruba servono anche email e sito)
+  - Riserva: Netlify con CNAME `cassa.cera-persa.it` su Aruba (300 crediti/mese, 15 per pubblicazione in produzione; uso commerciale e supporto Next 16 da verificare)
 
 ---
 
