@@ -39,9 +39,19 @@ const webhookSchema = z.object({
   WOO_WEBHOOK_SECRET: z.string().min(16, "deve avere almeno 16 caratteri"),
 });
 
+const brevoSchema = z.object({
+  BREVO_API_KEY: z.string().trim().min(10, "chiave API non valida"),
+  BREVO_LIST_ID: optionalId.prefault(""),
+  /** Nomi degli attributi del contatto su Brevo (account italiani: NOME e COGNOME) */
+  BREVO_ATTR_FIRSTNAME: z.string().trim().min(1).prefault("NOME"),
+  BREVO_ATTR_LASTNAME: z.string().trim().min(1).prefault("COGNOME"),
+  BREVO_ATTR_EVENT: z.string().trim().min(1).prefault("EVENTO"),
+});
+
 export type WooEnv = z.output<typeof wooSchema>;
 export type AuthEnv = z.output<typeof authSchema>;
 export type WebhookEnv = z.output<typeof webhookSchema>;
+export type BrevoEnv = z.output<typeof brevoSchema>;
 
 export class EnvError extends Error {
   override name = "EnvError";
@@ -68,4 +78,8 @@ export const getWooEnv = (): WooEnv => parseEnv(wooSchema, process.env, "WooComm
 export const getAuthEnv = (): AuthEnv => parseEnv(authSchema, process.env, "accesso");
 export const getWebhookEnv = (): WebhookEnv => parseEnv(webhookSchema, process.env, "webhook");
 
-export const schemas = { wooSchema, authSchema, webhookSchema };
+/** Configurazione Brevo, o null se BREVO_API_KEY non è impostata (invio disattivato). */
+export const getBrevoEnv = (): BrevoEnv | null =>
+  process.env.BREVO_API_KEY?.trim() ? parseEnv(brevoSchema, process.env, "Brevo") : null;
+
+export const schemas = { wooSchema, authSchema, webhookSchema, brevoSchema };

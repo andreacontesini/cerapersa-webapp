@@ -120,8 +120,19 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
               </li>
             ))}
           </ul>
-          {sale.customer_email ? (
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">{sale.customer_email}</p>
+          {sale.customer_email || sale.customer_first_name || sale.customer_last_name ? (
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
+              {[sale.customer_first_name, sale.customer_last_name].filter(Boolean).join(" ")}
+              {sale.customer_email
+                ? `${sale.customer_first_name || sale.customer_last_name ? ", " : ""}${sale.customer_email}`
+                : ""}
+              {sale.brevo_status === "error" ? (
+                <span className="text-mattone" title={sale.brevo_error ?? undefined}>
+                  {" "}
+                  (Brevo: da ritentare)
+                </span>
+              ) : null}
+            </p>
           ) : null}
         </td>
         <td className="py-2.5">

@@ -1,4 +1,6 @@
 import { openAlerts } from "@/lib/alerts-repo";
+import { runInBackground } from "@/lib/background";
+import { retryBrevoSync } from "@/lib/brevo-sync";
 import { unauthorizedResponse } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/server";
 import { getCatalog } from "@/lib/catalog-cache";
@@ -15,7 +17,10 @@ export async function GET() {
     const denied = await unauthorizedResponse();
     if (denied) return denied;
     const { products, event, testMode, fetchedAt } = await getCatalog();
-    const alerts = event.status === "active" ? await openAlerts(getDb(), event.event.id) : [];
+    const db = getDb();
+    const alerts = event.status === "active" ? await openAlerts(db, event.event.id) : [];
+    // Invii a Brevo non riusciti: si ritentano in background
+    runInBackground("Nuovo tentativo Brevo", () => retryBrevoSync(db));
     return Response.json(
       { products, event, alerts, testMode, fetchedAt: new Date(fetchedAt).toISOString() },
       { headers: noStore },

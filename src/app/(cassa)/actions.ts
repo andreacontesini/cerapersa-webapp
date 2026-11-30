@@ -2,6 +2,8 @@
 
 import { hasValidSession } from "@/lib/auth/server";
 import { markAlertHandled } from "@/lib/alerts-repo";
+import { runInBackground } from "@/lib/background";
+import { syncSaleToBrevo } from "@/lib/brevo-sync";
 import { patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { EnvError } from "@/lib/env";
@@ -29,6 +31,10 @@ export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
       })),
       db,
     ).catch((e) => console.error("Aggiornamento copia catalogo", e));
+    // Cliente con email: inviato a Brevo dopo la risposta, la cassa non aspetta
+    if (parsed.data.customerEmail.trim()) {
+      runInBackground("Invio a Brevo", () => syncSaleToBrevo(parsed.data.saleId, db));
+    }
     return { ok: true, sale };
   } catch (e) {
     if (e instanceof WooWriteBlockedError) {

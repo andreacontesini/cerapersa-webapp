@@ -18,6 +18,11 @@ export interface SaleRow {
   stock_plan: string;
   stock_applied: number;
   cancel_plan: string | null;
+  customer_first_name: string | null;
+  customer_last_name: string | null;
+  brevo_status: "synced" | "error" | null;
+  brevo_error: string | null;
+  brevo_synced_at: string | null;
 }
 
 export interface SaleLineRow {
@@ -45,6 +50,8 @@ export interface NewSale {
   totalCents: number;
   cashReceivedCents: number | null;
   customerEmail: string | null;
+  customerFirstName?: string | null;
+  customerLastName?: string | null;
   stockPlan: StockPlan;
   lines: PlannedLine[];
 }
@@ -65,8 +72,9 @@ export async function insertSale(db: D1Database, s: NewSale) {
     db
       .prepare(
         `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents,
-          discount_cents, total_cents, cash_received_cents, customer_email, stock_plan)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          discount_cents, total_cents, cash_received_cents, customer_email, stock_plan,
+          customer_first_name, customer_last_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         s.id,
@@ -80,6 +88,8 @@ export async function insertSale(db: D1Database, s: NewSale) {
         s.cashReceivedCents,
         s.customerEmail,
         JSON.stringify(s.stockPlan),
+        s.customerFirstName ?? null,
+        s.customerLastName ?? null,
       ),
     ...s.lines.map((l) =>
       db
@@ -158,4 +168,33 @@ export async function setPayment(db: D1Database, id: string, payment: "contanti"
     )
     .bind(payment, payment, id)
     .run();
+}
+
+export async function markBrevo(
+  db: D1Database,
+  id: string,
+  result: { ok: true } | { ok: false; error: string },
+) {
+  await db
+    .prepare("UPDATE sales SET brevo_status = ?, brevo_error = ?, brevo_synced_at = ? WHERE id = ?")
+    .bind(
+      result.ok ? "synced" : "error",
+      result.ok ? null : result.error.slice(0, 300),
+      result.ok ? new Date().toISOString() : null,
+      id,
+    )
+    .run();
+}
+
+/** Vendite con email non ancora inviate a Brevo (o in errore), le più vecchie per prime. */
+export async function salesToSyncWithBrevo(db: D1Database, olderThan: string, limit = 5) {
+  const { results } = await db
+    .prepare(
+      `SELECT * FROM sales WHERE customer_email IS NOT NULL AND status = 'completed'
+       AND (brevo_status IS NULL OR brevo_status = 'error') AND created_at < ?
+       ORDER BY created_at LIMIT ?`,
+    )
+    .bind(olderThan, limit)
+    .all<SaleRow>();
+  return results;
 }

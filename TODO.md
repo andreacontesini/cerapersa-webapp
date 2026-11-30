@@ -311,14 +311,8 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
   - Blocco automatico per inattività: non attivato (scomodo al banco); da aggiungere se richiesto, con tempo a scelta
 - [x] **Eventi futuri**: eventi su D1 (migrazione 0006) in programma, attivo (uno solo, vincolo nel database) o concluso; pagina Eventi con evento attivo, prossimi eventi (Attiva / Modifica / Elimina), nuovo evento con luogo facoltativo ("Crea e attiva" o "Salva tra i prossimi"), eventi conclusi con vendite, incassato, netto e link al riepilogo
 - [x] **Evento e pezzi al banco spostati in D1** (migrazione 0007, tabella `event_stock`): su WooCommerce resta solo la giacenza totale. Carico, attivazione e chiusura scrivono solo su D1; le vendite scrivono su WooCommerce solo la giacenza dei prodotti gestiti; il webhook degli ordini online non scrive più su WooCommerce. Importazione una tantum dei vecchi metadati `_cp_event`/`_cp_event_stock`, poi svuotati. Eliminata la "riparazione evento" (non può più capitare). Corretto il testo della pagina Carico (il negozio online vende sulla giacenza totale)
-- [ ] **Brevo** (da fare alla fine): inviare il cliente della vendita direttamente a Brevo via API
-  - Campi: nome, cognome, email e attributo **Evento** (nome del mercatino)
-  - Verificare se il contatto esiste già (aggiornarlo) o crearlo; lista dedicata da definire
-  - Nel carrello: campi nome e cognome accanto all'email (facoltativi)
-  - Serve una chiave API Brevo (variabile `BREVO_API_KEY` su Cloudflare)
-- [ ] **Indirizzo della cassa** (rimandato): cambiare il sottodominio `workers.dev` dell'account Cloudflare (Workers & Pages → "Your subdomain" → Change) ed eventualmente rinominare il Worker in `cassa` (`cassa.cerapersa.workers.dev`), poi aggiornare `name` e `WORKER_SELF_REFERENCE` in `wrangler.jsonc`
-  - Scartato: spostare i nameserver di `cera-persa.it` su Cloudflare (i DNS Aruba servono anche email e sito)
-  - Riserva: Netlify con CNAME `cassa.cera-persa.it` su Aruba (300 crediti/mese, 15 per pubblicazione in produzione; uso commerciale e supporto Next 16 da verificare)
+- [x] **Brevo**: nel carrello blocco "Cliente" con nome, cognome ed email (facoltativi, salvati con la vendita, migrazione 0008). Dopo una vendita con email il contatto viene creato o aggiornato su Brevo (`updateEnabled`: esiste → aggiornato, non esiste → creato) con attributi NOME, COGNOME, EVENTO e lista facoltativa; nome e cognome vuoti non sovrascrivono quelli presenti. Invio in background; se fallisce la vendita segna l'errore e la cassa ritenta ogni 30 s. Senza `BREVO_API_KEY` l'invio è spento
+  - [ ] Configurazione: chiave API, lista e attributo EVENTO su Brevo; prova con un contatto di test
 
 ---
 

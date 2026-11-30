@@ -21,6 +21,8 @@ export const saleInputSchema = z.object({
   eventId: z.string().min(1),
   payment: z.enum(["contanti", "sumup"]),
   customerEmail: z.string().max(254).optional().default(""),
+  customerFirstName: z.string().max(60).optional().default(""),
+  customerLastName: z.string().max(60).optional().default(""),
   cashReceivedCents: z.number().int().nonnegative().nullable().optional().default(null),
   /** Totale mostrato in cassa: se il server calcola un totale diverso, la vendita si ferma */
   expectedTotalCents: z.number().int().nonnegative(),
@@ -65,6 +67,8 @@ export interface SalePlan {
   discountCents: number;
   totalCents: number;
   email: string | null;
+  firstName: string | null;
+  lastName: string | null;
   stockPlan: StockPlan;
 }
 
@@ -140,6 +144,8 @@ export function planSale(input: SaleInput, products: PosProduct[]): SalePlan {
     discountCents: totals.discount,
     totalCents: totals.total,
     email: rawEmail ? normalizeEmail(rawEmail) : null,
+    firstName: input.customerFirstName.trim() || null,
+    lastName: input.customerLastName.trim() || null,
     stockPlan,
   };
 }

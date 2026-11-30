@@ -144,6 +144,8 @@ export function CartPanel({
                 eventId,
                 payment: cart.payment,
                 customerEmail: cart.customerEmail,
+                customerFirstName: cart.customerFirstName,
+                customerLastName: cart.customerLastName,
                 cashReceivedCents: cart.payment === "contanti" ? cart.cashReceivedCents : null,
                 expectedTotalCents: totals.total,
                 lines: cart.lines,
@@ -488,14 +490,35 @@ function SumupBox({ total }: { total: number }) {
 }
 
 function CustomerEmail() {
-  const { customerEmail, setCustomerEmail } = useCart();
+  const { customerEmail, customerFirstName, customerLastName, setCustomerEmail, setCustomerName } =
+    useCart();
   const [touched, setTouched] = useState(false);
   const invalid = customerEmail.trim() !== "" && !isValidEmail(customerEmail);
   return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor="customer-email" className="text-xs font-medium">
-        Email cliente <span className="font-normal text-muted-foreground">(facoltativa)</span>
-      </label>
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="pb-1.5 text-xs font-medium">
+        Cliente <span className="font-normal text-muted-foreground">(facoltativo)</span>
+      </legend>
+      <div className="grid grid-cols-2 gap-1.5">
+        <Input
+          value={customerFirstName}
+          placeholder="Nome"
+          aria-label="Nome del cliente"
+          autoComplete="off"
+          maxLength={60}
+          onChange={(e) => setCustomerName(e.target.value, customerLastName)}
+          className="h-8 text-sm"
+        />
+        <Input
+          value={customerLastName}
+          placeholder="Cognome"
+          aria-label="Cognome del cliente"
+          autoComplete="off"
+          maxLength={60}
+          onChange={(e) => setCustomerName(customerFirstName, e.target.value)}
+          className="h-8 text-sm"
+        />
+      </div>
       <Input
         id="customer-email"
         type="email"
@@ -504,7 +527,8 @@ function CustomerEmail() {
         autoCapitalize="none"
         spellCheck={false}
         value={customerEmail}
-        placeholder="nome@esempio.it"
+        placeholder="Email"
+        aria-label="Email cliente"
         aria-invalid={invalid && touched ? true : undefined}
         aria-describedby="customer-email-hint"
         onChange={(e) => setCustomerEmail(e.target.value)}
@@ -517,8 +541,8 @@ function CustomerEmail() {
       >
         {invalid && touched
           ? "Indirizzo non valido: correggilo o lascialo vuoto."
-          : "Collega la vendita al cliente su WooCommerce. Non riceve email."}
+          : "Con l'email il cliente viene aggiunto a Brevo."}
       </p>
-    </div>
+    </fieldset>
   );
 }

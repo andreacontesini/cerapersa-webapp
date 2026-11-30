@@ -99,6 +99,8 @@ export async function registerSale(
       totalCents: plan.totalCents,
       cashReceivedCents: input.payment === "contanti" ? input.cashReceivedCents : null,
       customerEmail: plan.email,
+      customerFirstName: plan.firstName,
+      customerLastName: plan.lastName,
       stockPlan: plan.stockPlan,
       lines: plan.lines,
     });

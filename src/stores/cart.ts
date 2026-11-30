@@ -11,6 +11,8 @@ interface CartState {
   sumupConfirmed: boolean;
   /** Email del cliente (facoltativa), per agganciare la vendita su WooCommerce */
   customerEmail: string;
+  customerFirstName: string;
+  customerLastName: string;
   /** Id della vendita in corso: lo stesso a ogni nuovo tentativo, nuovo dopo una vendita riuscita */
   saleId: string | null;
 
@@ -24,6 +26,7 @@ interface CartState {
   setCashReceived: (cents: number | null) => void;
   setSumupConfirmed: (ok: boolean) => void;
   setCustomerEmail: (email: string) => void;
+  setCustomerName: (first: string, last: string) => void;
   ensureSaleId: () => string;
   clear: () => void;
 }
@@ -34,6 +37,8 @@ const empty = {
   cashReceivedCents: null,
   sumupConfirmed: false,
   customerEmail: "",
+  customerFirstName: "",
+  customerLastName: "",
   saleId: null as string | null,
 };
 
@@ -87,6 +92,8 @@ export const useCart = create<CartState>()(
       setCashReceived: (cashReceivedCents) => set({ cashReceivedCents }),
       setSumupConfirmed: (sumupConfirmed) => set({ sumupConfirmed }),
       setCustomerEmail: (customerEmail) => set({ customerEmail }),
+      setCustomerName: (customerFirstName, customerLastName) =>
+        set({ customerFirstName, customerLastName }),
       ensureSaleId: () => {
         const current = get().saleId;
         if (current) return current;
@@ -108,6 +115,8 @@ export const useCart = create<CartState>()(
         payment: s.payment,
         cashReceivedCents: s.cashReceivedCents,
         customerEmail: s.customerEmail,
+        customerFirstName: s.customerFirstName,
+        customerLastName: s.customerLastName,
         saleId: s.saleId,
       }),
     },

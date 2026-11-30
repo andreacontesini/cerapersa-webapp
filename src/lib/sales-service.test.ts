@@ -94,6 +94,8 @@ const sale = (over: Partial<SaleInput> = {}): SaleInput => ({
   eventId: "e1",
   payment: "contanti",
   customerEmail: "",
+  customerFirstName: "",
+  customerLastName: "",
   cashReceivedCents: 5000,
   expectedTotalCents: 4800,
   lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 2, discount: null }],
