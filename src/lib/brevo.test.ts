@@ -14,10 +14,10 @@ const env: BrevoEnv = parseEnv(
 afterEach(() => vi.unstubAllGlobals());
 
 describe("contatto per Brevo", () => {
-  it("usa gli attributi italiani predefiniti, l'evento e la lista", () => {
+  it("usa gli attributi standard di Brevo, l'evento e la lista", () => {
     expect(env).toMatchObject({
-      BREVO_ATTR_FIRSTNAME: "NOME",
-      BREVO_ATTR_LASTNAME: "COGNOME",
+      BREVO_ATTR_FIRSTNAME: "FIRSTNAME",
+      BREVO_ATTR_LASTNAME: "LASTNAME",
       BREVO_ATTR_EVENT: "EVENTO",
       BREVO_LIST_ID: 7,
     });
