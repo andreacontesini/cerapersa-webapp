@@ -57,9 +57,11 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [x] Commit e push
 - [ ] 🆕 Leggere le guide in `node_modules/next/dist/docs/`: questa versione di Next.js (16) ha cambiamenti incompatibili con le precedenti (es. `middleware.ts` diventa `proxy.ts`)
 - [ ] 🆕 Impostare **Vitest** per i test unitari della logica di business (sconti, giacenze, IVA)
-- [ ] 🆕 GitHub Actions: lint, typecheck, test e build a ogni push
+- [ ] 🆕 GitHub Actions: lint, typecheck, test, build e **`npm run cf:size`** a ogni push (la CI fallisce se il Worker supera il limite)
 - [ ] 🆕 Validazione delle variabili d'ambiente all'avvio (es. con Zod) con errore chiaro se ne manca una
 - [ ] 🆕 Fuso orario fisso `Europe/Rome` per date di eventi e ordini
+- [x] 🆕 Configurazione Cloudflare Workers (OpenNext), worker `cerapersa`; build locale ok, ~0,95 MiB compressi su 3 MiB
+- [x] 🆕 Script `npm run cf:size`: misura il Worker compresso, avviso oltre l'80% del limite, errore oltre il 100%
 - [ ] 🆕 **Deploy di prova** dello scheletro su Netlify e su Cloudflare (gratuiti): scegliere l'hosting ora, per scoprire subito eventuali incompatibilità con Next 16 (dimensione del bundle, limiti del piano gratuito)
 - [ ] Commit e push
 
@@ -241,6 +243,12 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 ---
 
 ## Controlli trasversali (in ogni step) 🆕
+
+- [ ] **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
+  - dimensione del Worker: `npm run cf:size` (limite 3 MiB compressi; oggi ~0,95 MiB) — riportare il valore nel messaggio di commit dello step
+  - tempo CPU per richiesta (10 ms sul piano gratuito; l'attesa delle risposte di WooCommerce non conta): niente elaborazioni pesanti lato server
+  - richieste giornaliere (100.000/giorno): attenzione al polling degli avvisi (Step 9) e ai refresh automatici
+  - preferire dipendenze leggere; verificare il peso prima di aggiungerne una grande
 
 - [ ] Le chiavi WooCommerce non arrivano mai al browser (solo codice lato server)
 - [ ] `npm run lint`, `npm run typecheck`, test e `npm run build` passano prima di ogni commit
