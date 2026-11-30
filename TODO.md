@@ -309,11 +309,8 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 - [x] **Schermata di blocco**: pulsante "Blocca" in alto; la sessione firmata diventa "bloccata" (anche lato server: pagine reindirizzate a `/blocco`, API con 423); si sblocca solo con la password (stesso rallentamento dei tentativi del login), poi si torna alla pagina di prima con il carrello intatto. Cancellare i cookie non sblocca: porta al login
   - Blocco automatico per inattività: non attivato (scomodo al banco); da aggiungere se richiesto, con tempo a scelta
-- [ ] **Eventi futuri**: creare in anticipo più eventi (nome, data, eventualmente luogo) e scegliere ogni volta quale attivare
-  - Pagina Eventi con l'elenco dei prossimi eventi, ordinati per data; "Attiva" su quello scelto (sempre un solo evento attivo alla volta)
-  - Modifica ed eliminazione degli eventi futuri non ancora attivati
-  - ⚠️ Decisione da prendere: dove salvare l'elenco, visto che oggi esiste solo l'evento attivo nei metadati dei prodotti. Possibilità: (a) elenco nei metadati di tutti i prodotti della cassa (duplicato, scritto con un batch), (b) elenco salvato solo nel browser del Mac, (c) un prodotto tecnico nascosto (scartato in precedenza)
-  - Rivedere la regola "nessuno storico": chiudendo un evento si può tenerlo in elenco come "concluso"
+- [x] **Eventi futuri**: eventi su D1 (migrazione 0006) in programma, attivo (uno solo, vincolo nel database) o concluso; pagina Eventi con evento attivo, prossimi eventi (Attiva / Modifica / Elimina), nuovo evento con luogo facoltativo ("Crea e attiva" o "Salva tra i prossimi"), eventi conclusi con vendite, incassato, netto e link al riepilogo
+- [x] **Evento e pezzi al banco spostati in D1** (migrazione 0007, tabella `event_stock`): su WooCommerce resta solo la giacenza totale. Carico, attivazione e chiusura scrivono solo su D1; le vendite scrivono su WooCommerce solo la giacenza dei prodotti gestiti; il webhook degli ordini online non scrive più su WooCommerce. Importazione una tantum dei vecchi metadati `_cp_event`/`_cp_event_stock`, poi svuotati. Eliminata la "riparazione evento" (non può più capitare). Corretto il testo della pagina Carico (il negozio online vende sulla giacenza totale)
 - [ ] **Brevo** (da fare alla fine): inviare il cliente della vendita direttamente a Brevo via API
   - Campi: nome, cognome, email e attributo **Evento** (nome del mercatino)
   - Verificare se il contatto esiste già (aggiornarlo) o crearlo; lista dedicata da definire

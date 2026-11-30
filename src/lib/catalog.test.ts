@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeState,
   buildCatalog,
   computeHomeStock,
-  eventWriteTargets,
   isAlwaysAvailable,
-  readActiveEvent,
-  readEvent,
-  readEventStock,
   toPosProduct,
 } from "./catalog";
+import { readLegacyEvent, readLegacyEventStock } from "./legacy-event-meta";
 import type { WooMetaData, WooProduct } from "./woo/types";
 
 const product = (over: Partial<WooProduct> = {}): WooProduct => ({
@@ -28,8 +26,7 @@ const product = (over: Partial<WooProduct> = {}): WooProduct => ({
   meta_data: [],
   ...over,
 });
-const meta = (key: string, value: unknown): WooMetaData[] => [{ key, value }];
-const ev = { id: "e1", name: "Mercatino di Natale", date: "2026-12-08" };
+const stock = (entries: [number, number][]) => new Map(entries);
 
 describe("giacenze", () => {
   it("casa = totale − evento, mai negativa", () => {
@@ -39,40 +36,39 @@ describe("giacenze", () => {
     expect(computeHomeStock(-2, 0)).toBe(0);
   });
 
-  it("legge la giacenza evento in modo sicuro", () => {
-    expect(readEventStock([])).toBe(0);
-    expect(readEventStock(meta("_cp_event_stock", "3"))).toBe(3);
-    expect(readEventStock(meta("_cp_event_stock", 4))).toBe(4);
-    expect(readEventStock(meta("_cp_event_stock", ""))).toBe(0);
-    expect(readEventStock(meta("_cp_event_stock", "-2"))).toBe(0);
-    expect(readEventStock(meta("_cp_event_stock", "1.5"))).toBe(0);
-    expect(readEventStock(meta("_cp_event_stock", "abc"))).toBe(0);
+  it("i pezzi al banco arrivano da D1 (assente = 0 per i prodotti gestiti)", () => {
+    expect(toPosProduct(product(), null, stock([[1, 2]]))).toMatchObject({
+      stockTotal: 5,
+      eventStock: 2,
+      homeStock: 3,
+      stockMismatch: false,
+    });
+    expect(toPosProduct(product(), null)).toMatchObject({ eventStock: 0, homeStock: 5 });
   });
 
-  it("calcola le tre giacenze del prodotto", () => {
-    const p = toPosProduct(
-      product({ stock_quantity: 5, meta_data: meta("_cp_event_stock", "2") }),
-      null,
-    );
-    expect(p).toMatchObject({ stockTotal: 5, eventStock: 2, homeStock: 3, stockMismatch: false });
-  });
-
-  it("segnala giacenza evento maggiore del totale", () => {
-    const p = toPosProduct(
-      product({ stock_quantity: 1, meta_data: meta("_cp_event_stock", "3") }),
-      null,
-    );
+  it("segnala pezzi al banco maggiori del totale", () => {
+    const p = toPosProduct(product({ stock_quantity: 1 }), null, stock([[1, 3]]));
     expect(p).toMatchObject({ homeStock: 0, stockMismatch: true });
   });
+});
 
-  it("prodotti senza gestione scorte: sempre vendibili, senza giacenze", () => {
-    const p = toPosProduct(product({ manage_stock: false, stock_quantity: null }), null);
+describe("prodotti senza gestione scorte (es. Palo Santo 3pz)", () => {
+  const unmanaged = product({ id: 964, manage_stock: false, stock_quantity: null });
+  it("non contati: sempre vendibili", () => {
+    const p = toPosProduct(unmanaged, null);
     expect(p).toMatchObject({
       manageStock: false,
       stockTotal: null,
       eventStock: null,
       homeStock: null,
     });
+    expect(isAlwaysAvailable(p)).toBe(true);
+  });
+  it("contati al carico: hanno pezzi al banco e si bloccano a zero", () => {
+    expect(toPosProduct(unmanaged, null, stock([[964, 4]])).eventStock).toBe(4);
+    const soldOut = toPosProduct(unmanaged, null, stock([[964, 0]]));
+    expect(soldOut.eventStock).toBe(0);
+    expect(isAlwaysAvailable(soldOut)).toBe(false);
   });
 });
 
@@ -96,81 +92,48 @@ describe("filtro dei prodotti in cassa", () => {
     product({ id: 4, name: "Senza prezzo", price: "" }),
     product({ id: 1228, name: "Test", status: "publish" }),
     product({ id: 5, name: "Acqua", categories: [{ id: 11, name: "Home Spray", slug: "spray" }] }),
+    product({
+      id: 964,
+      name: "Palo Santo",
+      categories: [{ id: 12, name: "Altri prodotti", slug: "altri" }],
+    }),
   ];
-
   it("in produzione: solo pubblicati, semplici, con prezzo, senza prodotto di test", () => {
     const ids = buildCatalog(all, { testProductId: 1228, testMode: false }).map((p) => p.id);
-    expect(ids).toEqual([1, 5]);
+    expect(ids).toEqual([1, 5, 964]);
   });
-
   it("in modalità test include il prodotto di test (anche se privato)", () => {
     const withPrivate = all.map((p) => (p.id === 1228 ? { ...p, status: "private" as const } : p));
-    const ids = buildCatalog(withPrivate, { testProductId: 1228, testMode: true }).map((p) => p.id);
-    expect(ids).toContain(1228);
+    expect(
+      buildCatalog(withPrivate, { testProductId: 1228, testMode: true }).map((p) => p.id),
+    ).toContain(1228);
   });
-
-  it("ordina per categoria e poi per nome", () => {
+  it('ordina per categoria e nome, con "Altri prodotti" in fondo', () => {
     const names = buildCatalog(
-      [product({ id: 1, name: "Vaniglia" }), product({ id: 2, name: "Ambra" }), all[5]],
+      [all[6], product({ id: 7, name: "Vaniglia" }), product({ id: 8, name: "Ambra" }), all[5]],
       { testProductId: null, testMode: false },
     ).map((p) => p.name);
-    expect(names).toEqual(["Ambra", "Vaniglia", "Acqua"]);
+    expect(names).toEqual(["Ambra", "Vaniglia", "Acqua", "Palo Santo"]);
   });
 });
 
 describe("evento attivo", () => {
-  it("legge l'evento come oggetto o stringa JSON", () => {
-    expect(readEvent(meta("_cp_event", ev))).toEqual(ev);
-    expect(readEvent(meta("_cp_event", JSON.stringify(ev)))).toEqual(ev);
-  });
-  it("evento assente, vuoto o malformato → nessun evento", () => {
-    expect(readEvent([])).toBeNull();
-    expect(readEvent(meta("_cp_event", ""))).toBeNull();
-    expect(readEvent(meta("_cp_event", { id: "x" }))).toBeNull();
-    expect(readEvent(meta("_cp_event", "{rotto"))).toBeNull();
-  });
-  it("ricava lo stato dell'evento dai prodotti", () => {
-    expect(readActiveEvent([product()])).toEqual({ status: "none" });
-    expect(
-      readActiveEvent([product({ meta_data: meta("_cp_event", ev) }), product({ id: 2 })]),
-    ).toEqual({ status: "active", event: ev });
-    const other = { ...ev, id: "e2" };
-    expect(
-      readActiveEvent([
-        product({ meta_data: meta("_cp_event", ev) }),
-        product({ id: 2, meta_data: meta("_cp_event", other) }),
-      ]).status,
-    ).toBe("conflict");
+  it("stato dall'evento letto su D1", () => {
+    expect(activeState(null)).toEqual({ status: "none" });
+    const ev = { id: "e1", name: "Fiera", date: "2026-12-08" };
+    expect(activeState(ev)).toEqual({ status: "active", event: ev });
   });
 });
 
-describe("prodotti su cui scrivere l'evento", () => {
-  const pos = [product({ id: 1 }), product({ id: 1228 }), product({ id: 5 })];
-  it("in produzione: tutti i prodotti della cassa", () => {
-    expect(eventWriteTargets(pos, [])).toEqual([1, 1228, 5]);
-  });
-  it("in modalità test: solo quelli permessi", () => {
-    expect(eventWriteTargets(pos, [1228])).toEqual([1228]);
-  });
-});
-
-describe("prodotti senza gestione scorte (es. Palo Santo 3pz)", () => {
-  const unmanaged = (meta_data: WooMetaData[] = []) =>
-    toPosProduct(product({ manage_stock: false, stock_quantity: null, meta_data }), null);
-
-  it("non contati: sempre vendibili", () => {
-    const p = unmanaged();
-    expect(p.eventStock).toBeNull();
-    expect(isAlwaysAvailable(p)).toBe(true);
-    expect(isAlwaysAvailable(unmanaged(meta("_cp_event_stock", "")))).toBe(true);
-  });
-
-  it("contati al carico: hanno pezzi al banco e si bloccano a zero", () => {
-    const counted = unmanaged(meta("_cp_event_stock", "4"));
-    expect(counted).toMatchObject({ eventStock: 4, stockTotal: null, stockMismatch: false });
-    expect(isAlwaysAvailable(counted)).toBe(false);
-    const soldOut = unmanaged(meta("_cp_event_stock", "0"));
-    expect(soldOut.eventStock).toBe(0);
-    expect(isAlwaysAvailable(soldOut)).toBe(false);
+describe("vecchio formato nei metadati (solo per l'importazione)", () => {
+  const meta = (key: string, value: unknown): WooMetaData[] => [{ key, value }];
+  it("legge evento e pezzi al banco", () => {
+    const ev = { id: "e1", name: "Fiera", date: "2026-12-08" };
+    expect(readLegacyEvent(meta("_cp_event", ev))).toEqual(ev);
+    expect(readLegacyEvent(meta("_cp_event", JSON.stringify(ev)))).toEqual(ev);
+    expect(readLegacyEvent(meta("_cp_event", ""))).toBeNull();
+    expect(readLegacyEventStock(meta("_cp_event_stock", "3"))).toBe(3);
+    expect(readLegacyEventStock(meta("_cp_event_stock", ""))).toBeNull();
+    expect(readLegacyEventStock([])).toBeNull();
   });
 });

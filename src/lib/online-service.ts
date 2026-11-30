@@ -1,5 +1,11 @@
 import "server-only";
-import { buildCatalog, isPosProduct, META_EVENT_STOCK, readActiveEvent } from "./catalog";
+import { buildCatalog } from "./catalog";
+import {
+  eventStockStatements,
+  getActiveEvent,
+  getEventStock,
+  setEventStock,
+} from "./event-stock-repo";
 import type { D1Database } from "./db/d1";
 import { getWooEnv, type WooEnv } from "./env";
 import { getOnlineOrder, type OnlineOrderRow } from "./alerts-repo";
@@ -9,7 +15,7 @@ import {
   STOCK_REDUCED_STATUSES,
   takeFromEvent,
 } from "./online-orders";
-import { batchUpdateProducts, PRODUCT_FIELDS, wooGetAll } from "./woo/client";
+import { PRODUCT_FIELDS, wooGetAll } from "./woo/client";
 import { isTestMode } from "./woo/guard";
 import type { WooOrder, WooProduct } from "./woo/types";
 
@@ -24,22 +30,12 @@ export type WebhookOutcome =
 
 type Targets = Record<string, number>;
 
+const toUpdates = (t: Targets) => Object.entries(t).map(([id, qty]) => ({ id: Number(id), qty }));
+
 function fetchProducts(ids: number[], env: WooEnv) {
   return wooGetAll<WooProduct>(
     "products",
     { include: ids.join(","), status: "any", _fields: PRODUCT_FIELDS },
-    env,
-  );
-}
-
-async function writeEventStock(targets: Targets, env: WooEnv) {
-  const entries = Object.entries(targets);
-  if (entries.length === 0) return;
-  await batchUpdateProducts(
-    entries.map(([id, v]) => ({
-      id: Number(id),
-      meta_data: [{ key: META_EVENT_STOCK, value: String(v) }],
-    })),
     env,
   );
 }
@@ -58,18 +54,18 @@ export async function handleOnlineOrder(
   db: D1Database,
   env: WooEnv = getWooEnv(),
 ): Promise<WebhookOutcome> {
-  if (REVERT_STATUSES.has(order.status)) return revertOrder(order, db, env);
+  if (REVERT_STATUSES.has(order.status)) return revertOrder(order, db);
   if (!STOCK_REDUCED_STATUSES.has(order.status)) return "ignored-status";
 
   const existing = await getOnlineOrder(db, order.id);
   if (existing) {
     // Presa in carico interrotta: si riapplicano gli stessi valori finali
     if (existing.state === "pending") {
-      await writeEventStock(JSON.parse(existing.targets) as Targets, env);
-      await db
-        .prepare("UPDATE online_orders SET state = 'applied' WHERE order_id = ?")
-        .bind(order.id)
-        .run();
+      const targets = JSON.parse(existing.targets) as Targets;
+      await db.batch([
+        ...eventStockStatements(db, existing.event_id, toUpdates(targets)),
+        db.prepare("UPDATE online_orders SET state = 'applied' WHERE order_id = ?").bind(order.id),
+      ]);
       return "applied";
     }
     return "already";
@@ -81,13 +77,15 @@ export async function handleOnlineOrder(
   }
   if (qtyById.size === 0) return "nothing-to-take";
 
+  const active = await getActiveEvent(db);
+  if (!active) return "no-event";
   const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
-  const opts = { testProductId: env.WOO_TEST_PRODUCT_ID, testMode };
-  const raw = await fetchProducts([...qtyById.keys()], env);
-  const event = readActiveEvent(raw.filter((p) => isPosProduct(p, opts.testProductId, testMode)));
-  if (event.status !== "active") return "no-event";
-
-  const products = buildCatalog(raw, opts);
+  const [raw, stock] = await Promise.all([
+    fetchProducts([...qtyById.keys()], env),
+    getEventStock(db, active.id),
+  ]);
+  const products = buildCatalog(raw, { testProductId: env.WOO_TEST_PRODUCT_ID, testMode }, stock);
+  const event = { status: "active" as const, event: active };
   const taken: Targets = {};
   const targets: Targets = {};
   for (const p of products) {
@@ -133,10 +131,10 @@ export async function handleOnlineOrder(
     return "nothing-to-take";
   }
 
-  await writeEventStock(targets, env);
   const customer = shortCustomerName(order.billing?.first_name, order.billing?.last_name);
   const names = new Map(products.map((p) => [String(p.id), p.name]));
   await db.batch([
+    ...eventStockStatements(db, event.event.id, toUpdates(targets)),
     db.prepare("UPDATE online_orders SET state = 'applied' WHERE order_id = ?").bind(order.id),
     ...Object.entries(taken).map(([id, qty]) =>
       db
@@ -159,7 +157,7 @@ export async function handleOnlineOrder(
   return "applied";
 }
 
-async function revertOrder(order: WooOrder, db: D1Database, env: WooEnv): Promise<WebhookOutcome> {
+async function revertOrder(order: WooOrder, db: D1Database): Promise<WebhookOutcome> {
   const row: OnlineOrderRow | null = await getOnlineOrder(db, order.id);
   if (!row || row.state === "reverted") return row ? "already" : "not-tracked";
   const taken = JSON.parse(row.taken_from_event) as Targets;
@@ -167,19 +165,14 @@ async function revertOrder(order: WooOrder, db: D1Database, env: WooEnv): Promis
 
   // Si rimettono al banco solo se l'evento è ancora quello attivo
   if (ids.length > 0) {
-    const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
-    const opts = { testProductId: env.WOO_TEST_PRODUCT_ID, testMode };
-    const raw = await fetchProducts(ids, env);
-    const event = readActiveEvent(raw.filter((p) => isPosProduct(p, opts.testProductId, testMode)));
-    if (event.status === "active" && event.event.id === row.event_id) {
-      const products = buildCatalog(raw, opts);
+    const active = await getActiveEvent(db);
+    if (active && active.id === row.event_id) {
+      const stock = await getEventStock(db, active.id);
       const targets: Targets = {};
-      for (const p of products) {
-        if (taken[String(p.id)] && p.eventStock !== null) {
-          targets[String(p.id)] = p.eventStock + taken[String(p.id)];
-        }
+      for (const id of ids) {
+        if (stock.has(id)) targets[String(id)] = stock.get(id)! + taken[String(id)];
       }
-      await writeEventStock(targets, env);
+      await setEventStock(db, active.id, toUpdates(targets));
       // Avvisi non ancora gestiti: non serve più mettere da parte; se già messi da parte: rimetterli al banco
       const { results: alerts } = await db
         .prepare("SELECT * FROM online_alerts WHERE order_id = ? AND kind = 'set_aside'")

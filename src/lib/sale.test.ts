@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PosProduct } from "./catalog";
-import { planSale, stockPlanToUpdates, type SaleInput } from "./sale";
+import { planSale, stockPlanToEventUpdates, stockPlanToWooUpdates, type SaleInput } from "./sale";
 
 const pos = (over: Partial<PosProduct>): PosProduct => ({
   id: 1,
@@ -101,9 +101,11 @@ describe("preparazione della vendita", () => {
     );
     expect(plan.errors).toEqual([]);
     expect(plan.stockPlan).toEqual({ "1": { stock: 3, event: 1 }, "965": { event: 2 } });
-    expect(stockPlanToUpdates(plan.stockPlan, "_cp_event_stock")).toEqual([
-      { id: 1, stock_quantity: 3, meta_data: [{ key: "_cp_event_stock", value: "1" }] },
-      { id: 965, meta_data: [{ key: "_cp_event_stock", value: "2" }] },
+    // WooCommerce: solo la giacenza totale dei prodotti gestiti; pezzi al banco su D1
+    expect(stockPlanToWooUpdates(plan.stockPlan)).toEqual([{ id: 1, stock_quantity: 3 }]);
+    expect(stockPlanToEventUpdates(plan.stockPlan)).toEqual([
+      { id: 1, qty: 1 },
+      { id: 965, qty: 2 },
     ]);
   });
 

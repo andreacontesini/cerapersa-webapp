@@ -1,10 +1,6 @@
-import { z } from "zod";
 import { decodeHtmlEntities } from "./html";
 import { priceToCents } from "./money";
-import type { WooMetaData, WooProduct } from "./woo/types";
-
-export const META_EVENT_STOCK = "_cp_event_stock";
-export const META_EVENT = "_cp_event";
+import type { WooProduct } from "./woo/types";
 
 export interface CpEvent {
   id: string;
@@ -45,54 +41,23 @@ export interface PosProduct {
   isTestProduct: boolean;
 }
 
-export const getMeta = (meta: WooMetaData[], key: string): unknown =>
-  meta.find((m) => m.key === key)?.value;
-
-/** Giacenza evento dal metadato: null se assente o vuota, numero intero ≥ 0 altrimenti. */
-export function readEventStockOptional(meta: WooMetaData[]): number | null {
-  const raw = getMeta(meta, META_EVENT_STOCK);
-  if (raw === undefined || raw === null || (typeof raw === "string" && raw.trim() === "")) {
-    return null;
-  }
-  const n = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw.trim()) : NaN;
-  return Number.isInteger(n) && n > 0 ? n : 0;
-}
-
-/** Giacenza evento dal metadato: assente, vuota o non valida → 0. */
-export function readEventStock(meta: WooMetaData[]): number {
-  return readEventStockOptional(meta) ?? 0;
-}
-
 /** Prodotto vendibile senza limiti: giacenza non gestita e non contato al carico. */
 export const isAlwaysAvailable = (p: Pick<PosProduct, "manageStock" | "eventStock">) =>
   !p.manageStock && p.eventStock === null;
-
-const eventSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-});
-
-/** Evento dal metadato: assente, vuoto o non valido → null. Accetta oggetto o stringa JSON. */
-export function readEvent(meta: WooMetaData[]): CpEvent | null {
-  let raw = getMeta(meta, META_EVENT);
-  if (typeof raw === "string") {
-    if (!raw.trim().startsWith("{")) return null;
-    try {
-      raw = JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-  const parsed = eventSchema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
-}
 
 /** Giacenza casa = totale − evento, mai negativa. */
 export const computeHomeStock = (total: number, event: number): number =>
   Math.max(0, total - event);
 
-export function toPosProduct(p: WooProduct, testProductId: number | null): PosProduct {
+/**
+ * Prodotto per la cassa. I pezzi al banco arrivano da D1 (mappa idProdotto → pezzi):
+ * per i prodotti con giacenza gestita l'assenza vale 0, per gli altri "non contato".
+ */
+export function toPosProduct(
+  p: WooProduct,
+  testProductId: number | null,
+  eventStock: ReadonlyMap<number, number> = new Map(),
+): PosProduct {
   const priceCents = priceToCents(p.price) ?? 0;
   const regularPriceCents = priceToCents(p.regular_price) ?? priceCents;
   const base = {
@@ -110,13 +75,13 @@ export function toPosProduct(p: WooProduct, testProductId: number | null): PosPr
       ...base,
       manageStock: false,
       stockTotal: null,
-      eventStock: readEventStockOptional(p.meta_data),
+      eventStock: eventStock.has(p.id) ? eventStock.get(p.id)! : null,
       homeStock: null,
       stockMismatch: false,
     };
   }
   const total = p.stock_quantity ?? 0;
-  const event = readEventStock(p.meta_data);
+  const event = eventStock.get(p.id) ?? 0;
   return {
     ...base,
     manageStock: true,
@@ -148,10 +113,11 @@ const isOtherCategory = (p: PosProduct) => {
 export function buildCatalog(
   products: WooProduct[],
   opts: { testProductId: number | null; testMode: boolean },
+  eventStock: ReadonlyMap<number, number> = new Map(),
 ): PosProduct[] {
   return products
     .filter((p) => isPosProduct(p, opts.testProductId, opts.testMode))
-    .map((p) => toPosProduct(p, opts.testProductId))
+    .map((p) => toPosProduct(p, opts.testProductId, eventStock))
     .sort(
       (a, b) =>
         Number(isOtherCategory(a)) - Number(isOtherCategory(b)) ||
@@ -160,35 +126,8 @@ export function buildCatalog(
     );
 }
 
-export type ActiveEventState =
-  | { status: "none" }
-  | { status: "active"; event: CpEvent }
-  /** Prodotti con eventi diversi (salvataggio interrotto): da riparare */
-  | { status: "conflict"; events: CpEvent[] };
+/** Evento attivo (da D1). */
+export type ActiveEventState = { status: "none" } | { status: "active"; event: CpEvent };
 
-/** L'evento attivo è quello scritto nei prodotti della cassa (metadato _cp_event). */
-export function readActiveEvent(products: WooProduct[]): ActiveEventState {
-  const byId = new Map<string, CpEvent>();
-  for (const p of products) {
-    const ev = readEvent(p.meta_data);
-    if (ev) byId.set(ev.id, ev);
-  }
-  const events = [...byId.values()];
-  if (events.length === 0) return { status: "none" };
-  if (events.length === 1) return { status: "active", event: events[0] };
-  return { status: "conflict", events };
-}
-
-/**
- * Prodotti su cui scrivere i dati dell'evento: tutti quelli della cassa.
- * In modalità test (allowlist non vuota) solo quelli permessi, per non toccare il sito live.
- */
-export function eventWriteTargets(
-  posProducts: WooProduct[],
-  allowlist: readonly number[],
-): number[] {
-  const ids = posProducts.map((p) => p.id);
-  if (allowlist.length === 0) return ids;
-  const allowed = new Set(allowlist);
-  return ids.filter((id) => allowed.has(id));
-}
+export const activeState = (event: CpEvent | null): ActiveEventState =>
+  event ? { status: "active", event } : { status: "none" };

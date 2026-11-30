@@ -4,7 +4,16 @@ import { makeEvent, parseEventInput } from "./event-input";
 describe("dati del nuovo evento", () => {
   it("accetta nome e data validi, togliendo gli spazi", () => {
     const r = parseEventInput({ name: "  Mercatino di Natale  ", date: "2026-12-08" });
-    expect(r).toEqual({ ok: true, value: { name: "Mercatino di Natale", date: "2026-12-08" } });
+    expect(r).toEqual({
+      ok: true,
+      value: { name: "Mercatino di Natale", date: "2026-12-08", location: null },
+    });
+    expect(
+      parseEventInput({ name: "Fiera", date: "2026-12-08", location: " Bergamo " }),
+    ).toMatchObject({
+      ok: true,
+      value: { location: "Bergamo" },
+    });
   });
 
   it("segnala nome mancante e data non valida", () => {
@@ -23,9 +32,11 @@ describe("dati del nuovo evento", () => {
   });
 
   it("crea l'evento con un id univoco, o mantiene quello dato", () => {
-    const a = makeEvent({ name: "Fiera", date: "2026-12-08" });
-    const b = makeEvent({ name: "Fiera", date: "2026-12-08" });
+    const a = makeEvent({ name: "Fiera", date: "2026-12-08", location: null });
+    const b = makeEvent({ name: "Fiera", date: "2026-12-08", location: null });
     expect(a.id).not.toBe(b.id);
-    expect(makeEvent({ name: "Fiera", date: "2026-12-08" }, "id-1").id).toBe("id-1");
+    expect(makeEvent({ name: "Fiera", date: "2026-12-08", location: null }, "id-1").id).toBe(
+      "id-1",
+    );
   });
 });

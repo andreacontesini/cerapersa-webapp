@@ -2,11 +2,18 @@
 
 import { refresh } from "next/cache";
 import { hasValidSession } from "@/lib/auth/server";
-import { readActiveEvent } from "@/lib/catalog";
+import { invalidateCatalog } from "@/lib/catalog-cache";
+import { getDb } from "@/lib/db/server";
 import { EnvError } from "@/lib/env";
 import { makeEvent, parseEventInput, type EventInput } from "@/lib/event-input";
-import { invalidateCatalog } from "@/lib/catalog-cache";
-import { fetchPosRawProducts, writeEventToProducts } from "@/lib/events";
+import { getActiveEvent } from "@/lib/event-stock-repo";
+import {
+  deletePlannedEvent,
+  getEvent,
+  insertEvent,
+  setEventStatus,
+  updateEventDetails,
+} from "@/lib/events-repo";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
 export interface EventFormState {
@@ -24,78 +31,92 @@ function describe(e: unknown): EventFormState {
   throw e;
 }
 
-/** Stato attuale letto direttamente da WooCommerce (senza cache): le regole vanno verificate sui dati veri. */
-async function freshState() {
-  return readActiveEvent(await fetchPosRawProducts());
+async function done(): Promise<EventFormState> {
+  await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
+  refresh();
+  return { ok: true };
 }
 
+/** Si può attivare un evento solo se non ce n'è già uno attivo. */
+async function canActivate(): Promise<string | null> {
+  const active = await getActiveEvent(getDb());
+  return active
+    ? `C'è già un evento attivo (${active.name}). Chiudilo dalla pagina Carico prima di attivarne un altro.`
+    : null;
+}
+
+const readInput = (formData: FormData) =>
+  parseEventInput({
+    name: formData.get("name"),
+    date: formData.get("date"),
+    location: formData.get("location"),
+  });
+
+/** Nuovo evento: tra i prossimi oppure subito attivo (intent = "activate"). */
 export async function createEvent(
   _prev: EventFormState,
   formData: FormData,
 ): Promise<EventFormState> {
   if (!(await hasValidSession())) return NOT_LOGGED;
-  const parsed = parseEventInput({ name: formData.get("name"), date: formData.get("date") });
+  const parsed = readInput(formData);
   if (!parsed.ok) return { fieldErrors: parsed.errors };
+  const activate = formData.get("intent") === "activate";
+  const event = makeEvent(parsed.value);
   try {
-    const state = await freshState();
-    if (state.status === "active") {
-      return {
-        error: `C'è già un evento attivo (${state.event.name}). Chiudilo prima di crearne un altro.`,
-      };
+    if (activate) {
+      const blocked = await canActivate();
+      if (blocked) return { error: blocked };
     }
-    if (state.status === "conflict") {
-      return {
-        error: "I prodotti riportano eventi diversi: ripara l'evento prima di crearne uno nuovo.",
-      };
-    }
-    await writeEventToProducts(makeEvent(parsed.value));
+    await insertEvent(getDb(), {
+      ...event,
+      location: parsed.value.location,
+      status: activate ? "active" : "planned",
+    });
   } catch (e) {
     return describe(e);
   }
-  await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
-  refresh();
-  return { ok: true };
+  return done();
 }
 
+/** Modifica nome, data e luogo. Se l'evento è attivo si aggiornano anche i prodotti. */
 export async function updateEvent(
   _prev: EventFormState,
   formData: FormData,
 ): Promise<EventFormState> {
   if (!(await hasValidSession())) return NOT_LOGGED;
-  const parsed = parseEventInput({ name: formData.get("name"), date: formData.get("date") });
+  const parsed = readInput(formData);
   if (!parsed.ok) return { fieldErrors: parsed.errors };
+  const id = String(formData.get("id") ?? "");
   try {
-    const state = await freshState();
-    if (state.status !== "active") return { error: "Nessun evento attivo da modificare." };
+    const db = getDb();
+    const row = await getEvent(db, id);
+    if (!row) return { error: "Evento non trovato: ricarica la pagina." };
+    if (row.status === "closed") return { error: "Un evento concluso non si può modificare." };
     // Stesso id: le vendite già registrate restano collegate all'evento
-    await writeEventToProducts(makeEvent(parsed.value, state.event.id));
+    await updateEventDetails(db, id, parsed.value);
   } catch (e) {
     return describe(e);
   }
-  await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
-  refresh();
-  return { ok: true };
+  return done();
 }
 
-export async function repairEvent(
-  _prev: EventFormState,
-  formData: FormData,
-): Promise<EventFormState> {
+export async function activateEvent(id: string): Promise<EventFormState> {
   if (!(await hasValidSession())) return NOT_LOGGED;
-  const eventId = String(formData.get("eventId") ?? "");
   try {
-    const state = await freshState();
-    if (state.status !== "conflict") {
-      refresh();
-      return { ok: true };
-    }
-    const chosen = state.events.find((e) => e.id === eventId);
-    if (!chosen) return { error: "Evento non trovato: ricarica la pagina." };
-    await writeEventToProducts(chosen);
+    const db = getDb();
+    const row = await getEvent(db, id);
+    if (!row || row.status !== "planned") return { error: "Evento non trovato tra i prossimi." };
+    const blocked = await canActivate();
+    if (blocked) return { error: blocked };
+    await setEventStatus(db, id, "active");
   } catch (e) {
     return describe(e);
   }
-  await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
-  refresh();
-  return { ok: true };
+  return done();
+}
+
+export async function deleteEvent(id: string): Promise<EventFormState> {
+  if (!(await hasValidSession())) return NOT_LOGGED;
+  await deletePlannedEvent(getDb(), id);
+  return done();
 }

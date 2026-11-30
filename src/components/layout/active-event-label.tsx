@@ -21,16 +21,6 @@ export async function ActiveEventLabel() {
       </Link>
     );
   }
-  if (state.status === "conflict") {
-    return (
-      <Link
-        href="/eventi"
-        className="text-xs font-medium text-ambra underline-offset-4 hover:underline"
-      >
-        Evento da riparare
-      </Link>
-    );
-  }
   return (
     <Link
       href="/eventi"

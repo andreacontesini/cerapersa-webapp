@@ -31,13 +31,11 @@ export default async function CaricoPage() {
       <div className="flex max-w-xl flex-col gap-3">
         <h1 className="text-xl font-semibold">Carico</h1>
         <p className="text-muted-foreground">
-          {snap.event.status === "conflict"
-            ? "L'evento va riparato prima di caricare i pezzi."
-            : "Per indicare i pezzi che porti al mercatino serve un evento attivo."}
+          {"Per indicare i pezzi che porti al mercatino serve un evento attivo."}
         </p>
         <div className="pt-2">
           <Button size="lg" render={<Link href="/eventi" />} nativeButton={false}>
-            {snap.event.status === "conflict" ? "Ripara l'evento" : "Crea evento"}
+            {"Vai agli eventi"}
           </Button>
         </div>
       </div>
@@ -57,8 +55,8 @@ export default async function CaricoPage() {
       <header className="flex flex-col gap-1 print:hidden">
         <h1 className="text-xl font-semibold">Carico per {event.name}</h1>
         <p className="max-w-prose text-sm text-muted-foreground">
-          Indica quanti pezzi porti al mercatino. Restano nel totale di WooCommerce, ma il negozio
-          online considera disponibili solo quelli rimasti a casa.
+          Indica quanti pezzi porti al mercatino. Il totale su WooCommerce non cambia: se un cliente
+          compra online un pezzo che non c&apos;è a casa, la cassa ti avvisa di metterlo da parte.
         </p>
       </header>
 

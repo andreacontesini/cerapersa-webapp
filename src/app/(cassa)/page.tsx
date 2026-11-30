@@ -25,13 +25,11 @@ export default async function CassaPage() {
       <div className="flex max-w-xl flex-col gap-3">
         <h1 className="text-xl font-semibold">Cassa</h1>
         <p className="text-muted-foreground">
-          {snap.event.status === "conflict"
-            ? "L'evento va riparato prima di vendere."
-            : "Per vendere serve un evento attivo: crea il mercatino in cui ti trovi."}
+          {"Per vendere serve un evento attivo: crea o attiva il mercatino in cui ti trovi."}
         </p>
         <div className="pt-2">
           <Button size="lg" render={<Link href="/eventi" />} nativeButton={false}>
-            {snap.event.status === "conflict" ? "Ripara l'evento" : "Crea evento"}
+            {"Vai agli eventi"}
           </Button>
         </div>
       </div>

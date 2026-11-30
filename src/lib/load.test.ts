@@ -1,15 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PosProduct } from "./catalog";
-import {
-  clampLoad,
-  clearEventMeta,
-  closeTargets,
-  eventStockMetaValue,
-  loadSummary,
-  planLoad,
-  remainingAtEvent,
-} from "./load";
-import type { WooProduct } from "./woo/types";
+import { clampLoad, loadSummary, planLoad, remainingAtEvent } from "./load";
 
 const pos = (over: Partial<PosProduct>): PosProduct => ({
   id: 1,
@@ -115,8 +106,6 @@ describe("prodotti senza giacenza gestita (es. Palo Santo 3pz)", () => {
     const loaded = [{ ...current[0], eventStock: 4 }];
     const plan = planLoad([{ id: 964, eventStock: null, expectedTotal: null }], loaded, all);
     expect(plan.updates).toEqual([{ id: 964, eventStock: null }]);
-    expect(eventStockMetaValue(null)).toBe("");
-    expect(eventStockMetaValue(4)).toBe("4");
   });
 
   it("rifiutano quantità non valide o esagerate", () => {
@@ -136,13 +125,6 @@ describe("prodotti senza giacenza gestita (es. Palo Santo 3pz)", () => {
     expect(clampLoad(50, null, false)).toBe(50);
     expect(clampLoad(5000, null, false)).toBe(999);
   });
-
-  it("alla chiusura tornano non contati", () => {
-    expect(clearEventMeta()).toEqual([
-      { key: "_cp_event_stock", value: "" },
-      { key: "_cp_event", value: "" },
-    ]);
-  });
 });
 
 describe("chiusura dell'evento", () => {
@@ -154,20 +136,6 @@ describe("chiusura dell'evento", () => {
       pos({ id: 4, manageStock: false, stockTotal: null, eventStock: 3 }),
     ]);
     expect(list.map((p) => p.id)).toEqual([1, 4]);
-  });
-
-  it("ripulisce tutti i prodotti con dati dell'evento, rispettando la modalità test", () => {
-    const woo = (id: number, meta: WooProduct["meta_data"]) =>
-      ({ id, meta_data: meta }) as WooProduct;
-    const products = [
-      woo(1, [{ key: "_cp_event_stock", value: "2" }]),
-      woo(2, [{ key: "_cp_event", value: { id: "e", name: "Fiera", date: "2026-12-08" } }]),
-      woo(3, [{ key: "_cp_event_stock", value: "0" }]),
-      woo(4, []),
-    ];
-    // anche "0" va ripulito: alla chiusura la giacenza evento torna "non contata"
-    expect(closeTargets(products, all)).toEqual([1, 2, 3]);
-    expect(closeTargets(products, (id) => id === 2)).toEqual([2]);
   });
 });
 

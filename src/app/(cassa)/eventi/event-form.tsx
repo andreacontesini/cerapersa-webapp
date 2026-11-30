@@ -9,13 +9,20 @@ import { createEvent, updateEvent, type EventFormState } from "./actions";
 
 export function EventForm({
   mode,
+  id,
   defaultName = "",
   defaultDate,
+  defaultLocation = "",
+  canActivate = false,
   onDone,
 }: {
   mode: "create" | "edit";
+  id?: string;
   defaultName?: string;
   defaultDate: string;
+  defaultLocation?: string;
+  /** Solo in creazione: mostra anche "Crea e attiva" */
+  canActivate?: boolean;
   onDone?: () => void;
 }) {
   const [state, action, pending] = useActionState<EventFormState, FormData>(
@@ -25,62 +32,91 @@ export function EventForm({
 
   useEffect(() => {
     if (!state.ok) return;
-    toast.success(mode === "create" ? "Evento creato e attivato" : "Evento aggiornato");
+    toast.success(mode === "create" ? "Evento salvato" : "Evento aggiornato");
     onDone?.();
   }, [state, mode, onDone]);
 
+  const fieldError = (k: "name" | "date" | "location") =>
+    state.fieldErrors?.[k] ? <p className="text-xs text-mattone">{state.fieldErrors[k]}</p> : null;
+
   return (
-    <form action={action} className="flex flex-col gap-5">
-      <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="event-name">Nome del mercatino</Label>
+    <form action={action} className="flex flex-col gap-4" key={state.ok ? "reset" : "form"}>
+      {id ? <input type="hidden" name="id" value={id} /> : null}
+      <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`event-name-${id ?? "new"}`}>Nome del mercatino</Label>
           <Input
-            id="event-name"
+            id={`event-name-${id ?? "new"}`}
             name="name"
             defaultValue={defaultName}
-            placeholder="Mercatino di Natale, Bergamo"
+            placeholder="Mercatino di Natale"
             maxLength={80}
             required
-            autoFocus={mode === "create"}
             aria-invalid={state.fieldErrors?.name ? true : undefined}
           />
-          {state.fieldErrors?.name ? (
-            <p className="text-sm text-mattone">{state.fieldErrors.name}</p>
-          ) : null}
+          {fieldError("name")}
         </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="event-date">Data</Label>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`event-date-${id ?? "new"}`}>Data</Label>
           <Input
-            id="event-date"
+            id={`event-date-${id ?? "new"}`}
             name="date"
             type="date"
             defaultValue={defaultDate}
             required
             aria-invalid={state.fieldErrors?.date ? true : undefined}
           />
-          {state.fieldErrors?.date ? (
-            <p className="text-sm text-mattone">{state.fieldErrors.date}</p>
-          ) : null}
+          {fieldError("date")}
         </div>
       </div>
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`event-location-${id ?? "new"}`}>
+          Luogo <span className="font-normal text-muted-foreground">(facoltativo)</span>
+        </Label>
+        <Input
+          id={`event-location-${id ?? "new"}`}
+          name="location"
+          defaultValue={defaultLocation}
+          placeholder="Piazza Vecchia, Bergamo"
+          maxLength={80}
+        />
+        {fieldError("location")}
+      </div>
       {state.error ? (
-        <p role="alert" className="rounded-lg bg-mattone-chiaro px-3 py-2 text-sm text-mattone">
+        <p role="alert" className="rounded-md bg-mattone-chiaro px-3 py-2 text-sm text-mattone">
           {state.error}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-3">
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending
-            ? "Salvataggio su WooCommerce…"
-            : mode === "create"
-              ? "Crea e attiva evento"
-              : "Salva modifiche"}
-        </Button>
-        {mode === "edit" && onDone ? (
-          <Button type="button" size="lg" variant="ghost" onClick={onDone} disabled={pending}>
-            Annulla
-          </Button>
-        ) : null}
+      <div className="flex flex-wrap gap-2">
+        {mode === "create" ? (
+          <>
+            {canActivate ? (
+              <Button type="submit" name="intent" value="activate" disabled={pending}>
+                {pending ? "Salvataggio…" : "Crea e attiva"}
+              </Button>
+            ) : null}
+            <Button
+              type="submit"
+              name="intent"
+              value="plan"
+              variant={canActivate ? "outline" : "default"}
+              disabled={pending}
+            >
+              Salva tra i prossimi
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Salvataggio…" : "Salva modifiche"}
+            </Button>
+            {onDone ? (
+              <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
+                Annulla
+              </Button>
+            ) : null}
+          </>
+        )}
       </div>
     </form>
   );

@@ -1,15 +1,16 @@
 import "server-only";
-import { buildCatalog, isPosProduct, META_EVENT_STOCK, readActiveEvent } from "./catalog";
+import { buildCatalog } from "./catalog";
 import type { D1Database } from "./db/d1";
 import { getWooEnv, type WooEnv } from "./env";
-import { planSale, stockPlanToUpdates, type SaleInput, type StockPlan } from "./sale";
+import { eventStockStatements, getActiveEvent, getEventStock } from "./event-stock-repo";
 import {
-  claimCancelPlan,
-  getSale,
-  insertSale,
-  markCancelled,
-  markStockApplied,
-} from "./sales-repo";
+  planSale,
+  stockPlanToEventUpdates,
+  stockPlanToWooUpdates,
+  type SaleInput,
+  type StockPlan,
+} from "./sale";
+import { claimCancelPlan, getSale, insertSale } from "./sales-repo";
 import { batchUpdateProducts, PRODUCT_FIELDS, wooGetAll } from "./woo/client";
 import { assertWriteAllowed, isTestMode } from "./woo/guard";
 import type { WooProduct } from "./woo/types";
@@ -23,7 +24,7 @@ export interface SaleResult {
   totalCents: number;
   /** true se la vendita era già registrata (nuovo tentativo dopo un errore) */
   resumed: boolean;
-  /** Valori finali scritti su WooCommerce (per aggiornare la copia del catalogo) */
+  /** Valori finali scritti (per aggiornare la copia del catalogo) */
   stockPlan: StockPlan;
 }
 
@@ -36,19 +37,31 @@ function fetchLineProducts(ids: number[], env: WooEnv) {
   );
 }
 
-/** Scrive su WooCommerce i valori finali (assoluti: ripetere la scrittura non cambia nulla). */
-async function applyStockPlan(plan: StockPlan, env: WooEnv) {
-  const updates = stockPlanToUpdates(plan, META_EVENT_STOCK);
-  if (updates.length > 0) await batchUpdateProducts(updates, env);
+/**
+ * Scrive i valori finali: giacenza totale su WooCommerce (solo prodotti gestiti), poi pezzi al
+ * banco e segno di completamento su D1 in un'unica transazione. Valori assoluti: ritentare non
+ * cambia il risultato.
+ */
+async function applyStockPlan(
+  plan: StockPlan,
+  eventId: string,
+  db: D1Database,
+  env: WooEnv,
+  finalStatement: ReturnType<D1Database["prepare"]>,
+) {
+  const woo = stockPlanToWooUpdates(plan);
+  if (woo.length > 0) await batchUpdateProducts(woo, env);
+  await db.batch([
+    ...eventStockStatements(db, eventId, stockPlanToEventUpdates(plan)),
+    finalStatement,
+  ]);
 }
 
 /**
- * Registra una vendita: niente ordine WooCommerce. La vendita va su D1 e WooCommerce riceve un
- * solo aggiornamento con giacenza totale e pezzi al banco.
- * 1. rilettura dei prodotti del carrello e controlli (evento, prezzi, pezzi, totale)
+ * Registra una vendita: niente ordine WooCommerce.
+ * 1. rilettura dei prodotti del carrello (WooCommerce) e dei pezzi al banco (D1), controlli
  * 2. vendita su D1 (id della vendita come chiave: niente doppioni)
- * 3. batch su WooCommerce con i valori finali
- * 4. vendita segnata come applicata
+ * 3. giacenza totale su WooCommerce, pezzi al banco su D1, vendita segnata come applicata
  * Un nuovo tentativo con lo stesso id riprende dal punto in cui si era fermato.
  */
 export async function registerSale(
@@ -63,22 +76,22 @@ export async function registerSale(
   const existing = await getSale(db, input.saleId);
   if (existing) return resume(existing, input, db, env);
 
-  const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
-  const opts = { testProductId: env.WOO_TEST_PRODUCT_ID, testMode };
-  const raw = await fetchLineProducts(ids, env);
-  const event = readActiveEvent(raw.filter((p) => isPosProduct(p, opts.testProductId, testMode)));
-  if (event.status !== "active" || event.event.id !== input.eventId) {
+  const [raw, event] = await Promise.all([fetchLineProducts(ids, env), getActiveEvent(db)]);
+  if (!event || event.id !== input.eventId) {
     throw new SaleError("L'evento attivo è cambiato: ricarica la cassa.");
   }
+  const stock = await getEventStock(db, event.id);
+  const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
+  const products = buildCatalog(raw, { testProductId: env.WOO_TEST_PRODUCT_ID, testMode }, stock);
 
-  const plan = planSale(input, buildCatalog(raw, opts));
+  const plan = planSale(input, products);
   if (plan.errors.length > 0) throw new SaleError(plan.errors.join(" "));
 
   try {
     await insertSale(db, {
       id: input.saleId,
-      eventId: event.event.id,
-      eventName: event.event.name,
+      eventId: event.id,
+      eventName: event.name,
       createdAt: new Date().toISOString(),
       payment: input.payment,
       subtotalCents: plan.subtotalCents,
@@ -96,8 +109,13 @@ export async function registerSale(
     throw e;
   }
 
-  await applyStockPlan(plan.stockPlan, env);
-  await markStockApplied(db, input.saleId);
+  await applyStockPlan(
+    plan.stockPlan,
+    event.id,
+    db,
+    env,
+    db.prepare("UPDATE sales SET stock_applied = 1 WHERE id = ?").bind(input.saleId),
+  );
   const saved = await getSale(db, input.saleId);
   return {
     saleNumber: saved!.sale.number,
@@ -121,22 +139,23 @@ async function resume(
       `Per questa vendita esiste già la vendita n. ${sale.number} con prodotti diversi dal carrello. Svuota il carrello e ricomincia.`,
     );
   }
+  const plan = JSON.parse(sale.stock_plan) as StockPlan;
   if (sale.status === "completed" && sale.stock_applied !== 1) {
-    await applyStockPlan(JSON.parse(sale.stock_plan) as StockPlan, env);
-    await markStockApplied(db, sale.id);
+    await applyStockPlan(
+      plan,
+      sale.event_id,
+      db,
+      env,
+      db.prepare("UPDATE sales SET stock_applied = 1 WHERE id = ?").bind(sale.id),
+    );
   }
-  return {
-    saleNumber: sale.number,
-    totalCents: sale.total_cents,
-    resumed: true,
-    stockPlan: JSON.parse(sale.stock_plan) as StockPlan,
-  };
+  return { saleNumber: sale.number, totalCents: sale.total_cents, resumed: true, stockPlan: plan };
 }
 
 /**
- * Annulla una vendita: rimette giacenza totale e pezzi al banco.
+ * Annulla una vendita: rimette giacenza totale (WooCommerce) e pezzi al banco (D1).
  * 1. valori finali calcolati dai dati attuali (attuale + pezzi venduti) e salvati nella vendita
- * 2. scrittura su WooCommerce (valori assoluti: ritentare non raddoppia)
+ * 2. scrittura (valori assoluti: ritentare non raddoppia)
  * 3. vendita segnata come annullata
  * Solo per le vendite dell'evento attivo.
  */
@@ -162,13 +181,18 @@ export async function cancelSale(
   let plan: StockPlan = sale.cancel_plan ? (JSON.parse(sale.cancel_plan) as StockPlan) : {};
   if (!sale.cancel_plan) {
     if (sale.stock_applied === 1) {
-      const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
-      const products = buildCatalog(
-        await fetchLineProducts(
+      const [raw, stock] = await Promise.all([
+        fetchLineProducts(
           lines.map((l) => l.product_id),
           env,
         ),
+        getEventStock(db, sale.event_id),
+      ]);
+      const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
+      const products = buildCatalog(
+        raw,
         { testProductId: env.WOO_TEST_PRODUCT_ID, testMode },
+        stock,
       );
       const byId = new Map(products.map((p) => [p.id, p]));
       for (const l of lines) {
@@ -176,7 +200,7 @@ export async function cancelSale(
         if (!p) continue;
         const target: { stock?: number; event?: number } = {};
         if (l.manage_stock === 1 && p.manageStock) target.stock = (p.stockTotal ?? 0) + l.qty;
-        if (l.counted === 1 && p.eventStock !== null) target.event = p.eventStock + l.qty;
+        if (l.counted === 1) target.event = (p.eventStock ?? 0) + l.qty;
         if (target.stock !== undefined || target.event !== undefined) plan[String(p.id)] = target;
       }
     }
@@ -186,7 +210,16 @@ export async function cancelSale(
     plan = JSON.parse(again!.sale.cancel_plan ?? "{}") as StockPlan;
   }
 
-  await applyStockPlan(plan, env);
-  await markCancelled(db, saleId);
+  await applyStockPlan(
+    plan,
+    sale.event_id,
+    db,
+    env,
+    db
+      .prepare(
+        "UPDATE sales SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'completed'",
+      )
+      .bind(new Date().toISOString(), saleId),
+  );
   return plan;
 }

@@ -17,6 +17,12 @@ export const eventInputSchema = z.object({
     .min(1, "Scrivi il nome del mercatino")
     .max(80, "Il nome può avere al massimo 80 caratteri"),
   date: isoDate,
+  location: z
+    .string()
+    .trim()
+    .max(80, "Il luogo può avere al massimo 80 caratteri")
+    .optional()
+    .transform((v) => v || null),
 });
 
 export type EventInput = z.infer<typeof eventInputSchema>;
@@ -25,8 +31,12 @@ export type ParseResult =
   | { ok: true; value: EventInput }
   | { ok: false; errors: Partial<Record<keyof EventInput, string>> };
 
-export function parseEventInput(data: { name: unknown; date: unknown }): ParseResult {
-  const r = eventInputSchema.safeParse(data);
+export function parseEventInput(data: {
+  name: unknown;
+  date: unknown;
+  location?: unknown;
+}): ParseResult {
+  const r = eventInputSchema.safeParse({ ...data, location: data.location ?? undefined });
   if (r.success) return { ok: true, value: r.data };
   const errors: Partial<Record<keyof EventInput, string>> = {};
   for (const issue of r.error.issues) {

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
+import { setEventStock } from "./event-stock-repo";
+import { insertEvent } from "./events-repo";
 import type { WooEnv } from "./env";
 import type { SaleInput } from "./sale";
 import { listSales, setPayment } from "./sales-repo";
@@ -14,6 +16,19 @@ const env: WooEnv = {
   WOO_WRITE_ALLOWLIST: [],
 };
 const EVENT = { id: "e1", name: "Beauty Garden", date: "2026-11-30" };
+
+/** Database di prova con l'evento attivo e 3 Ambra al banco. */
+async function seededDb() {
+  const db = createTestDb();
+  await insertEvent(db, { ...EVENT, location: null, status: "active" });
+  await setEventStock(db, EVENT.id, [{ id: 1, qty: 3 }]);
+  return db;
+}
+const eventStockOf = (db: ReturnType<typeof createTestDb>) =>
+  String(
+    (db.raw.prepare("SELECT qty FROM event_stock WHERE product_id = 1").get() as { qty: number })
+      .qty,
+  );
 
 /** WooCommerce finto: solo lettura prodotti e batch; registra le chiamate. */
 function fakeWoo() {
@@ -32,10 +47,7 @@ function fakeWoo() {
       stock_status: "instock",
       categories: [],
       images: [],
-      meta_data: [
-        { key: "_cp_event_stock", value: "3" },
-        { key: "_cp_event", value: EVENT },
-      ],
+      meta_data: [],
     },
   ];
   const calls: string[] = [];
@@ -74,7 +86,6 @@ function fakeWoo() {
       failBatch = n;
     },
     stock: () => products[0].stock_quantity,
-    eventStock: () => products[0].meta_data.find((m) => m.key === "_cp_event_stock")?.value,
   };
 }
 
@@ -94,13 +105,13 @@ afterEach(() => vi.unstubAllGlobals());
 describe("registrazione della vendita (senza ordine WooCommerce)", () => {
   it("salva la vendita su D1 e scala giacenza e pezzi al banco con un solo batch", async () => {
     const woo = fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     const res = await registerSale(sale({ customerEmail: "Giulia@Gmail.com" }), db, env);
     expect(res).toMatchObject({ saleNumber: 1, totalCents: 4800, resumed: false });
     expect(res.stockPlan).toEqual({ "1": { stock: 3, event: 1 } });
     expect(woo.calls).toEqual(["GET products", "POST products/batch"]);
     expect(woo.stock()).toBe(3);
-    expect(woo.eventStock()).toBe("1");
+    expect(eventStockOf(db)).toBe("1");
     const row = db.raw.prepare("SELECT * FROM sales").get() as Record<string, unknown>;
     expect(row).toMatchObject({
       event_name: "Beauty Garden",
@@ -118,7 +129,7 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
 
   it("i numeri di vendita sono progressivi", async () => {
     fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
     const second = await registerSale(
       sale({
@@ -134,7 +145,7 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
 
   it("se WooCommerce non risponde, il nuovo tentativo riprende la stessa vendita senza doppioni", async () => {
     const woo = fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     woo.failBatchTimes(3); // anche i 2 nuovi tentativi automatici falliscono
     await expect(registerSale(sale(), db, env)).rejects.toThrow();
     expect(db.raw.prepare("SELECT stock_applied FROM sales").get()).toEqual({ stock_applied: 0 });
@@ -144,12 +155,12 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
     expect(res.resumed).toBe(true);
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sales").get()).toEqual({ n: 1 });
     expect(woo.stock()).toBe(3);
-    expect(woo.eventStock()).toBe("1");
+    expect(eventStockOf(db)).toBe("1");
   });
 
   it("un doppio invio della stessa vendita non scala due volte", async () => {
     const woo = fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
     const again = await registerSale(sale(), db, env);
     expect(again).toMatchObject({ saleNumber: 1, resumed: true });
@@ -159,7 +170,7 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
 
   it("se il carrello è cambiato rispetto a una vendita già registrata, si ferma", async () => {
     fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
     await expect(
       registerSale(
@@ -175,7 +186,7 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
 
   it("rifiuta la vendita se l'evento è cambiato o i pezzi non bastano, senza scrivere nulla", async () => {
     const woo = fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await expect(registerSale(sale({ eventId: "altro" }), db, env)).rejects.toThrow(
       /evento attivo è cambiato/,
     );
@@ -191,11 +202,12 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
     ).rejects.toThrow(/ne restano 3/);
     expect(woo.calls).not.toContain("POST products/batch");
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sales").get()).toEqual({ n: 0 });
+    expect(eventStockOf(db)).toBe("3");
   });
 
   it("in modalità test blocca i prodotti fuori dall'allowlist prima di leggere o scrivere", async () => {
     const woo = fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await expect(registerSale(sale(), db, { ...env, WOO_WRITE_ALLOWLIST: [1228] })).rejects.toThrow(
       /WOO_WRITE_ALLOWLIST/,
     );
@@ -206,18 +218,18 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
 describe("annullamento della vendita", () => {
   it("rimette giacenza e pezzi al banco e segna la vendita come annullata", async () => {
     const woo = fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
-    expect([woo.stock(), woo.eventStock()]).toEqual([3, "1"]);
+    expect([woo.stock(), eventStockOf(db)]).toEqual([3, "1"]);
     const plan = await cancelSale(sale().saleId, "e1", db, env);
     expect(plan).toEqual({ "1": { stock: 5, event: 3 } });
-    expect([woo.stock(), woo.eventStock()]).toEqual([5, "3"]);
+    expect([woo.stock(), eventStockOf(db)]).toEqual([5, "3"]);
     expect(db.raw.prepare("SELECT status FROM sales").get()).toEqual({ status: "cancelled" });
   });
 
   it("non si annulla due volte", async () => {
     fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
     await cancelSale(sale().saleId, "e1", db, env);
     await expect(cancelSale(sale().saleId, "e1", db, env)).rejects.toThrow(/già annullata/);
@@ -225,19 +237,19 @@ describe("annullamento della vendita", () => {
 
   it("dopo un errore, il nuovo tentativo riscrive gli stessi valori senza ripristinare due volte", async () => {
     const woo = fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
     woo.failBatchTimes(3);
     await expect(cancelSale(sale().saleId, "e1", db, env)).rejects.toThrow();
     expect(woo.stock()).toBe(3);
     await cancelSale(sale().saleId, "e1", db, env);
     await expect(cancelSale(sale().saleId, "e1", db, env)).rejects.toThrow(/già annullata/);
-    expect([woo.stock(), woo.eventStock()]).toEqual([5, "3"]);
+    expect([woo.stock(), eventStockOf(db)]).toEqual([5, "3"]);
   });
 
   it("solo per le vendite dell'evento attivo", async () => {
     fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
     await expect(cancelSale(sale().saleId, "altro-evento", db, env)).rejects.toThrow(
       /evento attivo/,
@@ -248,7 +260,7 @@ describe("annullamento della vendita", () => {
 describe("elenco vendite e correzione del pagamento", () => {
   it("elenca le vendite dell'evento dalla più recente, con le righe", async () => {
     fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
     await registerSale(
       sale({
@@ -271,7 +283,7 @@ describe("elenco vendite e correzione del pagamento", () => {
 
   it("corregge il metodo di pagamento (passando a SumUp i contanti ricevuti si azzerano)", async () => {
     fakeWoo();
-    const db = createTestDb();
+    const db = await seededDb();
     await registerSale(sale(), db, env);
     await setPayment(db, sale().saleId, "sumup");
     expect(db.raw.prepare("SELECT payment, cash_received_cents FROM sales").get()).toEqual({

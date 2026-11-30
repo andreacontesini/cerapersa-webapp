@@ -1,11 +1,4 @@
-import {
-  META_EVENT,
-  META_EVENT_STOCK,
-  readEvent,
-  readEventStockOptional,
-  type PosProduct,
-} from "./catalog";
-import type { WooProduct } from "./woo/types";
+import type { PosProduct } from "./catalog";
 
 /** Riga inviata dalla pagina Carico. */
 export interface LoadEntry {
@@ -111,26 +104,6 @@ export function planLoad(
 /** Prodotti con pezzi ancora al banco: da riportare a casa alla chiusura. */
 export const remainingAtEvent = (products: PosProduct[]) =>
   products.filter((p) => (p.eventStock ?? 0) > 0);
-
-/**
- * Prodotti da ripulire alla chiusura: tutti quelli con giacenza evento o evento salvati,
- * anche se nel frattempo non sono più in cassa (es. tornati in bozza).
- */
-export function closeTargets(products: WooProduct[], writable: (id: number) => boolean): number[] {
-  return products
-    .filter((p) => readEventStockOptional(p.meta_data) !== null || readEvent(p.meta_data) !== null)
-    .map((p) => p.id)
-    .filter(writable);
-}
-
-/** Alla chiusura la giacenza evento torna "non contata" (vuota) per tutti i prodotti. */
-export const clearEventMeta = () => [
-  { key: META_EVENT_STOCK, value: "" },
-  { key: META_EVENT, value: "" },
-];
-
-/** Valore da salvare nel metadato: vuoto = non contato. */
-export const eventStockMetaValue = (v: number | null) => (v === null ? "" : String(v));
 
 /** Totale pezzi e prodotti al banco. */
 export function loadSummary(values: Record<number, number | null>) {

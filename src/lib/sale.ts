@@ -144,11 +144,16 @@ export function planSale(input: SaleInput, products: PosProduct[]): SalePlan {
   };
 }
 
-/** Aggiornamenti per WooCommerce (batch prodotti) a partire dal piano: valori assoluti. */
-export function stockPlanToUpdates(plan: StockPlan, metaKey: string) {
-  return Object.entries(plan).map(([id, t]) => ({
-    id: Number(id),
-    ...(t.stock !== undefined ? { stock_quantity: t.stock } : {}),
-    ...(t.event !== undefined ? { meta_data: [{ key: metaKey, value: String(t.event) }] } : {}),
-  }));
+/** Aggiornamenti per WooCommerce: solo la giacenza totale dei prodotti gestiti (valori assoluti). */
+export function stockPlanToWooUpdates(plan: StockPlan) {
+  return Object.entries(plan)
+    .filter(([, t]) => t.stock !== undefined)
+    .map(([id, t]) => ({ id: Number(id), stock_quantity: t.stock! }));
+}
+
+/** Aggiornamenti dei pezzi al banco (D1) a partire dal piano. */
+export function stockPlanToEventUpdates(plan: StockPlan) {
+  return Object.entries(plan)
+    .filter(([, t]) => t.event !== undefined)
+    .map(([id, t]) => ({ id: Number(id), qty: t.event! }));
 }
