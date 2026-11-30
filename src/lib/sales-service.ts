@@ -17,6 +17,8 @@ export interface SaleResult {
   totalCents: number;
   /** true se la vendita era già registrata (nuovo tentativo dopo un errore) */
   resumed: boolean;
+  /** Valori finali scritti su WooCommerce (per aggiornare la copia del catalogo) */
+  stockPlan: StockPlan;
 }
 
 /** Solo i prodotti del carrello, appena letti: più veloce che rileggere tutto il catalogo. */
@@ -91,7 +93,12 @@ export async function registerSale(
   await applyStockPlan(plan.stockPlan, env);
   await markStockApplied(db, input.saleId);
   const saved = await getSale(db, input.saleId);
-  return { saleNumber: saved!.sale.number, totalCents: plan.totalCents, resumed: false };
+  return {
+    saleNumber: saved!.sale.number,
+    totalCents: plan.totalCents,
+    resumed: false,
+    stockPlan: plan.stockPlan,
+  };
 }
 
 async function resume(
@@ -112,5 +119,10 @@ async function resume(
     await applyStockPlan(JSON.parse(sale.stock_plan) as StockPlan, env);
     await markStockApplied(db, sale.id);
   }
-  return { saleNumber: sale.number, totalCents: sale.total_cents, resumed: true };
+  return {
+    saleNumber: sale.number,
+    totalCents: sale.total_cents,
+    resumed: true,
+    stockPlan: JSON.parse(sale.stock_plan) as StockPlan,
+  };
 }

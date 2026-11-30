@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import type { Metadata } from "next";
 import { getWooEnv } from "@/lib/env";
-import { getActiveEventState } from "@/lib/events";
+import { getActiveEventState } from "@/lib/catalog-cache";
 import { formatEventDate, isoDateInRome } from "@/lib/time";
 import { isTestMode } from "@/lib/woo/guard";
 import { ActiveEvent } from "./active-event";

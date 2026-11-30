@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getWooEnv } from "@/lib/env";
-import { loadPosSnapshot } from "@/lib/events";
+import { getCatalog } from "@/lib/catalog-cache";
 import { remainingAtEvent } from "@/lib/load";
 import { formatEventDate } from "@/lib/time";
 import { CloseEvent } from "./close-event";
@@ -17,7 +17,7 @@ export default async function CaricoPage() {
   const env = getWooEnv();
   let snap;
   try {
-    snap = await loadPosSnapshot(env);
+    snap = await getCatalog();
   } catch (e) {
     return (
       <p role="alert" className="max-w-2xl rounded-md bg-mattone-chiaro px-4 py-3 text-mattone">

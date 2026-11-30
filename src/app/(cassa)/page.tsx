@@ -4,14 +4,14 @@ import { PosScreen } from "@/components/pos/pos-screen";
 import { Button } from "@/components/ui/button";
 import { openAlerts } from "@/lib/alerts-repo";
 import { getDb } from "@/lib/db/server";
-import { loadPosSnapshot } from "@/lib/events";
+import { getCatalog } from "@/lib/catalog-cache";
 
 export default async function CassaPage() {
   // Sempre al momento della richiesta: dati e variabili d'ambiente esistono solo a runtime
   await connection();
   let snap;
   try {
-    snap = await loadPosSnapshot();
+    snap = await getCatalog();
   } catch (e) {
     return (
       <p role="alert" className="max-w-2xl rounded-md bg-mattone-chiaro px-4 py-3 text-mattone">

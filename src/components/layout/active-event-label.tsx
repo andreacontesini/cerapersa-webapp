@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getActiveEventState } from "@/lib/events";
+import { getActiveEventState } from "@/lib/catalog-cache";
 import { formatEventDate } from "@/lib/time";
 
 /** Evento attivo nell'intestazione: caricato in streaming, non rallenta la pagina. */

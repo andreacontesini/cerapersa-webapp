@@ -5,6 +5,7 @@ import { hasValidSession } from "@/lib/auth/server";
 import { readActiveEvent } from "@/lib/catalog";
 import { EnvError } from "@/lib/env";
 import { makeEvent, parseEventInput, type EventInput } from "@/lib/event-input";
+import { invalidateCatalog } from "@/lib/catalog-cache";
 import { fetchPosRawProducts, writeEventToProducts } from "@/lib/events";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
@@ -51,6 +52,7 @@ export async function createEvent(
   } catch (e) {
     return describe(e);
   }
+  await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
   refresh();
   return { ok: true };
 }
@@ -70,6 +72,7 @@ export async function updateEvent(
   } catch (e) {
     return describe(e);
   }
+  await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
   refresh();
   return { ok: true };
 }
@@ -92,6 +95,7 @@ export async function repairEvent(
   } catch (e) {
     return describe(e);
   }
+  await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
   refresh();
   return { ok: true };
 }

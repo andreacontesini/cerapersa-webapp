@@ -95,7 +95,8 @@ describe("registrazione della vendita (senza ordine WooCommerce)", () => {
     const woo = fakeWoo();
     const db = createTestDb();
     const res = await registerSale(sale({ customerEmail: "Giulia@Gmail.com" }), db, env);
-    expect(res).toEqual({ saleNumber: 1, totalCents: 4800, resumed: false });
+    expect(res).toMatchObject({ saleNumber: 1, totalCents: 4800, resumed: false });
+    expect(res.stockPlan).toEqual({ "1": { stock: 3, event: 1 } });
     expect(woo.calls).toEqual(["GET products", "POST products/batch"]);
     expect(woo.stock()).toBe(3);
     expect(woo.eventStock()).toBe("1");

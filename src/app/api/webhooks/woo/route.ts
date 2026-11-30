@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { refreshCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { getWebhookEnv } from "@/lib/env";
 import { verifyWebhookSignature } from "@/lib/online-orders";
@@ -48,6 +49,10 @@ export async function POST(request: Request) {
     try {
       const outcome = await handleOnlineOrder(order, db);
       console.log(`Ordine online ${order.number} (${order.status}): ${outcome}`);
+      // La giacenza totale è cambiata (e forse i pezzi al banco): copia del catalogo da rifare
+      if (outcome === "applied" || outcome === "reverted" || outcome === "nothing-to-take") {
+        await refreshCatalog(db);
+      }
     } catch (e) {
       console.error(`Ordine online ${order.number}: elaborazione non riuscita`, e);
     }

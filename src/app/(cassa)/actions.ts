@@ -2,6 +2,7 @@
 
 import { hasValidSession } from "@/lib/auth/server";
 import { markAlertHandled } from "@/lib/alerts-repo";
+import { patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { EnvError } from "@/lib/env";
 import { saleInputSchema } from "@/lib/sale";
@@ -17,7 +18,18 @@ export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
     return { ok: false, error: "Dati della vendita non validi: ricarica la cassa." };
   }
   try {
-    return { ok: true, sale: await registerSale(parsed.data, getDb()) };
+    const db = getDb();
+    const sale = await registerSale(parsed.data, db);
+    // La copia del catalogo riceve subito i nuovi valori: la griglia si aggiorna senza attese
+    await patchCatalogStock(
+      Object.entries(sale.stockPlan).map(([id, t]) => ({
+        id: Number(id),
+        ...(t.stock !== undefined ? { stockTotal: t.stock } : {}),
+        ...(t.event !== undefined ? { eventStock: t.event } : {}),
+      })),
+      db,
+    ).catch((e) => console.error("Aggiornamento copia catalogo", e));
+    return { ok: true, sale };
   } catch (e) {
     if (e instanceof WooWriteBlockedError) {
       return { ok: false, error: "Modalità test: si possono vendere solo i prodotti di test." };

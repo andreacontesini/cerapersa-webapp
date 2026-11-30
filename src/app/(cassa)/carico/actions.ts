@@ -5,6 +5,7 @@ import { z } from "zod";
 import { hasValidSession } from "@/lib/auth/server";
 import { META_EVENT_STOCK } from "@/lib/catalog";
 import { EnvError, getWooEnv } from "@/lib/env";
+import { invalidateCatalog, patchCatalogStock } from "@/lib/catalog-cache";
 import { loadPosSnapshot, pendingOnlineAlerts, writableFor } from "@/lib/events";
 import {
   clearEventMeta,
@@ -64,6 +65,9 @@ export async function saveLoad(input: unknown): Promise<LoadResult> {
         })),
         env,
       );
+      await patchCatalogStock(
+        plan.updates.map((u) => ({ id: u.id, eventStock: u.eventStock })),
+      ).catch((e) => console.error("Aggiornamento copia catalogo", e));
     }
     refresh();
     return { ok: true, saved: plan.updates.length };
@@ -93,6 +97,7 @@ export async function closeEvent(): Promise<LoadResult> {
         env,
       );
     }
+    await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
     refresh();
     return { ok: true, saved: targets.length };
   } catch (e) {

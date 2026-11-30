@@ -1,5 +1,4 @@
 import "server-only";
-import { cache } from "react";
 import { openAlerts, type AlertRow } from "./alerts-repo";
 import { getDb } from "./db/server";
 import { getWooEnv, type WooEnv } from "./env";
@@ -23,14 +22,6 @@ export async function fetchPosRawProducts(env: WooEnv = getWooEnv()): Promise<Wo
   const raw = await fetchProducts(env);
   return raw.filter((p) => isPosProduct(p, env.WOO_TEST_PRODUCT_ID, testMode));
 }
-
-/**
- * Evento attivo, letto dai prodotti della cassa. Deduplicato solo all'interno della stessa
- * richiesta (React cache): nessuna cache tra richieste, così dopo una modifica è subito aggiornato.
- */
-export const getActiveEventState = cache(async (): Promise<ActiveEventState> =>
-  readActiveEvent(await fetchPosRawProducts()),
-);
 
 /**
  * Scrive l'evento (o null = nessun evento) su tutti i prodotti della cassa con un solo batch.
