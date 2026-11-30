@@ -33,7 +33,7 @@ describe("contatto per Brevo", () => {
       ),
     ).toEqual({
       email: "giulia@example.it",
-      attributes: { EVENTO: "Beauty Garden", NOME: "Giulia", COGNOME: "Rossi" },
+      attributes: { EVENTO: "Beauty Garden", FIRSTNAME: "Giulia", LASTNAME: "Rossi" },
       updateEnabled: true,
       listIds: [7],
     });
@@ -95,7 +95,7 @@ describe("invio a Brevo dopo la vendita", () => {
         key: "xkeysib-test-1234567890",
         body: {
           email: "giulia@example.it",
-          attributes: { EVENTO: "Beauty Garden", NOME: "Giulia" },
+          attributes: { EVENTO: "Beauty Garden", FIRSTNAME: "Giulia" },
           updateEnabled: true,
           listIds: [7],
         },

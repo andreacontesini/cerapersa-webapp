@@ -42,9 +42,9 @@ const webhookSchema = z.object({
 const brevoSchema = z.object({
   BREVO_API_KEY: z.string().trim().min(10, "chiave API non valida"),
   BREVO_LIST_ID: optionalId.prefault(""),
-  /** Nomi degli attributi del contatto su Brevo (account italiani: NOME e COGNOME) */
-  BREVO_ATTR_FIRSTNAME: z.string().trim().min(1).prefault("NOME"),
-  BREVO_ATTR_LASTNAME: z.string().trim().min(1).prefault("COGNOME"),
+  /** Nomi degli attributi del contatto su Brevo (standard: FIRSTNAME e LASTNAME) */
+  BREVO_ATTR_FIRSTNAME: z.string().trim().min(1).prefault("FIRSTNAME"),
+  BREVO_ATTR_LASTNAME: z.string().trim().min(1).prefault("LASTNAME"),
   BREVO_ATTR_EVENT: z.string().trim().min(1).prefault("EVENTO"),
 });
 
