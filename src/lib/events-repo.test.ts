@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
 import {
   backfillEventsFromSales,
+  deleteClosedEvent,
   deletePlannedEvent,
   getEvent,
   insertEvent,
@@ -118,6 +119,60 @@ describe("recupero degli eventi chiusi con versioni precedenti", () => {
       date: "2026-11-30",
       status: "closed",
     });
+    expect(await backfillEventsFromSales(db)).toBe(0);
+  });
+});
+
+describe("eliminazione di un evento dallo storico", () => {
+  it("cancella l'evento concluso con vendite, righe, spese e pezzi al banco; gli altri restano", async () => {
+    const db = createTestDb();
+    await insertEvent(db, {
+      id: "old",
+      name: "Vecchio",
+      date: "2026-11-01",
+      location: null,
+      status: "closed",
+    });
+    await insertEvent(db, {
+      id: "act",
+      name: "Attivo",
+      date: "2026-12-01",
+      location: null,
+      status: "active",
+    });
+    const sale = (id: string, ev: string) =>
+      db.raw
+        .prepare(
+          `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents, discount_cents, total_cents, stock_plan)
+           VALUES (?, ?, 'x', '2026-11-01T10:00:00Z', 'contanti', 100, 0, 100, '{}')`,
+        )
+        .run(id, ev);
+    sale("s1", "old");
+    sale("s2", "act");
+    db.raw
+      .exec(`INSERT INTO sale_lines (sale_id, product_id, name, qty, unit_price_cents, discount_cents, total_cents, manage_stock, counted)
+      VALUES ('s1', 1, 'Ambra', 1, 100, 0, 100, 1, 1), ('s2', 1, 'Ambra', 1, 100, 0, 100, 1, 1)`);
+    db.raw.exec(
+      `INSERT INTO event_expenses (event_id, label, amount_cents, created_at) VALUES ('old', 'Benzina', 500, 'x')`,
+    );
+    db.raw.exec(
+      `INSERT INTO event_stock (event_id, product_id, qty, updated_at) VALUES ('old', 1, 2, 'x'), ('act', 1, 3, 'x')`,
+    );
+
+    expect(await deleteClosedEvent(db, "act")).toBe(false); // l'evento attivo non si elimina
+    expect(await deleteClosedEvent(db, "old")).toBe(true);
+
+    const count = (table: string) =>
+      (db.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
+    expect([
+      count("events"),
+      count("sales"),
+      count("sale_lines"),
+      count("event_expenses"),
+      count("event_stock"),
+    ]).toEqual([1, 1, 1, 0, 1]);
+    expect(await getEvent(db, "old")).toBeNull();
+    // il recupero automatico non lo ricrea: non ha più vendite
     expect(await backfillEventsFromSales(db)).toBe(0);
   });
 });

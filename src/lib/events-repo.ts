@@ -139,3 +139,26 @@ export async function backfillEventsFromSales(db: D1Database) {
   }
   return results.length;
 }
+
+/**
+ * Elimina dallo storico un evento concluso con tutte le sue statistiche (vendite, righe,
+ * spese, pezzi al banco, ordini online e avvisi), in un'unica transazione.
+ * Riguarda solo D1: le giacenze su WooCommerce non cambiano. Restituisce false se l'evento
+ * non esiste o non è concluso.
+ */
+export async function deleteClosedEvent(db: D1Database, id: string): Promise<boolean> {
+  const row = await getEvent(db, id);
+  if (!row || row.status !== "closed") return false;
+  await db.batch([
+    db
+      .prepare("DELETE FROM sale_lines WHERE sale_id IN (SELECT id FROM sales WHERE event_id = ?)")
+      .bind(id),
+    db.prepare("DELETE FROM sales WHERE event_id = ?").bind(id),
+    db.prepare("DELETE FROM event_expenses WHERE event_id = ?").bind(id),
+    db.prepare("DELETE FROM event_stock WHERE event_id = ?").bind(id),
+    db.prepare("DELETE FROM online_alerts WHERE event_id = ?").bind(id),
+    db.prepare("DELETE FROM online_orders WHERE event_id = ?").bind(id),
+    db.prepare("DELETE FROM events WHERE id = ? AND status = 'closed'").bind(id),
+  ]);
+  return true;
+}

@@ -8,6 +8,7 @@ import { EnvError } from "@/lib/env";
 import { makeEvent, parseEventInput, type EventInput } from "@/lib/event-input";
 import { getActiveEvent } from "@/lib/event-stock-repo";
 import {
+  deleteClosedEvent,
   deletePlannedEvent,
   getEvent,
   insertEvent,
@@ -118,5 +119,13 @@ export async function activateEvent(id: string): Promise<EventFormState> {
 export async function deleteEvent(id: string): Promise<EventFormState> {
   if (!(await hasValidSession())) return NOT_LOGGED;
   await deletePlannedEvent(getDb(), id);
+  return done();
+}
+
+/** Elimina dallo storico un evento concluso con le sue statistiche (solo D1). */
+export async function deleteClosedEventAction(id: string): Promise<EventFormState> {
+  if (!(await hasValidSession())) return NOT_LOGGED;
+  const ok = await deleteClosedEvent(getDb(), id);
+  if (!ok) return { error: "Si possono eliminare solo gli eventi conclusi." };
   return done();
 }

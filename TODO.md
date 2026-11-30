@@ -305,6 +305,10 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ---
 
+- [x] 🆕 Eliminazione di un evento concluso dallo storico con tutte le sue statistiche (vendite, righe, spese, pezzi al banco, ordini online e avvisi), con conferma; solo D1, le giacenze su WooCommerce non cambiano
+
+---
+
 ## Nice to have
 
 - [x] **Schermata di blocco**: pulsante "Blocca" in alto; la sessione firmata diventa "bloccata" (anche lato server: pagine reindirizzate a `/blocco`, API con 423); si sblocca solo con la password (stesso rallentamento dei tentativi del login), poi si torna alla pagina di prima con il carrello intatto. Cancellare i cookie non sblocca: porta al login
