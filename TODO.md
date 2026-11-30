@@ -329,9 +329,9 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 - [x] Prova completa online in modalità test, in autonomia (prodotto di test): evento → carico (WooCommerce invariato) → vendita contanti 2 pezzi (3,3 s) → vendita SumUp con sconto 10% (3,3 s) → spesa → correzione pagamento → annullamento (3,3 s) → riepilogo e prodotti venduti → chiusura (4,4 s) → eliminazione dallo storico; nessun ordine creato su WooCommerce; giacenza riportata al valore di partenza (40)
 - [x] Ordini online: logica verificata con notifiche firmate in locale e webhook online già provato (ordine #1231); niente nuovi ordini veri
 - [x] Nome dell'app: "Cerapersa – Cassa eventi"
-- [ ] **Passaggio in produzione**: su Cloudflare svuotare `WOO_WRITE_ALLOWLIST` (unica variabile da cambiare) → si vendono tutti i prodotti, il prodotto di test sparisce dalla cassa
-- [ ] Verifica in sola lettura dopo il passaggio: catalogo completo, prodotto di test escluso, nessuna scrittura di prova sui prodotti veri
-- [ ] Commit, push e tag `v1.0`
+- [x] **Passaggio in produzione**: su Cloudflare rimossa `WOO_WRITE_ALLOWLIST` (unica variabile cambiata; senza variabile = produzione) → si vendono tutti i prodotti, il prodotto di test sparisce dalla cassa
+- [x] Verifica in sola lettura dopo il passaggio: 31 prodotti in cassa (32 pubblicati su WooCommerce meno quello di test), prodotto di test escluso, avviso "Modalità test" sparito da tutte le pagine, nessuna scrittura sui prodotti veri
+- [x] Commit, push e tag `v1.0`
 
 ---
 
