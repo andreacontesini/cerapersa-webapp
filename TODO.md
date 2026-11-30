@@ -22,7 +22,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [x] **Eventi: nessuno storico, nessun prodotto tecnico, nessun plugin.** Serve solo l'evento attivo (id, nome, data), salvato nel metadato `_cp_event` **dei prodotti della cassa**, accanto a `_cp_event_stock`. L'evento attivo è quello presente sui prodotti; alla chiusura i due metadati si svuotano. Le vendite restano riconoscibili negli ordini tramite `_cp_event_id` / `_cp_event_name`.
 - [x] **Niente modalità offline.** L'app funziona sempre online: niente Dexie, niente service worker/PWA, niente coda di sincronizzazione. Senza rete la cassa blocca la vendita con un messaggio chiaro.
 - [x] **Hosting gratuito, non Vercel.** Candidati: **Netlify** (piano gratuito, uso commerciale consentito, supporto nativo a Next.js) e **Cloudflare Workers** con OpenNext (piano gratuito). Si sceglie con un deploy di prova già allo Step 1, non alla fine.
-- [x] **Prezzi IVA inclusa.** Il prezzo mostrato in cassa è quello finale pagato dal cliente. Va verificato allo Step 2 se in WooCommerce il calcolo delle tasse è attivo, perché in quel caso le righe d'ordine via REST vanno inviate al netto di IVA (vedi Step 7).
+- [x] **Prezzi IVA inclusa.** Il prezzo mostrato in cassa è quello finale pagato dal cliente. Verificato allo Step 0: il calcolo tasse in WooCommerce è **disattivo**, quindi le righe si inviano col prezzo finale.
 - [x] **Nessun documento fiscale.** L'app registra le vendite e non emette scontrini.
 - [x] **Niente staging: si lavora sul sito live** con un **prodotto di test dedicato**. Di conseguenza:
   - durante lo sviluppo le scritture su WooCommerce sono **limitate al prodotto di test** da una variabile d'ambiente (`WOO_WRITE_ALLOWLIST`);
@@ -33,16 +33,18 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ## Step 0 – Prerequisiti WooCommerce 🆕
 
-- [ ] **Backup** completo del sito live (database + file) prima di qualsiasi test di scrittura
-- [ ] Creare il **prodotto di test**: "TEST CASSA – non acquistare", semplice, gestione scorte attiva (es. 10 pezzi), prezzo IVA inclusa (es. 1 €), visibilità catalogo **nascosta** ma acquistabile (serve per provare il webhook degli ordini online allo Step 9), in una categoria "Test"
-- [ ] Annotare l'id del prodotto di test (va in `.env.local`)
-- [ ] Generare le chiavi REST (lettura/scrittura) e salvarle in `.env.local`
-- [ ] Verificare che il sito risponda in HTTPS e che i permalink non siano "semplici" (necessario per `/wp-json`)
-- [ ] Verificare che firewall o plugin di sicurezza (Wordfence, Cloudflare, ecc.) non blocchino le chiamate REST da server esterni
-- [ ] Controllare i ~30 prodotti: tutti **semplici**, con **gestione scorte attiva** e `stock_quantity` corretto; annotare eventuali prodotti variabili o senza gestione scorte
-- [ ] Decidere come trattare i prodotti con backorder (ordini in arretrato) consentiti
-- [ ] Verificare quali email invia WooCommerce alla creazione di un ordine (es. "Nuovo ordine" all'admin) e decidere se disattivarle per gli ordini della cassa
-- **Fatto quando**: backup fatto, prodotto di test creato, chiavi in `.env.local`, catalogo verificato.
+- [x] **Backup** completo del sito live
+- [x] Creare il **prodotto di test**: #1228 "Prodotto di test cassa" (semplice, scorte attive, in saldo 18 € / 32 €, stato privato)
+- [x] Annotare l'id del prodotto di test in `.env.local`
+- [x] Generare le chiavi REST (lettura/scrittura) e salvarle in `.env.local`
+- [x] Verificare HTTPS e `/wp-json` raggiungibile; **l'URL va scritto con `www`** (`https://www.cera-persa.it`): senza, il redirect fa perdere le credenziali
+- [x] Verificare che firewall o plugin di sicurezza non blocchino le chiamate REST
+- [x] Controllare il catalogo: 41 prodotti, tutti semplici; 31 pubblicati, 9 in bozza, 1 privato (test); nessun backorder
+- [x] Prodotti senza gestione scorte: solo **Palo Santo (3pz)** #964 → **sempre vendibile**, non scala nessuna giacenza
+- [x] Giacenze a 0 su 27 prodotti pubblicati: confermate come corrette (prodotti esauriti, non disponibili in cassa)
+- [x] **Tasse disattivate** in WooCommerce (`calc_taxes = no`): le righe si inviano col prezzo finale, nessuno scorporo IVA
+- [x] Email "Nuovo ordine" all'admin attiva → **da bloccare solo per gli ordini della cassa** (Step 7)
+- **Fatto quando**: backup fatto, prodotto di test creato, chiavi in `.env.local`, catalogo verificato. ✅
 
 ---
 
@@ -68,12 +70,12 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] Verificare la connessione con una sola lettura (nessuna scrittura)
 - [ ] Client WooCommerce lato server con fetch tipizzato (`src/lib/woo/`), con `import "server-only"`
 - [ ] 🆕 **Protezione del live**: ogni scrittura (prodotti e ordini) passa da un controllo che, se `WOO_WRITE_ALLOWLIST` è impostata, blocca le modifiche a prodotti non elencati. In sviluppo contiene solo il prodotto di test; in produzione resta vuota
-- [ ] 🆕 Leggere le impostazioni tasse di WooCommerce (`/settings/general` e `/settings/tax`): calcolo tasse attivo sì/no, prezzi IVA inclusa, aliquota; salvarle per lo Step 7
 - [ ] 🆕 Gestione errori del client: timeout, nuovi tentativi su errori di rete o 5xx, messaggi di errore leggibili
 - [ ] 🆕 Paginazione (`per_page=100`) per non perdere prodotti
 - [ ] 🆕 Tipi TypeScript per Product, Order, LineItem e MetaData, con lettura sicura di `_cp_event_stock` (assente → 0) e `_cp_event` (assente → nessun evento)
 - [ ] Endpoint `GET /api/products`: prodotti, prezzi, stock totale, giacenza evento, giacenza casa calcolata, categorie, immagine
-- [ ] 🆕 Filtrare i prodotti non adatti alla cassa (non pubblicati, senza gestione scorte, variabili) o segnalarli; il prodotto di test compare solo in sviluppo
+- [ ] 🆕 Prodotti in cassa: solo quelli **pubblicati** (le bozze no); il prodotto di test (privato) solo in sviluppo; i prodotti senza gestione scorte (Palo Santo 3pz) sono **sempre vendibili** e senza giacenza evento
+- [ ] 🆕 Decodificare le entità HTML nei nomi (es. `Bergamot &amp; Pepper`)
 - [ ] 🆕 Verificare con un test reale che WooCommerce **accetti e restituisca** i metadati che iniziano con `_` (es. `_cp_event_stock`) via REST
 - [ ] 🆕 Test unitari: calcolo giacenza casa = totale − evento (mai negativa)
 - [ ] Commit e push
@@ -151,7 +153,9 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] 🆕 Colonna **Origine** dell'elenco ordini WooCommerce: impostare i metadati di attribuzione `_wc_order_attribution_source_type = utm` e `_wc_order_attribution_utm_source = "Evento: <nome evento>"`, così l'ordine mostra il mercatino. Verificare con il prodotto di test che WooCommerce li accetti via REST; in caso contrario il nome resta in `_cp_event_name` e in una nota dell'ordine
 - [ ] 🆕 Metodo di pagamento WooCommerce coerente (`payment_method` / `payment_method_title`: "Contanti" o "SumUp") e `set_paid: true`
 - [ ] 🆕 Verificare che la creazione dell'ordine completato **scali davvero** `stock_quantity` in WooCommerce (e una sola volta)
-- [ ] 🆕 IVA: i prezzi sono IVA inclusa. Se in WooCommerce il calcolo tasse è attivo, le righe REST vanno inviate **al netto** (`lordo / (1 + aliquota)`) e WooCommerce aggiunge l'IVA; verificare che il totale dell'ordine coincida **al centesimo** con quello mostrato in cassa (test sugli arrotondamenti con sconti). Se il calcolo tasse è disattivo, si invia il lordo
+- [ ] 🆕 IVA: tasse disattivate in WooCommerce → righe inviate col prezzo finale; verificare che il totale dell'ordine coincida **al centesimo** con quello della cassa (anche con sconti)
+- [ ] 🆕 **Bloccare l'email "Nuovo ordine" per gli ordini della cassa** (restano attive per gli ordini online). Verificare col prodotto di test; se via REST non è possibile, serve un piccolo snippet PHP (filtro `woocommerce_email_enabled_new_order` sugli ordini con `_cp_source = pos`) da approvare prima
+- [ ] 🆕 Prodotti senza gestione scorte: nessuna giacenza evento da scalare
 - [ ] 🆕 Id idempotente (`_cp_client_id`, UUID generato nel client): contro doppio clic e nuovi tentativi dopo un errore di rete, prima di creare l'ordine si cerca se esiste già
 - [ ] 🆕 Pulsante disattivato durante l'invio; in caso di errore il carrello resta intatto e si può ritentare
 - [ ] 🆕 Rileggere la giacenza evento lato server prima di confermare (se nel frattempo è arrivato un ordine online)
@@ -171,6 +175,7 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ## Step 9 – Ordini online durante l'evento
 
+- [ ] ⚠️🆕 Per provare il webhook il prodotto di test deve essere acquistabile online: portarlo da "privato" a "pubblicato" con visibilità catalogo "nascosto" (e riportarlo a privato dopo)
 - [ ] Webhook WooCommerce `order.created` verso `/api/webhooks/woo`, con verifica della firma HMAC (`X-WC-Webhook-Signature`)
 - [ ] Ignorare gli ordini con `_cp_source = pos`
 - [ ] ⚠️🆕 Valutare se ascoltare anche `order.updated`: un ordine online appena creato può essere "in attesa di pagamento" e poi fallire o essere annullato
