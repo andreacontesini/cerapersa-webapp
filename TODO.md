@@ -286,6 +286,11 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 ## Nice to have / futuro 🆕
 
 - [ ] **Schermata di blocco**: pulsante "Blocca cassa" che copre l'app (es. quando ci si allontana dal banco); si sblocca solo con la password, senza perdere il carrello né la sessione. Blocco anche lato server (le API rifiutano le richieste finché la cassa è bloccata), non solo grafico. Opzionale: blocco automatico dopo N minuti di inattività
+- [ ] **Eventi futuri**: creare in anticipo più eventi (nome, data, eventualmente luogo) e scegliere ogni volta quale attivare
+  - Pagina Eventi con l'elenco dei prossimi eventi, ordinati per data; "Attiva" su quello scelto (sempre un solo evento attivo alla volta)
+  - Modifica ed eliminazione degli eventi futuri non ancora attivati
+  - ⚠️ Decisione da prendere: dove salvare l'elenco, visto che oggi esiste solo l'evento attivo nei metadati dei prodotti. Possibilità: (a) elenco nei metadati di tutti i prodotti della cassa (duplicato, scritto con un batch), (b) elenco salvato solo nel browser del Mac, (c) un prodotto tecnico nascosto (scartato in precedenza)
+  - Rivedere la regola "nessuno storico": chiudendo un evento si può tenerlo in elenco come "concluso"
 - [ ] **Brevo** (da fare alla fine): inviare il cliente della vendita direttamente a Brevo via API
   - Campi: nome, cognome, email e attributo **Evento** (nome del mercatino)
   - Verificare se il contatto esiste già (aggiornarlo) o crearlo; lista dedicata da definire
