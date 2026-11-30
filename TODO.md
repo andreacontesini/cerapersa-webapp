@@ -265,6 +265,17 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ---
 
+## Velocità delle pagine 🆕 ✅
+
+- [x] Misura iniziale online: 2–4 s per pagina con dati (lettura del catalogo da WooCommerce, ripetuta per pagina e intestazione)
+- [x] Copia del catalogo su D1 (`catalog_cache`, migrazione 0003): pagine e controllo della cassa leggono la copia; aggiornata in background dopo 15 s, riletta subito solo se assente o più vecchia di 10 minuti
+- [x] Una sola lettura per richiesta; copia corretta subito dopo vendita e carico, rifatta dopo modifiche all'evento e ordini online
+- [x] Lavoro in background con `ctx.waitUntil` di Cloudflare: `after()` faceva aspettare alcune pagine (punte di 4–8 s)
+- [x] Schermata di caricamento immediata al cambio pagina
+- [x] Risultato online: ~0,8 s per pagina con dati, senza punte. Il resto è il costo fisso di Cloudflare Workers + Next.js (anche le pagine senza dati rispondono in 0,3–0,7 s)
+
+---
+
 ## Step 10 – Storico e annullamento
 
 - [ ] Lista delle vendite dell'evento attivo (ora, righe, totale, metodo di pagamento), letta da D1
