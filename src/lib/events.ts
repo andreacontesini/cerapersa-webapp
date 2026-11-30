@@ -2,12 +2,14 @@ import "server-only";
 import { cache } from "react";
 import { getWooEnv, type WooEnv } from "./env";
 import {
+  buildCatalog,
   eventWriteTargets,
   isPosProduct,
   META_EVENT,
   readActiveEvent,
   type ActiveEventState,
   type CpEvent,
+  type PosProduct,
 } from "./catalog";
 import { batchUpdateProducts, fetchProducts } from "./woo/client";
 import { isTestMode } from "./woo/guard";
@@ -41,4 +43,33 @@ export async function writeEventToProducts(event: CpEvent | null, env: WooEnv = 
     env,
   );
   return { updated: targets.length };
+}
+
+/** In modalità test si può scrivere solo sui prodotti dell'allowlist. */
+export const writableFor =
+  (env: WooEnv) =>
+  (id: number): boolean =>
+    env.WOO_WRITE_ALLOWLIST.length === 0 || env.WOO_WRITE_ALLOWLIST.includes(id);
+
+export interface PosSnapshot {
+  /** Tutti i prodotti WooCommerce (anche bozze): servono per ripulire alla chiusura */
+  raw: WooProduct[];
+  /** Prodotti della cassa, pronti per l'interfaccia */
+  products: PosProduct[];
+  event: ActiveEventState;
+  testMode: boolean;
+}
+
+/** Fotografia aggiornata di prodotti ed evento, letta al momento da WooCommerce. */
+export async function loadPosSnapshot(env: WooEnv = getWooEnv()): Promise<PosSnapshot> {
+  const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
+  const raw = await fetchProducts(env);
+  const opts = { testProductId: env.WOO_TEST_PRODUCT_ID, testMode };
+  const posRaw = raw.filter((p) => isPosProduct(p, opts.testProductId, testMode));
+  return { raw, products: buildCatalog(raw, opts), event: readActiveEvent(posRaw), testMode };
+}
+
+/** Avvisi di ordini online non ancora gestiti. Arrivano con lo Step 9: per ora nessuno. */
+export async function pendingOnlineAlerts(): Promise<{ orderId: number }[]> {
+  return [];
 }

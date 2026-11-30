@@ -149,19 +149,27 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 5 – Giacenza evento
+## Step 5 – Giacenza evento ✅
 
-- [ ] Pagina di carico: lista prodotti per categoria con totale, casa ed evento, e input per i pezzi portati
-- [ ] Validazione: la giacenza evento non supera il totale (né lato client né lato server)
-- [ ] Salvataggio di `_cp_event_stock` con batch update (`POST /products/batch`)
-- [ ] 🆕 Rileggere i valori da WooCommerce subito prima del salvataggio: se il totale è cambiato nel frattempo (ordine online), avvisare
-- [ ] 🆕 Scorciatoie: "porta tutto", "azzera", +/−
-- [ ] 🆕 Stampa o esportazione della lista di carico (cosa mettere negli scatoloni)
-- [ ] Pulsante "Chiudi evento" che azzera tutte le giacenze evento (WooCommerce resta invariato)
-- [ ] 🆕 "Chiudi evento" con conferma e **bloccato** se ci sono avvisi di ordini online non gestiti
-- [ ] 🆕 Prima di azzerare, mostrare la lista del rimanente da riportare a casa
-- [ ] 🆕 "Chiudi evento" svuota anche `_cp_event` su tutti i prodotti, nello stesso batch
-- [ ] Commit e push
+- [x] Pagina di carico: lista prodotti per categoria con totale, casa ed evento, e input per i pezzi portati
+- [x] Validazione: la giacenza evento non supera il totale (né lato client né lato server)
+- [x] Salvataggio di `_cp_event_stock` con batch update (`POST /products/batch`)
+- [x] 🆕 Rileggere i valori da WooCommerce subito prima del salvataggio: se il totale è cambiato nel frattempo (ordine online), avvisare
+- [x] 🆕 Scorciatoie: "porta tutto", "azzera", +/−
+- [x] 🆕 Stampa o esportazione della lista di carico (cosa mettere negli scatoloni)
+- [x] Pulsante "Chiudi evento" che azzera tutte le giacenze evento (WooCommerce resta invariato)
+- [x] 🆕 "Chiudi evento" con conferma e **bloccato** se ci sono avvisi di ordini online non gestiti (controllo predisposto in `pendingOnlineAlerts()`, da collegare allo Step 9)
+- [x] 🆕 Prima di azzerare, mostrare la lista del rimanente da riportare a casa
+- [x] 🆕 "Chiudi evento" svuota anche `_cp_event` su tutti i prodotti, nello stesso batch
+- [x] Commit e push
+
+---
+
+- Note:
+  - Prodotti esauriti nascosti per default (con interruttore "Mostra anche gli esauriti"); prodotti senza giacenza gestita elencati a parte
+  - Si salvano solo le righe modificate; se un totale è cambiato nel frattempo nulla viene scritto e la pagina mostra cosa è cambiato
+  - Chiusura: ripulisce `_cp_event_stock` e `_cp_event` su tutti i prodotti che li hanno (anche se non più in cassa), in un solo batch
+  - Verificato sul live (#1228): carico 5, conflitto con totale cambiato, stampa, chiusura; totale WooCommerce invariato
 
 ---
 
@@ -224,6 +232,7 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 - [ ] 🆕 Formula: WooCommerce ha **già** scalato lo stock quando arriva il webhook → casa prima = (stock attuale + quantità ordinata) − giacenza evento
 - [ ] 🆕 Gestire il caso parziale (es. 3 pezzi ordinati, 1 a casa → 2 dall'evento)
 - [ ] Salvare gli avvisi nei metadati dell'ordine o dell'evento
+- [ ] 🆕 Collegare `pendingOnlineAlerts()` (blocca "Chiudi evento" finché ci sono avvisi non gestiti)
 - [ ] Banner degli avvisi nella cassa (polling ogni 30 secondi) con il pulsante "Messo da parte"
 - [ ] 🆕 Il banner mostra numero d'ordine, cliente, prodotto e quantità da mettere da parte
 - [ ] 🆕 Se l'ordine online viene poi annullato o rimborsato: ripristinare la giacenza evento o avvisare
