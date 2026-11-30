@@ -48,7 +48,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 1 – Setup progetto
+## Step 1 – Setup progetto ✅
 
 - [x] Progetto Next.js (App Router, TypeScript) con Tailwind e shadcn/ui
 - [x] ESLint e Prettier, struttura delle cartelle
@@ -63,8 +63,8 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [x] 🆕 Configurazione Cloudflare Workers (OpenNext), worker `cerapersa`; build locale ok, ~0,95 MiB compressi su 3 MiB
 - [x] 🆕 Script `npm run cf:size`: misura il Worker compresso, avviso oltre l'80% del limite, errore oltre il 100%
 - [x] 🆕 Lockfile compatibile con npm 10 (Cloudflare usa npm 10.9.2, in locale c'è npm 11): dopo ogni modifica alle dipendenze verificare con `npx npm@10.9.2 ci --ignore-scripts --dry-run`; la CI dovrà usare la stessa versione di npm di Cloudflare
-- [ ] 🆕 **Deploy di prova** dello scheletro su Netlify e su Cloudflare (gratuiti): scegliere l'hosting ora, per scoprire subito eventuali incompatibilità con Next 16 (dimensione del bundle, limiti del piano gratuito)
-- [ ] Commit e push
+- [x] 🆕 **Deploy di prova** su Cloudflare Workers (piano gratuito): online e funzionante, pubblicazione automatica a ogni push su `main`; Netlify non necessario
+- [x] Commit e push
 
 ---
 
