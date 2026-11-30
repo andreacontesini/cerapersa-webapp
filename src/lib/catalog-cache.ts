@@ -1,6 +1,6 @@
 import "server-only";
-import { after } from "next/server";
 import { cache } from "react";
+import { runInBackground } from "./background";
 import { computeHomeStock, type ActiveEventState, type PosProduct } from "./catalog";
 import type { D1Database } from "./db/d1";
 import { getDb } from "./db/server";
@@ -82,7 +82,7 @@ async function readCatalog(db: D1Database, env: WooEnv): Promise<CatalogView> {
   const age = cached ? Date.now() - cached.fetchedAt : Infinity;
   if (cached && age < FRESH_MS) return cached;
   if (cached && age < MAX_STALE_MS) {
-    after(() => refreshCatalog(db, env).catch((e) => console.error("Aggiornamento catalogo", e)));
+    runInBackground("Aggiornamento catalogo", () => refreshCatalog(db, env));
     return cached;
   }
   return refreshCatalog(db, env);

@@ -1,4 +1,4 @@
-import { after } from "next/server";
+import { runInBackground } from "@/lib/background";
 import { refreshCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { getWebhookEnv } from "@/lib/env";
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
   if (!order?.id || !Array.isArray(order.line_items)) return new Response("ok");
 
   const db = getDb();
-  after(async () => {
+  runInBackground(`Ordine online ${order.number}`, async () => {
     try {
       const outcome = await handleOnlineOrder(order, db);
       console.log(`Ordine online ${order.number} (${order.status}): ${outcome}`);

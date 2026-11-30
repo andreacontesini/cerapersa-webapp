@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PosProduct } from "./catalog";
 import { createTestDb } from "./db/sqlite-test";
 
-vi.mock("next/server", () => ({ after: vi.fn() }));
+vi.mock("./background", () => ({ runInBackground: vi.fn() }));
 vi.mock("./db/server", () => ({ getDb: vi.fn() }));
 const { invalidateCatalog, patchCatalogStock } = await import("./catalog-cache");
 
