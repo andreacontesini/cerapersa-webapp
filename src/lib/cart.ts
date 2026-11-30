@@ -81,10 +81,21 @@ export function changeDue(totalCents: number, receivedCents: number | null): num
   return receivedCents - totalCents;
 }
 
-/** Banconote utili per l'incasso rapido: solo quelle che coprono il totale, al massimo 3. */
+/** Importo massimo proposto tra le cifre rapide dei contanti. */
+const QUICK_CASH_MAX = 10000;
+
+/**
+ * Cifre che il cliente potrebbe dare, oltre all'importo esatto: arrotondamenti
+ * all'euro, ai 5 e ai 10 euro superiori e banconote da 20, 50 e 100. Solo importi
+ * maggiori del totale e fino a 100 €, senza doppioni, in ordine crescente.
+ */
 export function quickCashOptions(totalCents: number): number[] {
-  const notes = [500, 1000, 2000, 5000, 10000, 20000];
-  return notes.filter((n) => n > totalCents).slice(0, 3);
+  const ceilTo = (step: number) => Math.ceil(totalCents / step) * step;
+  const candidates = [ceilTo(100), ceilTo(500), ceilTo(1000), 2000, 5000, 10000];
+  return [...new Set(candidates)]
+    .filter((c) => c > totalCents && c <= QUICK_CASH_MAX)
+    .sort((x, y) => x - y)
+    .slice(0, 5);
 }
 
 /**

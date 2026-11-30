@@ -88,7 +88,7 @@ export function CartPanel({
         ) : null}
         <div className="flex items-baseline justify-between">
           <span className="text-sm text-muted-foreground">Totale</span>
-          <span className="text-3xl font-semibold">{formatEuro(totals.total)}</span>
+          <span className="text-2xl font-semibold">{formatEuro(totals.total)}</span>
         </div>
 
         <Segmented
@@ -341,13 +341,13 @@ function CashBox({ total }: { total: number }) {
           setCashReceived(parseEuroInput(e.target.value));
         }}
       />
-      <div className="grid grid-cols-4 gap-1">
+      <div className="grid grid-cols-3 gap-1">
         <Button type="button" variant="outline" size="xs" onClick={() => pick(total)}>
           Esatto
         </Button>
         {quickCashOptions(total).map((n) => (
           <Button key={n} type="button" variant="outline" size="xs" onClick={() => pick(n)}>
-            {/* banconote: senza decimali per stare su una riga */}
+            {/* cifre tonde: senza decimali */}
             {formatEuro(n).replace(",00", "")}
           </Button>
         ))}
@@ -355,7 +355,7 @@ function CashBox({ total }: { total: number }) {
       {change !== null ? (
         <p className="flex items-baseline justify-between pt-1">
           <span className="text-sm">Resto da dare</span>
-          <span className="text-xl font-semibold">{formatEuro(change)}</span>
+          <span className="text-lg font-semibold">{formatEuro(change)}</span>
         </p>
       ) : short ? (
         <p className="text-xs text-mattone">Mancano {formatEuro(total - cashReceivedCents!)}.</p>
@@ -370,7 +370,7 @@ function SumupBox({ total }: { total: number }) {
     <div className="flex flex-col gap-3 rounded-md bg-muted p-3">
       <div>
         <p className="text-xs text-muted-foreground">Batti sul telefono, nell&apos;app SumUp</p>
-        <p className="text-2xl font-semibold">{formatEuro(total)}</p>
+        <p className="text-xl font-semibold">{formatEuro(total)}</p>
       </div>
       <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
         <input

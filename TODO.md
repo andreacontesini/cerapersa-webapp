@@ -203,7 +203,8 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
   - Griglia: solo prodotti al banco o sempre disponibili (interruttore per gli altri), filtri per categoria, ricerca (Invio aggiunge se c'è un solo risultato)
   - Carrello salvato nel browser e legato all'evento: se l'evento cambia si svuota; se le giacenze scendono si adegua e avvisa
   - Sconto per riga: % intera 1-100 o importo in euro sulla riga; calcoli in centesimi
-  - Contanti: importo facoltativo, pulsanti rapidi, resto; SumUp: importo da battere e conferma obbligatoria
+  - Contanti: importo facoltativo, cifre rapide (esatto, arrotondamenti a 1/5/10 € e banconote da 20/50/100, mai oltre 100 €), resto; SumUp: importo da battere e conferma obbligatoria
+  - Totale del carrello a 26 px
   - "Conferma vendita" pronta ma la creazione dell'ordine è allo Step 7
   - Grafica rivista insieme: scala 12/13/14/15/17/20/26/36 px, elementi secondari più piccoli, barra in alto 48 px, pulsanti con leggera profondità e controllo a segmenti
 

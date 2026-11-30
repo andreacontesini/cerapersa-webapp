@@ -90,10 +90,22 @@ describe("contanti e resto", () => {
     expect(changeDue(6060, null)).toBeNull();
   });
 
-  it("propone le banconote utili", () => {
-    expect(quickCashOptions(6060)).toEqual([10000, 20000]);
+  it("propone le cifre che il cliente potrebbe dare, fino a 100 €", () => {
+    // 37,40 → 38, 40, 50, 100
+    expect(quickCashOptions(3740)).toEqual([3800, 4000, 5000, 10000]);
+    // 81,00 → 85, 90, 100
+    expect(quickCashOptions(8100)).toEqual([8500, 9000, 10000]);
+    // 18,00 → 20, 50, 100 (18 è l'importo esatto)
     expect(quickCashOptions(1800)).toEqual([2000, 5000, 10000]);
-    expect(quickCashOptions(500)).toEqual([1000, 2000, 5000]);
+    // 5,00 → 10, 20, 50, 100
+    expect(quickCashOptions(500)).toEqual([1000, 2000, 5000, 10000]);
+    // 3,20 → 4, 5, 10, 20, 50 (massimo 5 proposte)
+    expect(quickCashOptions(320)).toEqual([400, 500, 1000, 2000, 5000]);
+  });
+
+  it("niente proposte oltre i 100 €", () => {
+    expect(quickCashOptions(10000)).toEqual([]);
+    expect(quickCashOptions(12000)).toEqual([]);
   });
 });
 
