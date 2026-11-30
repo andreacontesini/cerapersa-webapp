@@ -215,7 +215,6 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [ ] Server action che crea l'ordine **completato** con righe, sconti (`total` < `subtotal`) e metadati `_cp_event_id`, `_cp_event_name`, `_cp_payment`, `_cp_source=pos`
 - [ ] 🆕 Colonna **Origine** dell'elenco ordini WooCommerce: impostare i metadati di attribuzione `_wc_order_attribution_source_type = utm` e `_wc_order_attribution_utm_source = "Evento: <nome evento>"`, così l'ordine mostra il mercatino. Verificare con il prodotto di test che WooCommerce li accetti via REST; in caso contrario il nome resta in `_cp_event_name` e in una nota dell'ordine
 - [ ] 🆕 **Email del cliente** (facoltativa, già raccolta in cassa): salvarla in `billing.email`; cercare il cliente per email (`GET /customers?email=`) e, se esiste, impostare `customer_id` così l'ordine compare nel suo account. **Nessuna email al cliente**: verificare che l'email "Ordine completato" non parta; se via REST non è evitabile, proporre lo snippet PHP (filtro `woocommerce_email_enabled_customer_completed_order` sugli ordini `_cp_source = pos`) prima di installarlo
-- [ ] 🆕 **Brevo**: verificare con un ordine di prova (email dell'utente) se il flusso Brevo "nuovo cliente" parte anche per gli ordini creati via REST. Se no, scegliere: (a) creare l'account cliente WooCommerce per le email nuove (disattivando l'email "Nuovo account"), oppure (b) inviare il contatto a Brevo via API in una lista dedicata. In entrambi i casi: casella **"Acconsente a ricevere la newsletter"** nel carrello e invio solo con consenso (GDPR)
 - [ ] 🆕 Metodo di pagamento WooCommerce coerente (`payment_method` / `payment_method_title`: "Contanti" o "SumUp") e `set_paid: true`
 - [ ] 🆕 Verificare che la creazione dell'ordine completato **scali davvero** `stock_quantity` in WooCommerce (e una sola volta)
 - [ ] 🆕 IVA: tasse disattivate in WooCommerce → righe inviate col prezzo finale; verificare che il totale dell'ordine coincida **al centesimo** con quello della cassa (anche con sconti)
@@ -287,6 +286,11 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 ## Nice to have / futuro 🆕
 
 - [ ] **Schermata di blocco**: pulsante "Blocca cassa" che copre l'app (es. quando ci si allontana dal banco); si sblocca solo con la password, senza perdere il carrello né la sessione. Blocco anche lato server (le API rifiutano le richieste finché la cassa è bloccata), non solo grafico. Opzionale: blocco automatico dopo N minuti di inattività
+- [ ] **Brevo** (da fare alla fine): inviare il cliente della vendita direttamente a Brevo via API
+  - Campi: nome, cognome, email e attributo **Evento** (nome del mercatino)
+  - Verificare se il contatto esiste già (aggiornarlo) o crearlo; lista dedicata da definire
+  - Nel carrello: campi nome e cognome accanto all'email (facoltativi)
+  - Serve una chiave API Brevo (variabile `BREVO_API_KEY` su Cloudflare)
 - [ ] **Indirizzo della cassa** (rimandato): cambiare il sottodominio `workers.dev` dell'account Cloudflare (Workers & Pages → "Your subdomain" → Change) ed eventualmente rinominare il Worker in `cassa` (`cassa.cerapersa.workers.dev`), poi aggiornare `name` e `WORKER_SELF_REFERENCE` in `wrangler.jsonc`
   - Scartato: spostare i nameserver di `cera-persa.it` su Cloudflare (i DNS Aruba servono anche email e sito)
   - Riserva: Netlify con CNAME `cassa.cera-persa.it` su Aruba (300 crediti/mese, 15 per pubblicazione in produzione; uso commerciale e supporto Next 16 da verificare)
