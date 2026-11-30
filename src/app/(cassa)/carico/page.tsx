@@ -56,14 +56,14 @@ export default async function CaricoPage() {
     <div className="flex max-w-4xl flex-col gap-6 pb-24 print:pb-0">
       <header className="flex flex-col gap-1 print:hidden">
         <h1 className="text-xl font-semibold">Carico per {event.name}</h1>
-        <p className="max-w-prose text-muted-foreground">
+        <p className="max-w-prose text-sm text-muted-foreground">
           Indica quanti pezzi porti al mercatino. Restano nel totale di WooCommerce, ma il negozio
           online considera disponibili solo quelli rimasti a casa.
         </p>
       </header>
 
       {snap.testMode ? (
-        <p className="rounded-md border border-linea bg-muted px-4 py-3 text-sm print:hidden">
+        <p className="rounded-md border border-linea bg-muted px-3 py-2 text-xs print:hidden">
           Modalità test: puoi caricare solo il prodotto di test. Gli altri prodotti sono in sola
           lettura.
         </p>

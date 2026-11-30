@@ -32,13 +32,13 @@ export default async function EventiPage() {
     <div className="flex max-w-2xl flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">Eventi</h1>
-        <p className="text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Un evento alla volta: il mercatino in cui stai vendendo.
         </p>
       </header>
 
       {testMode ? (
-        <p className="rounded-md border border-linea bg-muted px-4 py-3 text-sm">
+        <p className="rounded-md border border-linea bg-muted px-3 py-2 text-xs">
           Modalità test: l&apos;evento viene salvato solo sul prodotto di test, gli altri prodotti
           del negozio non vengono toccati.
         </p>

@@ -6,7 +6,7 @@ export default function CassaLayout({ children }: LayoutProps<"/">) {
   return (
     <AppShell
       eventSlot={
-        <Suspense fallback={<span className="text-sm text-muted-foreground">Evento…</span>}>
+        <Suspense fallback={<span className="text-xs text-muted-foreground">Evento…</span>}>
           <ActiveEventLabel />
         </Suspense>
       }

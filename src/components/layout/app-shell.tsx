@@ -18,16 +18,16 @@ export function AppShell({
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sticky top-0 z-30 border-b border-linea bg-crema/95 backdrop-blur-sm print:hidden">
-        <div className="flex h-14 items-center gap-6 px-4 sm:px-6">
+        <div className="flex h-12 items-center gap-8 px-4 sm:px-6">
           <Link href="/" aria-label="Cassa" className="shrink-0 text-antracite">
-            <Logo className="h-5" />
+            <Logo className="h-4" />
           </Link>
           <MainNav />
-          <div className="ml-auto flex min-w-0 items-center gap-4">
+          <div className="ml-auto flex min-w-0 items-center gap-3">
             <div className="hidden min-w-0 md:flex">{eventSlot}</div>
             <ConnectionStatus />
             <form action={logout}>
-              <Button type="submit" variant="ghost" size="sm" className="text-muted-foreground">
+              <Button type="submit" variant="ghost" size="xs" className="text-muted-foreground">
                 <LogOut aria-hidden />
                 Esci
               </Button>
@@ -35,7 +35,7 @@ export function AppShell({
           </div>
         </div>
       </header>
-      <main className="flex flex-1 flex-col px-4 py-8 sm:px-6">{children}</main>
+      <main className="flex flex-1 flex-col px-4 py-6 sm:px-6">{children}</main>
     </div>
   );
 }

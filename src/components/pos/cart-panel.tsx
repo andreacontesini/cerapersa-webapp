@@ -1,0 +1,386 @@
+"use client";
+
+import { Minus, Percent, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
+import {
+  cartTotals,
+  changeDue,
+  checkoutBlocker,
+  lineDiscountCents,
+  lineSubtotal,
+  lineTotal,
+  quickCashOptions,
+  remainingToAdd,
+  validateDiscount,
+  type CartLine,
+  type Discount,
+} from "@/lib/cart";
+import { centsToInput, formatEuro, parseEuroInput } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import { useCart } from "@/stores/cart";
+
+export function CartPanel({
+  stockOf,
+  canSell,
+}: {
+  /** Pezzi al banco per prodotto (null = senza limite) */
+  stockOf: (productId: number) => number | null;
+  canSell: boolean;
+}) {
+  const cart = useCart();
+  const totals = cartTotals(cart.lines);
+  const blocker = checkoutBlocker({
+    lines: cart.lines,
+    payment: cart.payment,
+    cashReceivedCents: cart.cashReceivedCents,
+    sumupConfirmed: cart.sumupConfirmed,
+    online: canSell,
+  });
+
+  return (
+    <aside aria-label="Carrello" className="flex min-h-0 flex-col border-l border-linea bg-card">
+      <div className="flex items-center justify-between border-b border-linea px-4 py-3">
+        <h2 className="text-md font-semibold">
+          Carrello
+          {totals.pieces > 0 ? (
+            <span className="ml-1.5 text-sm font-normal text-muted-foreground">
+              {totals.pieces} {totals.pieces === 1 ? "pezzo" : "pezzi"}
+            </span>
+          ) : null}
+        </h2>
+        {cart.lines.length > 0 ? (
+          <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={cart.clear}>
+            Svuota
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {cart.lines.length === 0 ? (
+          <p className="px-4 py-10 text-center text-muted-foreground">
+            Tocca un prodotto per aggiungerlo.
+          </p>
+        ) : (
+          <ul className="divide-y divide-linea">
+            {cart.lines.map((l) => (
+              <CartRow key={l.productId} line={l} stock={stockOf(l.productId)} />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-3 border-t border-linea px-4 py-4">
+        {totals.discount > 0 ? (
+          <dl className="flex flex-col gap-0.5 text-xs">
+            <div className="flex justify-between text-muted-foreground">
+              <dt>Subtotale</dt>
+              <dd>{formatEuro(totals.subtotal)}</dd>
+            </div>
+            <div className="flex justify-between text-salvia-scura">
+              <dt>Sconti</dt>
+              <dd>−{formatEuro(totals.discount)}</dd>
+            </div>
+          </dl>
+        ) : null}
+        <div className="flex items-baseline justify-between">
+          <span className="text-sm text-muted-foreground">Totale</span>
+          <span className="text-3xl font-semibold">{formatEuro(totals.total)}</span>
+        </div>
+
+        <Segmented
+          label="Metodo di pagamento"
+          value={cart.payment}
+          onChange={cart.setPayment}
+          disabled={cart.lines.length === 0}
+          options={[
+            { value: "contanti", label: "Contanti" },
+            { value: "sumup", label: "SumUp" },
+          ]}
+        />
+
+        {cart.payment === "contanti" && cart.lines.length > 0 ? (
+          <CashBox total={totals.total} />
+        ) : null}
+        {cart.payment === "sumup" && cart.lines.length > 0 ? (
+          <SumupBox total={totals.total} />
+        ) : null}
+
+        <Button
+          size="xl"
+          className="w-full"
+          disabled={blocker !== null}
+          onClick={() =>
+            toast.info(
+              "Pronto per la registrazione: la creazione dell'ordine arriva con lo Step 7.",
+            )
+          }
+        >
+          Conferma vendita
+        </Button>
+        {blocker && cart.lines.length > 0 ? (
+          <p className="text-center text-xs text-muted-foreground">{blocker}</p>
+        ) : null}
+      </div>
+    </aside>
+  );
+}
+
+function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
+  const { setQty, remove, setDiscount } = useCart();
+  const [editing, setEditing] = useState(false);
+  const canAddMore = remainingToAdd(stock, line.qty) !== 0;
+  const discount = lineDiscountCents(line);
+
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium">{line.name}</p>
+          <p className="text-xs text-muted-foreground">
+            {formatEuro(line.unitPriceCents)} cad.
+            {line.discount ? (
+              <span className="text-salvia-scura">
+                , sconto{" "}
+                {line.discount.type === "percent"
+                  ? `${line.discount.percent}%`
+                  : formatEuro(line.discount.cents)}
+              </span>
+            ) : null}
+          </p>
+        </div>
+        <div className="text-right">
+          <p className="font-medium">{formatEuro(lineTotal(line))}</p>
+          {discount > 0 ? (
+            <p className="text-xs text-muted-foreground line-through">
+              {formatEuro(lineSubtotal(line))}
+            </p>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex items-center gap-1">
+        <Button
+          variant="outline"
+          size="icon-xs"
+          aria-label={`Un pezzo in meno di ${line.name}`}
+          onClick={() => setQty(line.productId, line.qty - 1)}
+        >
+          <Minus aria-hidden />
+        </Button>
+        <span className="w-7 text-center text-sm font-medium" aria-label="Quantità">
+          {line.qty}
+        </span>
+        <Button
+          variant="outline"
+          size="icon-xs"
+          aria-label={`Un pezzo in più di ${line.name}`}
+          disabled={!canAddMore}
+          onClick={() => setQty(line.productId, line.qty + 1)}
+        >
+          <Plus aria-hidden />
+        </Button>
+        <Button
+          variant="ghost"
+          size="xs"
+          className={cn("ml-auto", line.discount && "text-salvia-scura")}
+          onClick={() => setEditing((v) => !v)}
+          aria-expanded={editing}
+        >
+          <Percent aria-hidden />
+          {line.discount ? "Modifica sconto" : "Sconto"}
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={`Togli ${line.name} dal carrello`}
+          onClick={() => remove(line.productId)}
+        >
+          <Trash2 aria-hidden />
+        </Button>
+      </div>
+      {editing ? (
+        <DiscountEditor
+          line={line}
+          onApply={(d) => {
+            setDiscount(line.productId, d);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : null}
+    </li>
+  );
+}
+
+function DiscountEditor({
+  line,
+  onApply,
+  onCancel,
+}: {
+  line: CartLine;
+  onApply: (d: Discount | null) => void;
+  onCancel: () => void;
+}) {
+  const [type, setType] = useState<Discount["type"]>(line.discount?.type ?? "percent");
+  const [text, setText] = useState(
+    line.discount
+      ? line.discount.type === "percent"
+        ? String(line.discount.percent)
+        : centsToInput(line.discount.cents)
+      : "",
+  );
+  const [error, setError] = useState<string | null>(null);
+
+  function apply() {
+    let d: Discount;
+    if (type === "percent") {
+      const n = Number(text.replace(",", ".").replace("%", "").trim());
+      d = { type: "percent", percent: n };
+    } else {
+      const cents = parseEuroInput(text);
+      if (cents === null) {
+        setError("Importo non valido: usa per esempio 2,50.");
+        return;
+      }
+      d = { type: "amount", cents };
+    }
+    const err = validateDiscount(d, line);
+    if (err) {
+      setError(err);
+      return;
+    }
+    onApply(d);
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-2 rounded-md bg-muted p-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        apply();
+      }}
+    >
+      <div className="flex items-center gap-2">
+        <Segmented
+          label="Tipo di sconto"
+          size="sm"
+          value={type}
+          onChange={(t) => {
+            setType(t);
+            setError(null);
+          }}
+          options={[
+            { value: "percent", label: "%" },
+            { value: "amount", label: "€" },
+          ]}
+        />
+        <Input
+          autoFocus
+          inputMode="decimal"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setError(null);
+          }}
+          placeholder={type === "percent" ? "10" : "2,50"}
+          aria-label={type === "percent" ? "Sconto in percentuale" : "Sconto in euro sulla riga"}
+          aria-invalid={error ? true : undefined}
+          className="h-8 flex-1"
+        />
+        <Button type="submit" size="sm">
+          Applica
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {type === "percent"
+          ? "Percentuale sul totale della riga."
+          : "Importo tolto dal totale della riga."}
+      </p>
+      {error ? <p className="text-sm text-mattone">{error}</p> : null}
+      <div className="flex gap-2">
+        {line.discount ? (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onApply(null)}>
+            Togli sconto
+          </Button>
+        ) : null}
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Annulla
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function CashBox({ total }: { total: number }) {
+  const { cashReceivedCents, setCashReceived } = useCart();
+  const [text, setText] = useState(cashReceivedCents ? centsToInput(cashReceivedCents) : "");
+  const change = changeDue(total, cashReceivedCents);
+  const short = cashReceivedCents !== null && cashReceivedCents < total;
+
+  const pick = (cents: number) => {
+    setCashReceived(cents);
+    setText(centsToInput(cents));
+  };
+
+  return (
+    <div className="flex flex-col gap-2 rounded-md bg-muted p-3">
+      <label htmlFor="cash-received" className="text-xs font-medium">
+        Contanti ricevuti <span className="font-normal text-muted-foreground">(facoltativo)</span>
+      </label>
+      <Input
+        id="cash-received"
+        inputMode="decimal"
+        value={text}
+        placeholder={centsToInput(total)}
+        aria-invalid={short ? true : undefined}
+        onChange={(e) => {
+          setText(e.target.value);
+          setCashReceived(parseEuroInput(e.target.value));
+        }}
+      />
+      <div className="grid grid-cols-4 gap-1">
+        <Button type="button" variant="outline" size="xs" onClick={() => pick(total)}>
+          Esatto
+        </Button>
+        {quickCashOptions(total).map((n) => (
+          <Button key={n} type="button" variant="outline" size="xs" onClick={() => pick(n)}>
+            {/* banconote: senza decimali per stare su una riga */}
+            {formatEuro(n).replace(",00", "")}
+          </Button>
+        ))}
+      </div>
+      {change !== null ? (
+        <p className="flex items-baseline justify-between pt-1">
+          <span className="text-sm">Resto da dare</span>
+          <span className="text-xl font-semibold">{formatEuro(change)}</span>
+        </p>
+      ) : short ? (
+        <p className="text-xs text-mattone">Mancano {formatEuro(total - cashReceivedCents!)}.</p>
+      ) : null}
+    </div>
+  );
+}
+
+function SumupBox({ total }: { total: number }) {
+  const { sumupConfirmed, setSumupConfirmed } = useCart();
+  return (
+    <div className="flex flex-col gap-3 rounded-md bg-muted p-3">
+      <div>
+        <p className="text-xs text-muted-foreground">Batti sul telefono, nell&apos;app SumUp</p>
+        <p className="text-2xl font-semibold">{formatEuro(total)}</p>
+      </div>
+      <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+        <input
+          type="checkbox"
+          checked={sumupConfirmed}
+          onChange={(e) => setSumupConfirmed(e.target.checked)}
+          className="size-4 accent-antracite"
+        />
+        Pagamento riuscito su SumUp
+      </label>
+    </div>
+  );
+}

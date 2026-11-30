@@ -32,8 +32,8 @@ export function CloseEvent({
   return (
     <section className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-5 print:hidden">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">Fine evento</h2>
-        <p className="text-muted-foreground">
+        <h2 className="text-md font-semibold">Fine evento</h2>
+        <p className="text-sm text-muted-foreground">
           Chiudendo l&apos;evento, i pezzi rimasti tornano nel magazzino di casa. Il totale su
           WooCommerce non cambia.
         </p>
@@ -41,7 +41,7 @@ export function CloseEvent({
 
       {!confirming ? (
         <div>
-          <Button variant="outline" onClick={() => setConfirming(true)}>
+          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
             Chiudi evento
           </Button>
         </div>

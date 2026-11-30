@@ -31,16 +31,16 @@ const COLORS = [
 ];
 
 const TYPE_SCALE = [
-  { label: "Totale, 44", className: "text-3xl font-semibold", sample: formatEuro(11250) },
-  { label: "Nome evento, 30", className: "text-2xl font-semibold", sample: "Beauty Garden" },
+  { label: "Totale, 36", className: "text-3xl font-semibold", sample: formatEuro(11250) },
+  { label: "Nome evento, 26", className: "text-2xl font-semibold", sample: "Beauty Garden" },
   {
-    label: "Titolo pagina, 24",
+    label: "Titolo pagina, 20",
     className: "text-xl font-semibold",
     sample: "Carico per Beauty Garden",
   },
-  { label: "Sezione, 19", className: "text-lg font-semibold", sample: "Candele di soia" },
-  { label: "Prodotto, 17", className: "text-md font-medium", sample: "Pumpkin Pie" },
-  { label: "Testo, 15", className: "text-base", sample: "Indica quanti pezzi porti al mercatino." },
+  { label: "Sezione, 17", className: "text-lg font-semibold", sample: "Candele di soia" },
+  { label: "Prodotto, 15", className: "text-md font-medium", sample: "Pumpkin Pie" },
+  { label: "Testo, 14", className: "text-base", sample: "Indica quanti pezzi porti al mercatino." },
   {
     label: "Secondario, 13",
     className: "text-sm text-muted-foreground",

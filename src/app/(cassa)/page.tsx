@@ -1,15 +1,15 @@
-import { connection } from "next/server";
 import Link from "next/link";
+import { connection } from "next/server";
+import { PosScreen } from "@/components/pos/pos-screen";
 import { Button } from "@/components/ui/button";
-import { getActiveEventState } from "@/lib/events";
-import { formatEventDate } from "@/lib/time";
+import { loadPosSnapshot } from "@/lib/events";
 
 export default async function CassaPage() {
   // Sempre al momento della richiesta: dati e variabili d'ambiente esistono solo a runtime
   await connection();
-  let state;
+  let snap;
   try {
-    state = await getActiveEventState();
+    snap = await loadPosSnapshot();
   } catch (e) {
     return (
       <p role="alert" className="max-w-2xl rounded-md bg-mattone-chiaro px-4 py-3 text-mattone">
@@ -18,34 +18,23 @@ export default async function CassaPage() {
     );
   }
 
-  if (state.status !== "active") {
+  if (snap.event.status !== "active") {
     return (
       <div className="flex max-w-xl flex-col gap-3">
         <h1 className="text-xl font-semibold">Cassa</h1>
         <p className="text-muted-foreground">
-          {state.status === "conflict"
+          {snap.event.status === "conflict"
             ? "L'evento va riparato prima di vendere."
             : "Per vendere serve un evento attivo: crea il mercatino in cui ti trovi."}
         </p>
         <div className="pt-2">
           <Button size="lg" render={<Link href="/eventi" />} nativeButton={false}>
-            {state.status === "conflict" ? "Ripara l'evento" : "Crea evento"}
+            {snap.event.status === "conflict" ? "Ripara l'evento" : "Crea evento"}
           </Button>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="flex max-w-xl flex-col gap-3">
-      <h1 className="text-2xl font-semibold">{state.event.name}</h1>
-      <p className="text-muted-foreground first-letter:uppercase">
-        {formatEventDate(state.event.date)}
-      </p>
-      <p className="pt-2">
-        Prossimo passo: carica i pezzi che porti al mercatino. La griglia dei prodotti arriva con lo
-        Step 6.
-      </p>
-    </div>
-  );
+  return <PosScreen event={snap.event.event} initialProducts={snap.products} />;
 }

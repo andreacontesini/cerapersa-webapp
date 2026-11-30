@@ -22,3 +22,17 @@ export function centsToWoo(cents: number): string {
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 /** Centesimi → "18,50 €" */
 export const formatEuro = (cents: number): string => eur.format(cents / 100);
+
+/**
+ * Importo digitato in cassa ("2,50", "2.5", "20", "€ 3") → centesimi.
+ * null se vuoto o non valido. Massimo due decimali.
+ */
+export function parseEuroInput(text: string): number | null {
+  const v = text.replace(/€/g, "").replace(/\s/g, "").replace(",", ".");
+  if (v === "") return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(v)) return null;
+  return priceToCents(v);
+}
+
+/** Centesimi → testo modificabile in un campo: 250 → "2,50" */
+export const centsToInput = (cents: number): string => (cents / 100).toFixed(2).replace(".", ",");

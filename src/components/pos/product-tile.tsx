@@ -59,9 +59,9 @@ export function ProductTile({
       onClick={onSelect}
       disabled={soldOut}
       className={cn(
-        "group flex min-h-36 w-full flex-col justify-between gap-4 rounded-lg border border-linea bg-card p-4 text-left transition-[border-color,transform]",
-        "hover:border-salvia focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none active:scale-[0.98]",
-        "disabled:cursor-not-allowed disabled:bg-muted disabled:active:scale-100",
+        "group flex min-h-32 w-full flex-col justify-between gap-3 rounded-lg border border-linea bg-card p-3.5 text-left transition-[border-color,box-shadow,transform] duration-150",
+        "shadow-[0_1px_2px_rgb(59_55_56/0.05)] hover:border-salvia hover:shadow-[0_2px_8px_rgb(59_55_56/0.08)] focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none active:scale-[0.98]",
+        "disabled:cursor-not-allowed disabled:bg-muted disabled:shadow-none disabled:active:scale-100",
       )}
     >
       <span className="flex flex-col gap-1">
@@ -78,7 +78,7 @@ export function ProductTile({
             {formatEuro(priceCents)}
           </span>
           {onSale && regularPriceCents && regularPriceCents > priceCents ? (
-            <span className="text-sm text-muted-foreground line-through">
+            <span className="text-xs text-muted-foreground line-through">
               {formatEuro(regularPriceCents)}
             </span>
           ) : null}
@@ -93,7 +93,7 @@ export function ProductTile({
         )}
         <span
           className={cn(
-            "text-sm",
+            "text-xs",
             soldOut
               ? "text-muted-foreground"
               : available === 1

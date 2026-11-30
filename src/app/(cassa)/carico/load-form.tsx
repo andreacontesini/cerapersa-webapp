@@ -102,22 +102,31 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
     <>
       <div className="flex flex-col gap-6 print:hidden">
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => setAllManaged((p) => totals[p.id] ?? 0)}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setAllManaged((p) => totals[p.id] ?? 0)}
+          >
             Porta tutto
           </Button>
-          <Button variant="outline" onClick={() => setAllManaged(() => 0)}>
+          <Button variant="outline" size="sm" onClick={() => setAllManaged(() => 0)}>
             Azzera
           </Button>
-          <Button variant="ghost" onClick={() => window.print()} disabled={printList.length === 0}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => window.print()}
+            disabled={printList.length === 0}
+          >
             <Printer aria-hidden />
             Stampa lista
           </Button>
-          <label className="ml-auto flex cursor-pointer items-center gap-2 text-base">
+          <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
             <input
               type="checkbox"
               checked={showSoldOut}
               onChange={(e) => setShowSoldOut(e.target.checked)}
-              className="size-4 accent-antracite"
+              className="size-3.5 accent-antracite"
             />
             Mostra anche gli esauriti{hiddenCount > 0 ? ` (${hiddenCount})` : ""}
           </label>
@@ -144,9 +153,9 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
 
         {[...groups].map(([category, items]) => (
           <section key={category} className="flex flex-col gap-2">
-            <h2 className="text-lg font-semibold">{category}</h2>
+            <h2 className="text-sm font-semibold text-muted-foreground">{category}</h2>
             <div className="overflow-hidden rounded-lg border border-linea bg-card">
-              <div className="hidden grid-cols-[1fr_5rem_5rem_15rem] gap-4 border-b border-linea px-4 py-2 text-sm text-muted-foreground sm:grid">
+              <div className="hidden grid-cols-[1fr_5rem_5rem_13rem] gap-4 border-b border-linea px-4 py-2 text-xs text-muted-foreground sm:grid">
                 <span>Prodotto</span>
                 <span className="text-right">Totale</span>
                 <span className="text-right">A casa</span>
@@ -178,7 +187,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-linea bg-crema/95 backdrop-blur-sm print:hidden">
         <div className="flex items-center gap-4 px-4 py-3 sm:px-6">
-          <p className="text-base">
+          <p className="text-sm">
             <span className="font-semibold">{summary.pieces} pezzi al banco</span>
             <span className="text-muted-foreground">
               {" "}
@@ -190,14 +199,14 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
             {dirty ? (
               <Button
                 variant="ghost"
-                size="lg"
+                size="default"
                 onClick={() => setValues(initial)}
                 disabled={pending}
               >
                 Annulla modifiche
               </Button>
             ) : null}
-            <Button size="lg" onClick={save} disabled={pending || !dirty}>
+            <Button onClick={save} disabled={pending || !dirty}>
               {pending ? "Salvataggio su WooCommerce…" : "Salva carico"}
             </Button>
           </div>
@@ -271,7 +280,7 @@ function LoadRow({
           : null;
 
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[1fr_5rem_5rem_15rem]">
+    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[1fr_5rem_5rem_13rem]">
       <span className="flex min-w-0 flex-col">
         <span className={cn("font-medium", managed && max === 0 && "text-muted-foreground")}>
           {p.name}
@@ -279,7 +288,7 @@ function LoadRow({
         {note ? (
           <span
             className={cn(
-              "text-sm",
+              "text-xs",
               changed && editable ? "text-salvia-scura" : "text-muted-foreground",
             )}
           >
@@ -294,7 +303,7 @@ function LoadRow({
       <span className="col-span-2 flex items-center justify-end gap-2 sm:col-span-1">
         <Button
           variant="outline"
-          size="icon"
+          size="icon-sm"
           aria-label={`Un pezzo in meno di ${p.name}`}
           disabled={!editable || v <= 0}
           onClick={() => onChange(v - 1)}
@@ -314,11 +323,11 @@ function LoadRow({
             onChange(e.target.value === "" ? (managed ? 0 : null) : Number(e.target.value))
           }
           onFocus={(e) => e.target.select()}
-          className="h-9 w-14 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none"
+          className="h-8 w-12 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none"
         />
         <Button
           variant="outline"
-          size="icon"
+          size="icon-sm"
           aria-label={`Un pezzo in più di ${p.name}`}
           disabled={!editable || v >= max}
           onClick={() => onChange(v + 1)}
@@ -328,8 +337,8 @@ function LoadRow({
         {managed ? (
           <Button
             variant="ghost"
-            size="sm"
-            className="w-16"
+            size="xs"
+            className="w-14 text-muted-foreground"
             disabled={!editable || max === 0 || v === max}
             onClick={() => onChange(max)}
           >
@@ -338,8 +347,8 @@ function LoadRow({
         ) : (
           <Button
             variant="ghost"
-            size="sm"
-            className="w-16"
+            size="xs"
+            className="w-14 text-muted-foreground"
             disabled={!editable || value === null}
             onClick={() => onChange(null)}
             title="Non contare: in cassa resta sempre vendibile"

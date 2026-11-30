@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { centsToWoo, formatEuro, priceToCents } from "./money";
+import { centsToInput, centsToWoo, formatEuro, parseEuroInput, priceToCents } from "./money";
 
 describe("importi in centesimi", () => {
   it("converte i prezzi di WooCommerce senza errori di arrotondamento", () => {
@@ -23,5 +23,25 @@ describe("importi in centesimi", () => {
   });
   it("formatta in euro all'italiana", () => {
     expect(formatEuro(1850).replace(/\s/g, " ")).toBe("18,50 €");
+  });
+});
+
+describe("importi digitati in cassa", () => {
+  it("accetta virgola, punto e simbolo dell'euro", () => {
+    expect(parseEuroInput("2,50")).toBe(250);
+    expect(parseEuroInput("2.5")).toBe(250);
+    expect(parseEuroInput("20")).toBe(2000);
+    expect(parseEuroInput("€ 3")).toBe(300);
+    expect(parseEuroInput(" 0,05 ")).toBe(5);
+  });
+  it("rifiuta valori vuoti o non validi", () => {
+    expect(parseEuroInput("")).toBeNull();
+    expect(parseEuroInput("abc")).toBeNull();
+    expect(parseEuroInput("2,555")).toBeNull();
+    expect(parseEuroInput("-2")).toBeNull();
+  });
+  it("riconverte per i campi", () => {
+    expect(centsToInput(250)).toBe("2,50");
+    expect(centsToInput(2000)).toBe("20,00");
   });
 });

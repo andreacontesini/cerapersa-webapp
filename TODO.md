@@ -106,7 +106,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-- Affinamento grafico (dopo lo Step 5): scala tipografica unica in `globals.css` (con Inter: 12/13/15/17/19/24/30/44 px, testo base 15), pesi 400/500/600, angoli 4/6/8 px, controlli a 36 px, grandi a 40 px, "Conferma vendita" a 48 px, barra superiore 56 px; niente più misure arbitrarie nei componenti. Pagina `/stile` aggiornata con la scala
+- Affinamento grafico (dopo lo Step 5): scala tipografica unica in `globals.css` (con Inter: 12/13/14/15/17/20/26/36 px, testo base 14), pesi 400/500/600, angoli 4/6/8 px, controlli a 36 px, grandi a 40 px, "Conferma vendita" a 48 px, barra superiore 56 px; niente più misure arbitrarie nei componenti. Pagina `/stile` aggiornata con la scala
 
 ---
 
@@ -178,24 +178,34 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-## Step 6 – Interfaccia cassa
+## Step 6 – Interfaccia cassa ✅
 
-- [ ] Griglia a pulsanti grandi per categoria e profumazione, con la giacenza evento visibile
-- [ ] Prodotti a zero disattivati
-- [ ] 🆕 Non si può aggiungere al carrello più pezzi della giacenza evento disponibile
-- [ ] Carrello con Zustand: quantità, rimozione, totale
-- [ ] 🆕 Carrello salvato (persist) in modo da non perderlo con un ricaricamento della pagina
-- [ ] Sconto per riga, in euro o in percentuale
-- [ ] 🆕 Regole dello sconto: mai sotto zero, percentuale tra 0 e 100, arrotondamento al centesimo; **calcoli in centesimi interi**, mai con numeri decimali
-- [ ] 🆕 Test unitari di carrello e sconti
-- [ ] Scelta del metodo di pagamento: Contanti o SumUp
-- [ ] 🆕 Contanti: calcolo del resto (importo ricevuto → resto da dare)
-- [ ] 🆕 SumUp: mostrare in grande l'importo da battere sul telefono, con conferma "pagamento riuscito"
-- [ ] 🆕 Ricerca rapida per nome prodotto
-- [ ] 🆕 Controllo connessione: senza rete (o con WooCommerce irraggiungibile) banner rosso e pulsante "Conferma vendita" disattivato
-- [ ] 🆕 Giacenze aggiornate dal server dopo ogni vendita e a intervalli regolari
-- [ ] 🆕 Layout pensato per il Mac (schermo del portatile), pulsanti grandi, utilizzabile anche con il trackpad
-- [ ] Commit e push
+- [x] Griglia a pulsanti grandi per categoria e profumazione, con la giacenza evento visibile
+- [x] Prodotti a zero disattivati
+- [x] 🆕 Non si può aggiungere al carrello più pezzi della giacenza evento disponibile
+- [x] Carrello con Zustand: quantità, rimozione, totale
+- [x] 🆕 Carrello salvato (persist) in modo da non perderlo con un ricaricamento della pagina
+- [x] Sconto per riga, in euro o in percentuale
+- [x] 🆕 Regole dello sconto: mai sotto zero, percentuale tra 0 e 100, arrotondamento al centesimo; **calcoli in centesimi interi**, mai con numeri decimali
+- [x] 🆕 Test unitari di carrello e sconti
+- [x] Scelta del metodo di pagamento: Contanti o SumUp
+- [x] 🆕 Contanti: calcolo del resto (importo ricevuto → resto da dare)
+- [x] 🆕 SumUp: mostrare in grande l'importo da battere sul telefono, con conferma "pagamento riuscito"
+- [x] 🆕 Ricerca rapida per nome prodotto
+- [x] 🆕 Controllo connessione: senza rete (o con WooCommerce irraggiungibile) banner rosso e pulsante "Conferma vendita" disattivato
+- [x] 🆕 Giacenze aggiornate dal server a intervalli regolari (30 s), al ritorno sulla finestra e al ritorno della rete; dopo ogni vendita: Step 7
+- [x] 🆕 Layout pensato per il Mac (schermo del portatile), pulsanti grandi, utilizzabile anche con il trackpad
+- [x] Commit e push
+
+---
+
+- Note:
+  - Griglia: solo prodotti al banco o sempre disponibili (interruttore per gli altri), filtri per categoria, ricerca (Invio aggiunge se c'è un solo risultato)
+  - Carrello salvato nel browser e legato all'evento: se l'evento cambia si svuota; se le giacenze scendono si adegua e avvisa
+  - Sconto per riga: % intera 1-100 o importo in euro sulla riga; calcoli in centesimi
+  - Contanti: importo facoltativo, pulsanti rapidi, resto; SumUp: importo da battere e conferma obbligatoria
+  - "Conferma vendita" pronta ma la creazione dell'ordine è allo Step 7
+  - Grafica rivista insieme: scala 12/13/14/15/17/20/26/36 px, elementi secondari più piccoli, barra in alto 48 px, pulsanti con leggera profondità e controllo a segmenti
 
 ---
 
