@@ -4,9 +4,10 @@ import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
-import { formatEuro } from "@/lib/money";
+import { eventBalance, listExpenses } from "@/lib/expenses-repo";
 import { listSales } from "@/lib/sales-repo";
 import { formatEventDate } from "@/lib/time";
+import { EventSummary } from "./event-summary";
 import { SalesList } from "./sales-list";
 
 export const metadata: Metadata = { title: "Vendite" };
@@ -30,49 +31,33 @@ export default async function VenditePage() {
     );
   }
 
-  const sales = await listSales(getDb(), event.event.id);
-  const valid = sales.filter((s) => s.sale.status === "completed");
-  const total = valid.reduce((a, s) => a + s.sale.total_cents, 0);
-  const cash = valid
-    .filter((s) => s.sale.payment === "contanti")
-    .reduce((a, s) => a + s.sale.total_cents, 0);
-  const cancelled = sales.length - valid.length;
+  const db = getDb();
+  const [sales, expenses] = await Promise.all([
+    listSales(db, event.event.id),
+    listExpenses(db, event.event.id),
+  ]);
+  const balance = eventBalance(
+    sales.map((s) => s.sale),
+    expenses,
+  );
 
   return (
-    <div className="flex max-w-5xl flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold">Vendite di {event.event.name}</h1>
-          <p className="text-sm text-muted-foreground first-letter:uppercase">
-            {formatEventDate(event.event.date)}
-          </p>
-        </div>
-        <dl className="flex gap-6 text-right">
-          <div>
-            <dt className="text-xs text-muted-foreground">Vendite</dt>
-            <dd className="text-lg font-semibold">
-              {valid.length}
-              {cancelled > 0 ? (
-                <span className="ml-1 text-xs font-normal text-muted-foreground">
-                  +{cancelled} {cancelled === 1 ? "annullata" : "annullate"}
-                </span>
-              ) : null}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Contanti / SumUp</dt>
-            <dd className="text-lg font-semibold">
-              {formatEuro(cash)} <span className="font-normal text-muted-foreground">/</span>{" "}
-              {formatEuro(total - cash)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">Incassato</dt>
-            <dd className="text-lg font-semibold">{formatEuro(total)}</dd>
-          </div>
-        </dl>
+    <div className="flex max-w-6xl flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold">Vendite di {event.event.name}</h1>
+        <p className="text-sm text-muted-foreground first-letter:uppercase">
+          {formatEventDate(event.event.date)}
+        </p>
       </header>
-      <SalesList sales={sales} />
+
+      <EventSummary balance={balance} expenses={expenses} />
+
+      <section aria-labelledby="elenco-vendite" className="flex flex-col gap-2">
+        <h2 id="elenco-vendite" className="text-sm font-semibold">
+          Vendite
+        </h2>
+        <SalesList sales={sales} />
+      </section>
     </div>
   );
 }

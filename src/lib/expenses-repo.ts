@@ -1,0 +1,81 @@
+import { z } from "zod";
+import type { D1Database } from "./db/d1";
+import { parseEuroInput } from "./money";
+
+export interface ExpenseRow {
+  id: number;
+  event_id: string;
+  label: string;
+  amount_cents: number;
+  created_at: string;
+}
+
+/** Voci proposte nel modulo delle spese. */
+export const EXPENSE_SUGGESTIONS = ["Costo evento", "Benzina", "Parcheggio", "Pranzo"];
+
+const expenseSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .min(1, "Scrivi la descrizione della spesa")
+    .max(60, "Descrizione troppo lunga"),
+  amount: z.string(),
+});
+
+export function parseExpenseInput(data: { label: unknown; amount: unknown }) {
+  const r = expenseSchema.safeParse({ label: data.label ?? "", amount: String(data.amount ?? "") });
+  if (!r.success) return { ok: false as const, error: r.error.issues[0].message };
+  const cents = parseEuroInput(r.data.amount);
+  if (cents === null || cents <= 0) {
+    return { ok: false as const, error: "Importo non valido: usa per esempio 35,50." };
+  }
+  return { ok: true as const, value: { label: r.data.label, amountCents: cents } };
+}
+
+export async function listExpenses(db: D1Database, eventId: string): Promise<ExpenseRow[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM event_expenses WHERE event_id = ? ORDER BY id")
+    .bind(eventId)
+    .all<ExpenseRow>();
+  return results;
+}
+
+export async function addExpense(
+  db: D1Database,
+  e: { eventId: string; label: string; amountCents: number },
+) {
+  await db
+    .prepare(
+      "INSERT INTO event_expenses (event_id, label, amount_cents, created_at) VALUES (?, ?, ?, ?)",
+    )
+    .bind(e.eventId, e.label, e.amountCents, new Date().toISOString())
+    .run();
+}
+
+export async function removeExpense(db: D1Database, id: number, eventId: string) {
+  await db
+    .prepare("DELETE FROM event_expenses WHERE id = ? AND event_id = ?")
+    .bind(id, eventId)
+    .run();
+}
+
+/** Riepilogo dell'evento: incassi per metodo, spese e netto. */
+export function eventBalance(
+  sales: { status: string; payment: "contanti" | "sumup"; total_cents: number }[],
+  expenses: { amount_cents: number }[],
+) {
+  const valid = sales.filter((s) => s.status === "completed");
+  const cash = valid.filter((s) => s.payment === "contanti").reduce((a, s) => a + s.total_cents, 0);
+  const sumup = valid.filter((s) => s.payment === "sumup").reduce((a, s) => a + s.total_cents, 0);
+  const income = cash + sumup;
+  const spent = expenses.reduce((a, e) => a + e.amount_cents, 0);
+  return {
+    salesCount: valid.length,
+    cancelledCount: sales.length - valid.length,
+    cash,
+    sumup,
+    income,
+    spent,
+    net: income - spent,
+  };
+}

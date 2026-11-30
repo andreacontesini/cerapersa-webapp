@@ -1,9 +1,17 @@
 "use client";
 
+import { MoreHorizontal } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { formatEuro } from "@/lib/money";
 import type { SaleWithLines } from "@/lib/sales-repo";
 import { formatTime } from "@/lib/time";
@@ -15,33 +23,49 @@ const PAYMENT_LABEL = { contanti: "Contanti", sumup: "SumUp" } as const;
 function discountLabel(l: SaleWithLines["lines"][number]) {
   if (!l.discount_type || l.discount_cents === 0) return null;
   return l.discount_type === "percent"
-    ? `sconto ${l.discount_value}%`
-    : `sconto ${formatEuro(l.discount_cents)}`;
+    ? `−${l.discount_value}%`
+    : `−${formatEuro(l.discount_cents)}`;
 }
 
 export function SalesList({ sales }: { sales: SaleWithLines[] }) {
   if (sales.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-linea px-4 py-10 text-center text-muted-foreground">
+      <p className="rounded-lg border border-dashed border-linea px-4 py-10 text-center text-sm text-muted-foreground">
         Nessuna vendita per questo evento. Le vendite confermate in cassa compaiono qui.
       </p>
     );
   }
   return (
-    <div className="overflow-hidden rounded-lg border border-linea bg-card">
-      <div className="hidden grid-cols-[3rem_3.5rem_1fr_6rem_6rem_12rem] gap-3 border-b border-linea px-4 py-2 text-xs text-muted-foreground md:grid">
-        <span>N.</span>
-        <span>Ora</span>
-        <span>Prodotti</span>
-        <span>Pagamento</span>
-        <span className="text-right">Totale</span>
-        <span />
-      </div>
-      <ul className="divide-y divide-linea">
-        {sales.map((s) => (
-          <SaleRow key={s.sale.id} item={s} />
-        ))}
-      </ul>
+    <div className="overflow-x-auto rounded-lg border border-linea bg-card">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-linea text-left text-xs text-muted-foreground">
+            <th scope="col" className="w-12 py-2 pl-4 font-normal">
+              N.
+            </th>
+            <th scope="col" className="w-16 py-2 font-normal">
+              Ora
+            </th>
+            <th scope="col" className="py-2 font-normal">
+              Prodotti
+            </th>
+            <th scope="col" className="w-28 py-2 font-normal">
+              Pagamento
+            </th>
+            <th scope="col" className="w-28 py-2 text-right font-normal">
+              Totale
+            </th>
+            <th scope="col" className="w-14 py-2 pr-2">
+              <span className="sr-only">Azioni</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-linea">
+          {sales.map((s) => (
+            <SaleRow key={s.sale.id} item={s} />
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -69,90 +93,94 @@ function SaleRow({ item }: { item: SaleWithLines }) {
       const res = await changePaymentAction(sale.id, other);
       if (!res.ok) toast.error(res.error);
       else
-        toast.success(`Vendita n. ${sale.number}: pagamento corretto in ${PAYMENT_LABEL[other]}`);
+        toast.success(`Vendita n. ${sale.number}: pagamento cambiato in ${PAYMENT_LABEL[other]}`);
     });
 
+  const strike = cancelled && "text-muted-foreground line-through";
+
   return (
-    <li className={cn("flex flex-col gap-2 px-4 py-3", cancelled && "bg-muted/60")}>
-      <div className="grid grid-cols-[3rem_1fr_auto] items-start gap-3 md:grid-cols-[3rem_3.5rem_1fr_6rem_6rem_12rem]">
-        <span className="text-sm text-muted-foreground">{sale.number}</span>
-        <span className="hidden text-sm md:block">{formatTime(new Date(sale.created_at))}</span>
-        <div
-          className={cn(
-            "flex min-w-0 flex-col gap-0.5",
-            cancelled && "text-muted-foreground line-through",
-          )}
-        >
-          {lines.map((l) => (
-            <span key={l.product_id} className="text-sm">
-              {l.qty} × {l.name}
-              {discountLabel(l) ? (
-                <span className="text-xs text-salvia-scura"> ({discountLabel(l)})</span>
-              ) : null}
-            </span>
-          ))}
+    <>
+      <tr className={cn("align-top", cancelled && "bg-muted/50", pending && "opacity-60")}>
+        <td className="py-2.5 pl-4 text-muted-foreground tabular-nums">{sale.number}</td>
+        <td className="py-2.5 tabular-nums">{formatTime(new Date(sale.created_at))}</td>
+        <td className="py-2.5 pr-3">
+          <ul className={cn("flex flex-col gap-0.5", strike)}>
+            {lines.map((l) => (
+              <li key={l.product_id}>
+                <span className="tabular-nums">{l.qty} ×</span> {l.name}
+                {discountLabel(l) ? (
+                  <span className="ml-1.5 text-xs text-salvia-scura">{discountLabel(l)}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
           {sale.customer_email ? (
-            <span className="truncate text-xs text-muted-foreground">{sale.customer_email}</span>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">{sale.customer_email}</p>
           ) : null}
-          <span className="text-xs text-muted-foreground md:hidden">
-            {formatTime(new Date(sale.created_at))}, {PAYMENT_LABEL[sale.payment]}
-          </span>
-        </div>
-        <div className="hidden items-start gap-1.5 md:flex">
-          <Badge variant={sale.payment === "sumup" ? "secondary" : "outline"}>
-            {PAYMENT_LABEL[sale.payment]}
-          </Badge>
-        </div>
-        <span
-          className={cn(
-            "text-right font-medium",
-            cancelled && "text-muted-foreground line-through",
-          )}
-        >
-          {formatEuro(sale.total_cents)}
-        </span>
-        <div className="col-span-3 flex justify-end gap-1 md:col-span-1">
+        </td>
+        <td className="py-2.5">
           {cancelled ? (
             <Badge variant="destructive">Annullata</Badge>
           ) : (
-            <>
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-muted-foreground"
-                disabled={pending}
-                onClick={switchPayment}
-                title={`Il pagamento diventa ${PAYMENT_LABEL[other]}`}
-              >
-                Correggi pagamento
-              </Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-mattone"
-                disabled={pending}
-                onClick={() => setConfirming(true)}
-              >
-                Annulla
-              </Button>
-            </>
+            <Badge variant={sale.payment === "sumup" ? "secondary" : "outline"}>
+              {PAYMENT_LABEL[sale.payment]}
+            </Badge>
           )}
-        </div>
-      </div>
+        </td>
+        <td className={cn("py-2.5 text-right font-medium tabular-nums", strike)}>
+          {formatEuro(sale.total_cents)}
+        </td>
+        <td className="py-1.5 pr-2 text-right">
+          {cancelled ? null : (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Azioni sulla vendita n. ${sale.number}`}
+                    disabled={pending}
+                  />
+                }
+              >
+                <MoreHorizontal aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-48">
+                <DropdownMenuItem onClick={switchPayment}>
+                  Cambia in {PAYMENT_LABEL[other]}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+                  Annulla vendita…
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </td>
+      </tr>
       {confirming ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-mattone-chiaro px-3 py-2 text-sm">
-          <span className="flex-1">
-            Annullare la vendita n. {sale.number} da {formatEuro(sale.total_cents)}? I pezzi tornano
-            in giacenza e al banco.
-          </span>
-          <Button size="xs" variant="destructive" disabled={pending} onClick={cancel}>
-            {pending ? "Annullamento…" : "Sì, annulla"}
-          </Button>
-          <Button size="xs" variant="ghost" disabled={pending} onClick={() => setConfirming(false)}>
-            No
-          </Button>
-        </div>
+        <tr className="bg-mattone-chiaro">
+          <td colSpan={6} className="px-4 py-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="flex-1">
+                Annullare la vendita n. {sale.number} da {formatEuro(sale.total_cents)}? I pezzi
+                tornano in giacenza e al banco.
+              </span>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={pending}
+                onClick={() => setConfirming(false)}
+              >
+                No, tienila
+              </Button>
+              <Button size="sm" variant="destructive" disabled={pending} onClick={cancel}>
+                {pending ? "Annullamento…" : "Sì, annulla"}
+              </Button>
+            </div>
+          </td>
+        </tr>
       ) : null}
-    </li>
+    </>
   );
 }

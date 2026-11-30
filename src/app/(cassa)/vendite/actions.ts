@@ -5,6 +5,7 @@ import { hasValidSession } from "@/lib/auth/server";
 import { getCatalog, patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { EnvError } from "@/lib/env";
+import { addExpense, parseExpenseInput, removeExpense } from "@/lib/expenses-repo";
 import { setPayment } from "@/lib/sales-repo";
 import { cancelSale, SaleError } from "@/lib/sales-service";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
@@ -49,6 +50,31 @@ export async function changePaymentAction(
   if (payment !== "contanti" && payment !== "sumup")
     return { ok: false, error: "Metodo non valido." };
   await setPayment(getDb(), saleId, payment);
+  refresh();
+  return { ok: true };
+}
+
+async function activeEventId(): Promise<string | null> {
+  const { event } = await getCatalog();
+  return event.status === "active" ? event.event.id : null;
+}
+
+export async function addExpenseAction(input: { label: string; amount: string }): Promise<Result> {
+  if (!(await hasValidSession())) return NOT_LOGGED;
+  const parsed = parseExpenseInput(input);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const eventId = await activeEventId();
+  if (!eventId) return { ok: false, error: "Nessun evento attivo." };
+  await addExpense(getDb(), { eventId, ...parsed.value });
+  refresh();
+  return { ok: true };
+}
+
+export async function removeExpenseAction(id: number): Promise<Result> {
+  if (!(await hasValidSession())) return NOT_LOGGED;
+  const eventId = await activeEventId();
+  if (!eventId || !Number.isInteger(id)) return { ok: false, error: "Spesa non trovata." };
+  await removeExpense(getDb(), id, eventId);
   refresh();
   return { ok: true };
 }

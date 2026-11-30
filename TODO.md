@@ -289,21 +289,23 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ---
 
+- Pagina riorganizzata (su richiesta): riepilogo in alto con **Incassi**, **Spese** (aggiungibili e rimovibili, voci rapide "Costo evento", "Benzina", "Parcheggio", "Pranzo"; tabella D1 `event_expenses`, migrazione 0005) e **Bilancio** (incassato − spese = netto); sotto la tabella delle vendite con colonne allineate e azioni in un menu "⋯" per riga (Cambia in Contanti/SumUp, Annulla vendita… con conferma)
+
+---
+
 ## Step 11 – Riepilogo evento (nice to have)
 
-- [ ] Totale incassato, diviso tra contanti e SumUp (da D1)
+- [x] Totale incassato, diviso tra contanti e SumUp (da D1) — nella pagina Vendite
+- [x] 🆕 Spese dell'evento e bilancio netto — nella pagina Vendite
 - [ ] Pezzi venduti per prodotto
-- [ ] ~~Selezione degli eventi passati~~ (rimosso: nessuno storico degli eventi)
 - [ ] 🆕 Riepilogo dell'evento attivo, mostrato anche prima di "Chiudi evento"
 - [ ] 🆕 Totale sconti concessi e numero di vendite (scontrino medio)
-- [ ] 🆕 Quadratura di cassa: fondo cassa iniziale + contanti incassati = contanti attesi a fine giornata
-- [ ] 🆕 Confronto del totale SumUp con il report dell'app SumUp
-- [ ] 🆕 Esportazione in CSV
+- [ ] 🆕 Quadratura di cassa: contanti incassati e sumup totali
 - [ ] Commit e push
 
 ---
 
-## Nice to have / futuro 🆕
+## Nice to have
 
 - [ ] **Schermata di blocco**: pulsante "Blocca cassa" che copre l'app (es. quando ci si allontana dal banco); si sblocca solo con la password, senza perdere il carrello né la sessione. Blocco anche lato server (le API rifiutano le richieste finché la cassa è bloccata), non solo grafico. Opzionale: blocco automatico dopo N minuti di inattività
 - [ ] **Eventi futuri**: creare in anticipo più eventi (nome, data, eventualmente luogo) e scegliere ogni volta quale attivare
