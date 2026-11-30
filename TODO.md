@@ -256,8 +256,8 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 - [x] Ordine poi annullato, rimborsato o fallito: pezzi rimessi al banco (se l'evento è ancora lo stesso); avviso chiuso se non ancora gestito, altrimenti avviso "Rimetti al banco"
 - [x] Webhook ignorato se non c'è un evento attivo; prodotti senza giacenza gestita esclusi
 - [x] Verificato in locale con webhook firmati sul prodotto di test: ping, firma sbagliata (401), ordine non pagato ignorato, 2 pezzi presi dal banco con avviso, notifica ripetuta ignorata, "Messo da parte", annullamento con "Rimetti al banco", chiusura bloccata; poi ripristinato
-- [ ] **Configurazione** (da fare in WooCommerce e Cloudflare): segreto `WOO_WEBHOOK_SECRET` su Cloudflare e due webhook in WooCommerce con lo stesso segreto
-- [ ] Prova con un vero ordine online del prodotto di test (acquistabile dal link diretto)
+- [x] **Configurazione**: segreto `WOO_WEBHOOK_SECRET` su Cloudflare e due webhook in WooCommerce ("Cassa – ordine creato", "Cassa – ordine aggiornato") con lo stesso segreto
+- [x] Prova online con un ordine vero del prodotto di test (#1231): pezzi presi dal banco in 13 s con banner "Metti da parte"; annullato → pezzi rimessi al banco in 93 s e avviso chiuso; ordine eliminato e prodotto ripristinato
 - [x] Commit e push
 - Note:
   - WooCommerce invia i webhook tramite le sue operazioni pianificate: possono arrivare con qualche secondo o minuto di ritardo se il sito ha poco traffico
