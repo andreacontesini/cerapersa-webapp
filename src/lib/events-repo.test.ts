@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
 import {
   backfillEventsFromSales,
+  deactivateEvent,
   deleteClosedEvent,
   deletePlannedEvent,
   getEvent,
@@ -174,5 +175,71 @@ describe("eliminazione di un evento dallo storico", () => {
     expect(await getEvent(db, "old")).toBeNull();
     // il recupero automatico non lo ricrea: non ha più vendite
     expect(await backfillEventsFromSales(db)).toBe(0);
+  });
+
+  describe("disattivazione dell'evento attivo", () => {
+    const setup = async () => {
+      const db = createTestDb();
+      await insertEvent(db, {
+        id: "e",
+        name: "Fiera",
+        date: "2026-12-20",
+        location: null,
+        status: "active",
+      });
+      db.raw.exec(
+        `INSERT INTO event_stock (event_id, product_id, qty, updated_at) VALUES ('e', 1, 3, 'x'), ('e', 2, 1, 'x')`,
+      );
+      db.raw.exec(
+        `INSERT INTO event_expenses (event_id, label, amount_cents, created_at) VALUES ('e', 'Plateatico', 4000, 'x')`,
+      );
+      const sale = (id: string, status: "completed" | "cancelled") =>
+        db.raw
+          .prepare(
+            `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents, discount_cents, total_cents, stock_plan, status)
+             VALUES (?, 'e', 'Fiera', '2026-12-20T10:00:00Z', 'contanti', 100, 0, 100, '{}', ?)`,
+          )
+          .run(id, status);
+      const count = (sql: string) => (db.raw.prepare(sql).get() as { n: number }).n;
+      return { db, sale, count };
+    };
+
+    it("senza vendite torna tra i prossimi e svuota il carico, le spese restano", async () => {
+      const { db, sale, count } = await setup();
+      sale("annullata", "cancelled"); // le vendite annullate non contano
+      expect(await deactivateEvent(db, "e")).toBe("ok");
+      expect(await getEvent(db, "e")).toMatchObject({ status: "planned", activated_at: null });
+      expect(count("SELECT COUNT(*) AS n FROM event_stock")).toBe(0);
+      expect(count("SELECT COUNT(*) AS n FROM event_expenses")).toBe(1);
+      // eliminandolo poi tra i prossimi sparisce tutto, così il recupero non lo ricrea
+      await deletePlannedEvent(db, "e");
+      expect(count("SELECT COUNT(*) AS n FROM sales")).toBe(0);
+      expect(count("SELECT COUNT(*) AS n FROM event_expenses")).toBe(0);
+      expect(await backfillEventsFromSales(db)).toBe(0);
+    });
+
+    it("con una vendita valida non si disattiva e il carico resta", async () => {
+      const { db, sale, count } = await setup();
+      sale("v1", "completed");
+      expect(await deactivateEvent(db, "e")).toBe("has-sales");
+      expect(await getEvent(db, "e")).toMatchObject({ status: "active" });
+      expect(count("SELECT COUNT(*) AS n FROM event_stock")).toBe(2);
+    });
+
+    it("con avvisi di ordini online da gestire non si disattiva", async () => {
+      const { db } = await setup();
+      db.raw.exec(
+        `INSERT INTO online_alerts (order_id, order_number, customer_name, product_id, product_name, qty, kind, event_id, created_at)
+         VALUES (1, '1', 'M. R.', 1, 'Ambra', 1, 'set_aside', 'e', 'x')`,
+      );
+      expect(await deactivateEvent(db, "e")).toBe("open-alerts");
+    });
+
+    it("solo l'evento attivo si disattiva", async () => {
+      const { db } = await setup();
+      await setEventStatus(db, "e", "closed");
+      expect(await deactivateEvent(db, "e")).toBe("not-active");
+      expect(await deactivateEvent(db, "manca")).toBe("not-active");
+    });
   });
 });

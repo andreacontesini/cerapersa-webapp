@@ -16,8 +16,11 @@ export const metadata: Metadata = { title: "Eventi" };
 export default async function EventiPage() {
   await connection();
   let state;
+  let loadedPieces = 0;
   try {
-    state = (await getCatalog()).event;
+    const catalog = await getCatalog();
+    state = catalog.event;
+    loadedPieces = catalog.products.reduce((n, p) => n + (p.eventStock ?? 0), 0);
   } catch (e) {
     return (
       <div className="flex max-w-2xl flex-col gap-3">
@@ -53,7 +56,14 @@ export default async function EventiPage() {
         </p>
       ) : null}
 
-      {active ? <ActiveEvent event={active} longDate={formatEventDate(active.date)} /> : null}
+      {active ? (
+        <ActiveEvent
+          event={active}
+          longDate={formatEventDate(active.date)}
+          canDeactivate={(totals.get(active.id)?.salesCount ?? 0) === 0}
+          loadedPieces={loadedPieces}
+        />
+      ) : null}
 
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold">Prossimi eventi</h2>

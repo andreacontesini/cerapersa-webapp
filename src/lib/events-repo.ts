@@ -69,9 +69,64 @@ export async function setEventStatus(db: D1Database, id: string, status: EventRo
     .run();
 }
 
-/** Solo gli eventi in programma si possono eliminare. */
+/**
+ * Elimina un evento in programma. Può avere solo vendite annullate (se era stato attivato e poi
+ * disattivato) e spese: si eliminano con lui. Le giacenze su WooCommerce non cambiano.
+ */
 export async function deletePlannedEvent(db: D1Database, id: string) {
-  await db.prepare("DELETE FROM events WHERE id = ? AND status = 'planned'").bind(id).run();
+  const planned = "(SELECT status FROM events WHERE id = ?) = 'planned'";
+  await db.batch([
+    db
+      .prepare(
+        `DELETE FROM sale_lines WHERE sale_id IN (SELECT id FROM sales WHERE event_id = ? AND status = 'cancelled') AND ${planned}`,
+      )
+      .bind(id, id),
+    db
+      .prepare(`DELETE FROM sales WHERE event_id = ? AND status = 'cancelled' AND ${planned}`)
+      .bind(id, id),
+    db.prepare(`DELETE FROM event_expenses WHERE event_id = ? AND ${planned}`).bind(id, id),
+    db.prepare(`DELETE FROM event_stock WHERE event_id = ? AND ${planned}`).bind(id, id),
+    db.prepare("DELETE FROM events WHERE id = ? AND status = 'planned'").bind(id),
+  ]);
+}
+
+export type DeactivateResult = "ok" | "not-active" | "has-sales" | "open-alerts";
+
+/**
+ * Riporta l'evento attivo tra i prossimi, solo se non è ancora iniziato: nessuna vendita valida
+ * (quelle annullate non contano) e nessun avviso di ordini online da gestire.
+ * Svuota il carico (pezzi al banco); su WooCommerce non cambia nulla. Le spese restano.
+ */
+export async function deactivateEvent(db: D1Database, id: string): Promise<DeactivateResult> {
+  const row = await getEvent(db, id);
+  if (!row || row.status !== "active") return "not-active";
+  const sales = await db
+    .prepare("SELECT COUNT(*) AS n FROM sales WHERE event_id = ? AND status = 'completed'")
+    .bind(id)
+    .first<{ n: number }>();
+  if ((sales?.n ?? 0) > 0) return "has-sales";
+  const alerts = await db
+    .prepare("SELECT COUNT(*) AS n FROM online_alerts WHERE event_id = ? AND handled_at IS NULL")
+    .bind(id)
+    .first<{ n: number }>();
+  if ((alerts?.n ?? 0) > 0) return "open-alerts";
+  // Stesse condizioni ripetute nella scrittura: una vendita arrivata nel frattempo la blocca
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE events SET status = 'planned', activated_at = NULL
+         WHERE id = ? AND status = 'active'
+           AND NOT EXISTS (SELECT 1 FROM sales WHERE event_id = ? AND status = 'completed')
+           AND NOT EXISTS (SELECT 1 FROM online_alerts WHERE event_id = ? AND handled_at IS NULL)`,
+      )
+      .bind(id, id, id),
+    db
+      .prepare(
+        "DELETE FROM event_stock WHERE event_id = ? AND (SELECT status FROM events WHERE id = ?) = 'planned'",
+      )
+      .bind(id, id),
+  ]);
+  return (await getEvent(db, id))?.status === "planned" ? "ok" : "has-sales";
 }
 
 /**

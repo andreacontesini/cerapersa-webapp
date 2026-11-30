@@ -8,6 +8,7 @@ import { EnvError } from "@/lib/env";
 import { makeEvent, parseEventInput, type EventInput } from "@/lib/event-input";
 import { getActiveEvent } from "@/lib/event-stock-repo";
 import {
+  deactivateEvent,
   deleteClosedEvent,
   deletePlannedEvent,
   getEvent,
@@ -127,5 +128,21 @@ export async function deleteClosedEventAction(id: string): Promise<EventFormStat
   if (!(await hasValidSession())) return NOT_LOGGED;
   const ok = await deleteClosedEvent(getDb(), id);
   if (!ok) return { error: "Si possono eliminare solo gli eventi conclusi." };
+  return done();
+}
+
+const DEACTIVATE_ERRORS = {
+  "not-active": "L'evento non è più attivo: ricarica la pagina.",
+  "has-sales":
+    "L'evento ha già delle vendite: non si può disattivare. Per finirlo chiudilo dalla pagina Carico.",
+  "open-alerts":
+    "Ci sono avvisi di ordini online da gestire in cassa: gestiscili prima di disattivare l'evento.",
+} as const;
+
+/** Evento attivo non ancora iniziato → torna tra i prossimi, con il carico svuotato (solo D1). */
+export async function deactivateEventAction(id: string): Promise<EventFormState> {
+  if (!(await hasValidSession())) return NOT_LOGGED;
+  const res = await deactivateEvent(getDb(), id);
+  if (res !== "ok") return { error: DEACTIVATE_ERRORS[res] };
   return done();
 }
