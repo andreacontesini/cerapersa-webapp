@@ -91,6 +91,20 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
+## Step 2b – Base grafica 🆕
+
+- [x] Logo vettoriale ricavato dal logo del sito (600px, vettorializzato): `public/brand/logo-stacked.svg` (su due righe) e `public/brand/logo-horizontal.svg` (orizzontale), colore `currentColor` per usarlo in qualsiasi tinta
+- [ ] Correggere il bug dei font (`--font-sans: var(--font-sans)` in `globals.css`)
+- [ ] Stile del sito: font **Poppins** (testi) e colori del negozio — antracite caldo `#3b3738`, crema `#fcfaf6`, salvia `#bbbfb4`, grigio `#909097`
+- [ ] Componente `<Logo>` e favicon/icona coerenti
+- [ ] Struttura comune delle pagine: intestazione con logo e nome evento, menu Cassa / Carico / Vendite / Eventi, stato della connessione
+- [ ] Componenti a misura di banco: pulsanti e campi grandi, contrasto leggibile, utilizzabili col trackpad
+- [ ] Pagina di prova con tutti i componenti, da approvare prima di usarli negli step successivi
+- [ ] Verificare `npm run cf:size` (i font e le immagini in `public/` non pesano sul Worker)
+- [ ] Commit e push
+
+---
+
 ## Step 3 – Protezione accesso
 
 - [ ] Pagina di login con una sola password (`APP_PASSWORD`)
