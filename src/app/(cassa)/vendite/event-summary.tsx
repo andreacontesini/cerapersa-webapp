@@ -52,7 +52,15 @@ function Row({
 }
 
 /** Riepilogo dell'evento: incassi, spese (modificabili) e bilancio. */
-export function EventSummary({ balance, expenses }: { balance: Balance; expenses: ExpenseRow[] }) {
+export function EventSummary({
+  balance,
+  expenses,
+  readOnly = false,
+}: {
+  balance: Balance;
+  expenses: ExpenseRow[];
+  readOnly?: boolean;
+}) {
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -120,16 +128,18 @@ export function EventSummary({ balance, expenses }: { balance: Balance; expenses
             ) : (
               expenses.map((e) => (
                 <Row key={e.id} label={e.label} value={formatEuro(e.amount_cents)}>
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={`Togli la spesa ${e.label}`}
-                    disabled={pending}
-                    onClick={() => remove(e)}
-                    className="text-muted-foreground hover:text-mattone"
-                  >
-                    <Trash2 aria-hidden />
-                  </Button>
+                  {readOnly ? null : (
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={`Togli la spesa ${e.label}`}
+                      disabled={pending}
+                      onClick={() => remove(e)}
+                      className="text-muted-foreground hover:text-mattone"
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  )}
                 </Row>
               ))
             )}
@@ -140,58 +150,60 @@ export function EventSummary({ balance, expenses }: { balance: Balance; expenses
             ) : null}
           </tbody>
         </table>
-        <form
-          className="mt-3 flex flex-col gap-2 border-t border-linea pt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            add();
-          }}
-        >
-          <div className="flex flex-wrap gap-1">
-            {EXPENSE_SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => {
-                  setLabel(s);
-                  amountRef.current?.focus();
-                }}
-                className={cn(
-                  "rounded-sm border px-2 py-0.5 text-xs transition-colors",
-                  label === s
-                    ? "border-antracite bg-antracite text-crema"
-                    : "border-linea text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <Input
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              placeholder="Descrizione"
-              aria-label="Descrizione della spesa"
-              maxLength={60}
-              className="h-8 flex-1 text-sm"
-            />
-            <Input
-              ref={amountRef}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0,00"
-              inputMode="decimal"
-              aria-label="Importo della spesa in euro"
-              className="h-8 w-24 text-right text-sm"
-            />
-            <Button type="submit" size="sm" disabled={pending || !label.trim() || !amount.trim()}>
-              <Plus aria-hidden />
-              Aggiungi
-            </Button>
-          </div>
-          {error ? <p className="text-xs text-mattone">{error}</p> : null}
-        </form>
+        {readOnly ? null : (
+          <form
+            className="mt-3 flex flex-col gap-2 border-t border-linea pt-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              add();
+            }}
+          >
+            <div className="flex flex-wrap gap-1">
+              {EXPENSE_SUGGESTIONS.map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => {
+                    setLabel(s);
+                    amountRef.current?.focus();
+                  }}
+                  className={cn(
+                    "rounded-sm border px-2 py-0.5 text-xs transition-colors",
+                    label === s
+                      ? "border-antracite bg-antracite text-crema"
+                      : "border-linea text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="Descrizione"
+                aria-label="Descrizione della spesa"
+                maxLength={60}
+                className="h-8 flex-1 text-sm"
+              />
+              <Input
+                ref={amountRef}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="0,00"
+                inputMode="decimal"
+                aria-label="Importo della spesa in euro"
+                className="h-8 w-24 text-right text-sm"
+              />
+              <Button type="submit" size="sm" disabled={pending || !label.trim() || !amount.trim()}>
+                <Plus aria-hidden />
+                Aggiungi
+              </Button>
+            </div>
+            {error ? <p className="text-xs text-mattone">{error}</p> : null}
+          </form>
+        )}
       </div>
 
       <div className="flex flex-col justify-between gap-3 rounded-lg border border-linea bg-card px-4 py-3">
@@ -199,7 +211,11 @@ export function EventSummary({ balance, expenses }: { balance: Balance; expenses
         <table className="w-full text-sm">
           <tbody>
             <Row label="Incassato" value={formatEuro(balance.income)} muted />
-            <Row label="Spese" value={`−${formatEuro(balance.spent)}`} muted />
+            <Row
+              label="Spese"
+              value={balance.spent > 0 ? `−${formatEuro(balance.spent)}` : formatEuro(0)}
+              muted
+            />
           </tbody>
         </table>
         <div className="flex items-baseline justify-between border-t border-linea pt-2">

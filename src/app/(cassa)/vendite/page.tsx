@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { eventBalance, listExpenses } from "@/lib/expenses-repo";
+import { getEvent } from "@/lib/events-repo";
 import { listSales } from "@/lib/sales-repo";
 import { formatEventDate } from "@/lib/time";
 import { EventSummary } from "./event-summary";
@@ -12,15 +13,28 @@ import { SalesList } from "./sales-list";
 
 export const metadata: Metadata = { title: "Vendite" };
 
-export default async function VenditePage() {
+export default async function VenditePage({ searchParams }: PageProps<"/vendite">) {
   await connection();
-  const { event } = await getCatalog();
-  if (event.status !== "active") {
+  const { evento } = await searchParams;
+  const db = getDb();
+  const { event: active } = await getCatalog();
+
+  // Riepilogo di un evento concluso (dalla pagina Eventi), in sola lettura
+  const past = typeof evento === "string" ? await getEvent(db, evento) : null;
+  const shown =
+    past && past.status === "closed"
+      ? { id: past.id, name: past.name, date: past.date, readOnly: true }
+      : active.status === "active"
+        ? { ...active.event, readOnly: false }
+        : null;
+
+  if (!shown) {
     return (
       <div className="flex max-w-xl flex-col gap-3">
         <h1 className="text-xl font-semibold">Vendite</h1>
         <p className="text-sm text-muted-foreground">
-          Le vendite si vedono durante un evento attivo.
+          Le vendite si vedono durante un evento attivo. Quelle degli eventi conclusi sono nella
+          pagina Eventi.
         </p>
         <div className="pt-2">
           <Button render={<Link href="/eventi" />} nativeButton={false}>
@@ -31,10 +45,9 @@ export default async function VenditePage() {
     );
   }
 
-  const db = getDb();
   const [sales, expenses] = await Promise.all([
-    listSales(db, event.event.id),
-    listExpenses(db, event.event.id),
+    listSales(db, shown.id),
+    listExpenses(db, shown.id),
   ]);
   const balance = eventBalance(
     sales.map((s) => s.sale),
@@ -44,19 +57,22 @@ export default async function VenditePage() {
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Vendite di {event.event.name}</h1>
+        <h1 className="text-xl font-semibold">
+          {shown.readOnly ? "Riepilogo di" : "Vendite di"} {shown.name}
+        </h1>
         <p className="text-sm text-muted-foreground first-letter:uppercase">
-          {formatEventDate(event.event.date)}
+          {formatEventDate(shown.date)}
+          {shown.readOnly ? ", evento concluso" : ""}
         </p>
       </header>
 
-      <EventSummary balance={balance} expenses={expenses} />
+      <EventSummary balance={balance} expenses={expenses} readOnly={shown.readOnly} />
 
       <section aria-labelledby="elenco-vendite" className="flex flex-col gap-2">
         <h2 id="elenco-vendite" className="text-sm font-semibold">
           Vendite
         </h2>
-        <SalesList sales={sales} />
+        <SalesList sales={sales} readOnly={shown.readOnly} />
       </section>
     </div>
   );

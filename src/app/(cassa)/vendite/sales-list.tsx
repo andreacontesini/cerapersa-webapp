@@ -27,7 +27,13 @@ function discountLabel(l: SaleWithLines["lines"][number]) {
     : `−${formatEuro(l.discount_cents)}`;
 }
 
-export function SalesList({ sales }: { sales: SaleWithLines[] }) {
+export function SalesList({
+  sales,
+  readOnly = false,
+}: {
+  sales: SaleWithLines[];
+  readOnly?: boolean;
+}) {
   if (sales.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-linea px-4 py-10 text-center text-sm text-muted-foreground">
@@ -62,7 +68,7 @@ export function SalesList({ sales }: { sales: SaleWithLines[] }) {
         </thead>
         <tbody className="divide-y divide-linea">
           {sales.map((s) => (
-            <SaleRow key={s.sale.id} item={s} />
+            <SaleRow key={s.sale.id} item={s} readOnly={readOnly} />
           ))}
         </tbody>
       </table>
@@ -70,7 +76,7 @@ export function SalesList({ sales }: { sales: SaleWithLines[] }) {
   );
 }
 
-function SaleRow({ item }: { item: SaleWithLines }) {
+function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }) {
   const { sale, lines } = item;
   const cancelled = sale.status === "cancelled";
   const [confirming, setConfirming] = useState(false);
@@ -131,7 +137,7 @@ function SaleRow({ item }: { item: SaleWithLines }) {
           {formatEuro(sale.total_cents)}
         </td>
         <td className="py-1.5 pr-2 text-right">
-          {cancelled ? null : (
+          {cancelled || readOnly ? null : (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
