@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents e partialPrefetching disattivati: non ancora supportati da OpenNext su Cloudflare
+  // e non necessari (la cassa mostra sempre dati in tempo reale da WooCommerce).
   turbopack: {
     rules: {
       "*.css": {

@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Il nome deve coincidere con il progetto Workers su Cloudflare
+  "name": "cerapersa",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+  },
+  "services": [
+    {
+      // Riferimento a se stesso: il nome del servizio deve coincidere con "name"
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "cerapersa",
+    },
+  ],
+  "observability": { "enabled": true },
+}
