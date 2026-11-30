@@ -76,14 +76,16 @@ export async function closeEvent(): Promise<LoadResult> {
   if (!(await hasValidSession())) return NOT_LOGGED;
   try {
     const env = getWooEnv();
-    const alerts = await pendingOnlineAlerts();
-    if (alerts.length > 0) {
-      return {
-        error: `Ci sono ${alerts.length} ordini online da mettere da parte: gestiscili prima di chiudere.`,
-      };
-    }
     const snap = await loadPosSnapshot(env);
     if (snap.event.status === "none") return { error: "Nessun evento attivo da chiudere." };
+    if (snap.event.status === "active") {
+      const alerts = await pendingOnlineAlerts(snap.event.event.id);
+      if (alerts.length > 0) {
+        return {
+          error: `Ci sono ${alerts.length} avvisi di ordini online da gestire nella cassa: completali prima di chiudere.`,
+        };
+      }
+    }
     const targets = closeTargets(snap.raw, writableFor(env));
     if (targets.length > 0) {
       await batchUpdateProducts(

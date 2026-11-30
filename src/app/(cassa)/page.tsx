@@ -2,6 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { PosScreen } from "@/components/pos/pos-screen";
 import { Button } from "@/components/ui/button";
+import { openAlerts } from "@/lib/alerts-repo";
+import { getDb } from "@/lib/db/server";
 import { loadPosSnapshot } from "@/lib/events";
 
 export default async function CassaPage() {
@@ -36,5 +38,8 @@ export default async function CassaPage() {
     );
   }
 
-  return <PosScreen event={snap.event.event} initialProducts={snap.products} />;
+  const alerts = await openAlerts(getDb(), snap.event.event.id);
+  return (
+    <PosScreen event={snap.event.event} initialProducts={snap.products} initialAlerts={alerts} />
+  );
 }

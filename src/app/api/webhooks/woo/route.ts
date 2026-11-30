@@ -1,0 +1,56 @@
+import { after } from "next/server";
+import { getDb } from "@/lib/db/server";
+import { getWebhookEnv } from "@/lib/env";
+import { verifyWebhookSignature } from "@/lib/online-orders";
+import { handleOnlineOrder } from "@/lib/online-service";
+import type { WooOrder } from "@/lib/woo/types";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Webhook WooCommerce (argomenti "Ordine creato" e "Ordine aggiornato").
+ * Pubblico (fuori dal login) ma protetto dalla firma HMAC. Risponde subito e lavora dopo:
+ * WooCommerce disattiva i webhook che rispondono lentamente o con errori.
+ */
+export async function POST(request: Request) {
+  const body = await request.text();
+
+  // Alla creazione del webhook WooCommerce invia una prova "webhook_id=…": basta rispondere 200
+  if (/^webhook_id=\d+/.test(body)) return new Response("ok");
+
+  let secret: string;
+  try {
+    secret = getWebhookEnv().WOO_WEBHOOK_SECRET;
+  } catch (e) {
+    console.error(e);
+    return new Response("Webhook non configurato", { status: 500 });
+  }
+  const valid = await verifyWebhookSignature(
+    body,
+    request.headers.get("x-wc-webhook-signature"),
+    secret,
+  );
+  if (!valid) return new Response("Firma non valida", { status: 401 });
+
+  const topic = request.headers.get("x-wc-webhook-topic") ?? "";
+  if (!topic.startsWith("order.")) return new Response("ok");
+
+  let order: WooOrder;
+  try {
+    order = JSON.parse(body) as WooOrder;
+  } catch {
+    return new Response("Corpo non valido", { status: 400 });
+  }
+  if (!order?.id || !Array.isArray(order.line_items)) return new Response("ok");
+
+  const db = getDb();
+  after(async () => {
+    try {
+      const outcome = await handleOnlineOrder(order, db);
+      console.log(`Ordine online ${order.number} (${order.status}): ${outcome}`);
+    } catch (e) {
+      console.error(`Ordine online ${order.number}: elaborazione non riuscita`, e);
+    }
+  });
+  return new Response("ok");
+}

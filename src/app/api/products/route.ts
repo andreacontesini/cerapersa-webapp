@@ -1,4 +1,6 @@
+import { openAlerts } from "@/lib/alerts-repo";
 import { unauthorizedResponse } from "@/lib/auth/server";
+import { getDb } from "@/lib/db/server";
 import { buildCatalog, readActiveEvent } from "@/lib/catalog";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { fetchProducts } from "@/lib/woo/client";
@@ -21,8 +23,9 @@ export async function GET() {
     // L'evento si legge solo dai prodotti che compaiono in cassa
     const posIds = new Set(products.map((p) => p.id));
     const event = readActiveEvent(raw.filter((p) => posIds.has(p.id)));
+    const alerts = event.status === "active" ? await openAlerts(getDb(), event.event.id) : [];
     return Response.json(
-      { products, event, testMode, fetchedAt: new Date().toISOString() },
+      { products, event, alerts, testMode, fetchedAt: new Date().toISOString() },
       { headers: noStore },
     );
   } catch (e) {

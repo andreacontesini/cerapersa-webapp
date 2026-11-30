@@ -1,5 +1,7 @@
 import "server-only";
 import { cache } from "react";
+import { openAlerts, type AlertRow } from "./alerts-repo";
+import { getDb } from "./db/server";
 import { getWooEnv, type WooEnv } from "./env";
 import {
   buildCatalog,
@@ -69,7 +71,7 @@ export async function loadPosSnapshot(env: WooEnv = getWooEnv()): Promise<PosSna
   return { raw, products: buildCatalog(raw, opts), event: readActiveEvent(posRaw), testMode };
 }
 
-/** Avvisi di ordini online non ancora gestiti. Arrivano con lo Step 9: per ora nessuno. */
-export async function pendingOnlineAlerts(): Promise<{ orderId: number }[]> {
-  return [];
+/** Avvisi di ordini online non ancora gestiti per l'evento (bloccano la chiusura). */
+export async function pendingOnlineAlerts(eventId: string): Promise<AlertRow[]> {
+  return openAlerts(getDb(), eventId);
 }

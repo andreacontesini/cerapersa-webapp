@@ -1,6 +1,7 @@
 "use server";
 
 import { hasValidSession } from "@/lib/auth/server";
+import { markAlertHandled } from "@/lib/alerts-repo";
 import { getDb } from "@/lib/db/server";
 import { EnvError } from "@/lib/env";
 import { saleInputSchema } from "@/lib/sale";
@@ -27,4 +28,12 @@ export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
     console.error("Vendita non registrata", e);
     return { ok: false, error: "Errore imprevisto: la vendita non è stata registrata." };
   }
+}
+
+/** "Messo da parte" / "Rimesso al banco" su un avviso di ordine online. */
+export async function handleAlert(id: number): Promise<{ ok: boolean; error?: string }> {
+  if (!(await hasValidSession())) return { ok: false, error: "Sessione scaduta: accedi di nuovo." };
+  if (!Number.isInteger(id) || id <= 0) return { ok: false, error: "Avviso non valido." };
+  await markAlertHandled(getDb(), id);
+  return { ok: true };
 }

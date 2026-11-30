@@ -9,6 +9,8 @@ import { reconcileCart, remainingToAdd } from "@/lib/cart";
 import type { CpEvent, PosProduct } from "@/lib/catalog";
 import { useCart } from "@/stores/cart";
 import { useConnection } from "@/stores/connection";
+import type { AlertRow } from "@/lib/alerts-repo";
+import { AlertsBanner } from "./alerts-banner";
 import { CartPanel } from "./cart-panel";
 import { ProductGrid } from "./product-grid";
 
@@ -18,11 +20,14 @@ const REFRESH_MS = 30_000;
 export function PosScreen({
   event,
   initialProducts,
+  initialAlerts,
 }: {
   event: CpEvent;
   initialProducts: PosProduct[];
+  initialAlerts: AlertRow[];
 }) {
   const [products, setProducts] = useState(initialProducts);
+  const [alerts, setAlerts] = useState(initialAlerts);
   const [hydrated, setHydrated] = useState(false);
   const { online, canSell } = useCanSell();
   const setSync = useConnection((s) => s.setSync);
@@ -56,6 +61,7 @@ export function PosScreen({
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as {
         products: PosProduct[];
+        alerts: AlertRow[];
         event: { status: string; event?: CpEvent };
       };
       setSync(true);
@@ -65,6 +71,7 @@ export function PosScreen({
         return;
       }
       setProducts(data.products);
+      setAlerts(data.alerts ?? []);
     } catch {
       setSync(false);
     } finally {
@@ -121,7 +128,8 @@ export function PosScreen({
             </p>
           </div>
         ) : null}
-        <div className="px-4 py-5 sm:px-6">
+        <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
+          <AlertsBanner alerts={alerts} onHandled={() => void refresh()} />
           <ProductGrid products={products} inCart={hydrated ? inCart : {}} onAdd={addProduct} />
         </div>
       </div>

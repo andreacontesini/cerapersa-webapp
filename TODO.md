@@ -243,24 +243,25 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 
 ---
 
-## Step 9 – Ordini online durante l'evento
+## Step 9 – Ordini online durante l'evento ✅
 
-- [ ] 🆕 Prova del webhook con un ordine online del prodotto di test (già pubblicato e nascosto, acquistabile dal link diretto)
-- [ ] Webhook WooCommerce `order.created` verso `/api/webhooks/woo`, con verifica della firma HMAC (`X-WC-Webhook-Signature`)
-- [ ] ~~Ignorare gli ordini con `_cp_source = pos`~~ (non servono più: la cassa non crea ordini)
-- [ ] ⚠️🆕 Valutare se ascoltare anche `order.updated`: un ordine online appena creato può essere "in attesa di pagamento" e poi fallire o essere annullato
-- [ ] 🆕 Idempotenza del webhook: WooCommerce può inviare due volte lo stesso evento → registrare gli id degli ordini già elaborati
-- [ ] 🆕 Rispondere subito 200 alla richiesta di "ping" che WooCommerce invia alla creazione del webhook
-- [ ] Per ogni riga: se la giacenza casa prima dell'ordine non bastava, creare un avviso e ridurre la giacenza evento
-- [ ] 🆕 Formula: WooCommerce ha **già** scalato lo stock quando arriva il webhook → casa prima = (stock attuale + quantità ordinata) − giacenza evento
-- [ ] 🆕 Gestire il caso parziale (es. 3 pezzi ordinati, 1 a casa → 2 dall'evento)
-- [ ] Salvare gli avvisi nei metadati dell'ordine o dell'evento
-- [ ] 🆕 Collegare `pendingOnlineAlerts()` (blocca "Chiudi evento" finché ci sono avvisi non gestiti)
-- [ ] Banner degli avvisi nella cassa (polling ogni 30 secondi) con il pulsante "Messo da parte"
-- [ ] 🆕 Il banner mostra numero d'ordine, cliente, prodotto e quantità da mettere da parte
-- [ ] 🆕 Se l'ordine online viene poi annullato o rimborsato: ripristinare la giacenza evento o avvisare
-- [ ] 🆕 Webhook ignorato se non c'è un evento attivo
-- [ ] Commit e push
+- [x] Webhook WooCommerce verso `/api/webhooks/woo` (argomenti **Ordine creato** e **Ordine aggiornato**), con verifica della firma HMAC (`X-WC-Webhook-Signature`, confronto in tempo costante)
+- [x] Risposta immediata (200) e lavoro in background con `after()`: WooCommerce disattiva i webhook lenti o in errore; risposta 200 al "ping" di creazione
+- [x] Si considerano solo gli ordini in lavorazione, in sospeso o completati (giacenza già scalata da WooCommerce); quelli in attesa di pagamento vengono ignorati
+- [x] Formula: casa prima = giacenza attuale + quantità ordinata − pezzi al banco; se non bastano, i mancanti si prendono dal banco (anche in parte, es. 3 ordinati, 1 a casa → 2 dal banco)
+- [x] Idempotenza: tabella D1 `online_orders` (presa in carico prima di scrivere, valori finali riapplicabili); notifiche ripetute ignorate
+- [x] Avvisi su D1 (`online_alerts`), mostrati nella cassa tramite il controllo ogni 30 s già esistente, con "Messo da parte"
+- [x] Il banner mostra numero d'ordine, cliente (nome e iniziale), prodotto e quantità
+- [x] `pendingOnlineAlerts()` collegato: "Chiudi evento" bloccato finché ci sono avvisi aperti
+- [x] Ordine poi annullato, rimborsato o fallito: pezzi rimessi al banco (se l'evento è ancora lo stesso); avviso chiuso se non ancora gestito, altrimenti avviso "Rimetti al banco"
+- [x] Webhook ignorato se non c'è un evento attivo; prodotti senza giacenza gestita esclusi
+- [x] Verificato in locale con webhook firmati sul prodotto di test: ping, firma sbagliata (401), ordine non pagato ignorato, 2 pezzi presi dal banco con avviso, notifica ripetuta ignorata, "Messo da parte", annullamento con "Rimetti al banco", chiusura bloccata; poi ripristinato
+- [ ] **Configurazione** (da fare in WooCommerce e Cloudflare): segreto `WOO_WEBHOOK_SECRET` su Cloudflare e due webhook in WooCommerce con lo stesso segreto
+- [ ] Prova con un vero ordine online del prodotto di test (acquistabile dal link diretto)
+- [x] Commit e push
+- Note:
+  - WooCommerce invia i webhook tramite le sue operazioni pianificate: possono arrivare con qualche secondo o minuto di ritardo se il sito ha poco traffico
+  - Rischio residuo: una vendita al banco scrive la giacenza totale assoluta; se un ordine online dello stesso prodotto arriva negli stessi 2-3 secondi, il suo scalo può essere sovrascritto
 
 ---
 
