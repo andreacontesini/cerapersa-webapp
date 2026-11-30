@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
 import {
+  backfillEventsFromSales,
   deletePlannedEvent,
   getEvent,
   insertEvent,
@@ -92,5 +93,31 @@ describe("eventi su D1", () => {
     const t = await totalsByEvent(db);
     expect(t.get("e1")).toEqual({ income: 4200, spent: 3000, salesCount: 2 });
     expect(t.get("e2")).toEqual({ income: 500, spent: 0, salesCount: 1 });
+  });
+});
+
+describe("recupero degli eventi chiusi con versioni precedenti", () => {
+  it("aggiunge come conclusi gli eventi che hanno vendite ma non sono in elenco", async () => {
+    const db = createTestDb();
+    db.raw
+      .prepare(
+        `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents, discount_cents, total_cents, stock_plan)
+         VALUES ('s1', 'old', 'Beauty Garden', '2026-11-30T15:00:00Z', 'contanti', 3600, 0, 3600, '{}')`,
+      )
+      .run();
+    await insertEvent(db, {
+      id: "new",
+      name: "Fiera",
+      date: "2026-12-20",
+      location: null,
+      status: "planned",
+    });
+    expect(await backfillEventsFromSales(db)).toBe(1);
+    expect(await getEvent(db, "old")).toMatchObject({
+      name: "Beauty Garden",
+      date: "2026-11-30",
+      status: "closed",
+    });
+    expect(await backfillEventsFromSales(db)).toBe(0);
   });
 });

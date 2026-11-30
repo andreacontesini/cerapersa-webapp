@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { getWooEnv } from "@/lib/env";
-import { listEvents, totalsByEvent } from "@/lib/events-repo";
+import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
 import { formatEuro } from "@/lib/money";
 import { formatEventDate, isoDateInRome } from "@/lib/time";
 import { isTestMode } from "@/lib/woo/guard";
@@ -31,6 +31,7 @@ export default async function EventiPage() {
     );
   }
   const db = getDb();
+  await backfillEventsFromSales(db);
   const [events, totals] = await Promise.all([listEvents(db), totalsByEvent(db)]);
   const testMode = isTestMode(getWooEnv().WOO_WRITE_ALLOWLIST);
   const active = state.status === "active" ? events.find((e) => e.id === state.event.id) : null;

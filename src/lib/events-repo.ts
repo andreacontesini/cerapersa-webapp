@@ -115,3 +115,27 @@ export async function totalsByEvent(db: D1Database): Promise<Map<string, EventTo
   }
   return out;
 }
+
+/**
+ * Eventi che hanno vendite o spese ma non sono nella tabella eventi (chiusi con versioni
+ * precedenti): vengono aggiunti come conclusi, con nome e data della prima vendita.
+ */
+export async function backfillEventsFromSales(db: D1Database) {
+  const { results } = await db
+    .prepare(
+      `SELECT s.event_id AS id, MAX(s.event_name) AS name, MIN(s.created_at) AS first_at
+       FROM sales s LEFT JOIN events e ON e.id = s.event_id
+       WHERE e.id IS NULL GROUP BY s.event_id`,
+    )
+    .all<{ id: string; name: string; first_at: string }>();
+  for (const r of results) {
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO events (id, name, date, location, status, created_at, closed_at)
+         VALUES (?, ?, ?, NULL, 'closed', ?, ?)`,
+      )
+      .bind(r.id, r.name, r.first_at.slice(0, 10), r.first_at, r.first_at)
+      .run();
+  }
+  return results.length;
+}
