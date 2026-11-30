@@ -95,7 +95,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 - [x] Logo vettoriale ricavato dal logo del sito (600px, vettorializzato): `public/brand/logo-stacked.svg` (su due righe) e `public/brand/logo-horizontal.svg` (orizzontale), colore `currentColor` per usarlo in qualsiasi tinta
 - [x] Correggere il bug dei font (`--font-sans: var(--font-sans)` in `globals.css`)
-- [x] Stile del sito: font **Poppins** (testi) e colori del negozio — antracite caldo `#3b3738`, crema `#fcfaf6`, salvia `#bbbfb4`, grigio `#909097`
+- [x] Stile del sito: colori del negozio (font: **Inter**, scelto per la leggibilità in cassa al posto di Poppins) — antracite caldo `#3b3738`, crema `#fcfaf6`, salvia `#bbbfb4`, grigio `#909097`
 - [x] Componente `<Logo>` e favicon/icona coerenti
 - [x] Struttura comune delle pagine: intestazione con logo e nome evento, menu Cassa / Carico / Vendite / Eventi, stato della connessione
 - [x] Componenti a misura di banco: pulsanti e campi grandi, contrasto leggibile, utilizzabili col trackpad
@@ -106,7 +106,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
 ---
 
-- Affinamento grafico (dopo lo Step 5): scala tipografica unica in `globals.css` (12/13/14/16/18/22/28/40 px, testo base 14), pesi 400/500/600, angoli 4/6/8 px, controlli a 40 px (principali 48–56), barra superiore 56 px; niente più misure arbitrarie nei componenti. Pagina `/stile` aggiornata con la scala
+- Affinamento grafico (dopo lo Step 5): scala tipografica unica in `globals.css` (con Inter: 12/13/15/17/19/24/30/44 px, testo base 15), pesi 400/500/600, angoli 4/6/8 px, controlli a 40 px (principali 48–56), barra superiore 56 px; niente più misure arbitrarie nei componenti. Pagina `/stile` aggiornata con la scala
 
 ---
 

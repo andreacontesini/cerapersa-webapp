@@ -31,16 +31,16 @@ const COLORS = [
 ];
 
 const TYPE_SCALE = [
-  { label: "Totale, 40", className: "text-3xl font-semibold", sample: formatEuro(11250) },
-  { label: "Nome evento, 28", className: "text-2xl font-semibold", sample: "Beauty Garden" },
+  { label: "Totale, 44", className: "text-3xl font-semibold", sample: formatEuro(11250) },
+  { label: "Nome evento, 30", className: "text-2xl font-semibold", sample: "Beauty Garden" },
   {
-    label: "Titolo pagina, 22",
+    label: "Titolo pagina, 24",
     className: "text-xl font-semibold",
     sample: "Carico per Beauty Garden",
   },
-  { label: "Sezione, 18", className: "text-lg font-semibold", sample: "Candele di soia" },
-  { label: "Prodotto, 16", className: "text-md font-medium", sample: "Pumpkin Pie" },
-  { label: "Testo, 14", className: "text-base", sample: "Indica quanti pezzi porti al mercatino." },
+  { label: "Sezione, 19", className: "text-lg font-semibold", sample: "Candele di soia" },
+  { label: "Prodotto, 17", className: "text-md font-medium", sample: "Pumpkin Pie" },
+  { label: "Testo, 15", className: "text-base", sample: "Indica quanti pezzi porti al mercatino." },
   {
     label: "Secondario, 13",
     className: "text-sm text-muted-foreground",
@@ -64,8 +64,8 @@ export default function StilePage() {
       <header className="flex flex-col gap-2">
         <h1 className="text-xl font-semibold">Stile della cassa</h1>
         <p className="max-w-prose text-muted-foreground">
-          Colori, caratteri e componenti di base, presi dal sito cera-persa.it. Tutte le schermate
-          della cassa useranno questi elementi.
+          Colori e logo presi dal sito cera-persa.it, carattere Inter. Tutte le schermate della
+          cassa useranno questi elementi.
         </p>
       </header>
 
@@ -98,8 +98,9 @@ export default function StilePage() {
 
       <Section title="Caratteri">
         <p className="max-w-prose text-muted-foreground">
-          Poppins, il carattere del sito, in tre pesi: normale per i testi, medio per nomi ed
-          etichette, semibold solo per titoli e totali. Le cifre hanno tutte la stessa larghezza.
+          Inter, scelto per la leggibilità in cassa, in tre pesi: normale per i testi, medio per
+          nomi ed etichette, semibold solo per titoli e totali. Le cifre hanno tutte la stessa
+          larghezza.
         </p>
         <dl className="flex flex-col divide-y divide-linea">
           {TYPE_SCALE.map((t) => (
