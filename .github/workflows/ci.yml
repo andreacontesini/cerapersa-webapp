@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Stesse versioni usate dalla build di Cloudflare (Node 24, npm 10.9.2)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm install -g npm@10.9.2
+
+      - name: Installazione dipendenze (npm ci, come su Cloudflare)
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+      - name: Formattazione
+        run: npm run format:check
+      - name: Tipi TypeScript
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+
+      - name: Build Cloudflare e limite dimensione Worker (3 MiB)
+        run: npm run cf:size

@@ -22,14 +22,24 @@ npm run dev                  # http://localhost:3000
 
 ## Script
 
-| Comando                | Cosa fa                         |
-| ---------------------- | ------------------------------- |
-| `npm run dev`          | Server di sviluppo              |
-| `npm run build`        | Build di produzione             |
-| `npm run lint`         | ESLint                          |
-| `npm run typecheck`    | Controllo dei tipi TypeScript   |
-| `npm run format`       | Formatta il codice con Prettier |
-| `npm run format:check` | Verifica la formattazione       |
+| Comando                | Cosa fa                                                     |
+| ---------------------- | ----------------------------------------------------------- |
+| `npm run dev`          | Server di sviluppo                                          |
+| `npm run build`        | Build di produzione Next.js                                 |
+| `npm run lint`         | ESLint                                                      |
+| `npm run typecheck`    | Controllo dei tipi TypeScript                               |
+| `npm test`             | Test unitari (Vitest)                                       |
+| `npm run format`       | Formatta il codice con Prettier                             |
+| `npm run format:check` | Verifica la formattazione                                   |
+| `npm run preview`      | Build Cloudflare e anteprima locale con Wrangler            |
+| `npm run cf:size`      | Build Cloudflare e controllo del limite di 3 MiB del Worker |
+
+## Hosting
+
+Cloudflare Workers (piano gratuito) tramite OpenNext, Worker `cerapersa`. Ogni push su `main`
+viene pubblicato automaticamente. Le variabili d'ambiente si impostano in Cloudflare →
+Settings → Variables and Secrets (tipo **Secret**). GitHub Actions esegue lint, test e il
+controllo della dimensione del Worker a ogni push.
 
 ## Variabili d'ambiente
 

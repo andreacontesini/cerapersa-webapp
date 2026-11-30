@@ -55,11 +55,11 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [x] README e `.env.example`
 - [x] Repository GitHub collegato
 - [x] Commit e push
-- [ ] 🆕 Leggere le guide in `node_modules/next/dist/docs/`: questa versione di Next.js (16) ha cambiamenti incompatibili con le precedenti (es. `middleware.ts` diventa `proxy.ts`)
-- [ ] 🆕 Impostare **Vitest** per i test unitari della logica di business (sconti, giacenze, IVA)
-- [ ] 🆕 GitHub Actions: lint, typecheck, test, build e **`npm run cf:size`** a ogni push (la CI fallisce se il Worker supera il limite)
-- [ ] 🆕 Validazione delle variabili d'ambiente all'avvio (es. con Zod) con errore chiaro se ne manca una
-- [ ] 🆕 Fuso orario fisso `Europe/Rome` per date di eventi e ordini
+- [x] 🆕 Leggere le guide in `node_modules/next/dist/docs/`: questa versione di Next.js (16) ha cambiamenti incompatibili con le precedenti (es. `middleware.ts` diventa `proxy.ts`, solo runtime Node.js: l'adattatore Cloudflare lo supporta, da provare allo Step 3; `cookies()`/`headers()`/`params` solo asincroni)
+- [x] 🆕 Impostare **Vitest** per i test unitari della logica di business (sconti, giacenze, IVA)
+- [x] 🆕 GitHub Actions: lint, typecheck, test, build e **`npm run cf:size`** a ogni push (la CI fallisce se il Worker supera il limite)
+- [x] 🆕 Validazione delle variabili d'ambiente con Zod (`src/lib/env.ts`), al primo utilizzo e per gruppi (WooCommerce, accesso, webhook), con errore chiaro che elenca le variabili mancanti
+- [x] 🆕 Fuso orario fisso `Europe/Rome` per date di eventi e ordini (`src/lib/time.ts`, testato anche con fuso diverso)
 - [x] 🆕 Configurazione Cloudflare Workers (OpenNext), worker `cerapersa`; build locale ok, ~0,95 MiB compressi su 3 MiB
 - [x] 🆕 Script `npm run cf:size`: misura il Worker compresso, avviso oltre l'80% del limite, errore oltre il 100%
 - [x] 🆕 Lockfile compatibile con npm 10 (Cloudflare usa npm 10.9.2, in locale c'è npm 11): dopo ogni modifica alle dipendenze verificare con `npx npm@10.9.2 ci --ignore-scripts --dry-run`; la CI dovrà usare la stessa versione di npm di Cloudflare
