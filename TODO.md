@@ -148,6 +148,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 ## Step 7 – Creazione ordine
 
 - [ ] Server action che crea l'ordine **completato** con righe, sconti (`total` < `subtotal`) e metadati `_cp_event_id`, `_cp_event_name`, `_cp_payment`, `_cp_source=pos`
+- [ ] 🆕 Colonna **Origine** dell'elenco ordini WooCommerce: impostare i metadati di attribuzione `_wc_order_attribution_source_type = utm` e `_wc_order_attribution_utm_source = "Evento: <nome evento>"`, così l'ordine mostra il mercatino. Verificare con il prodotto di test che WooCommerce li accetti via REST; in caso contrario il nome resta in `_cp_event_name` e in una nota dell'ordine
 - [ ] 🆕 Metodo di pagamento WooCommerce coerente (`payment_method` / `payment_method_title`: "Contanti" o "SumUp") e `set_paid: true`
 - [ ] 🆕 Verificare che la creazione dell'ordine completato **scali davvero** `stock_quantity` in WooCommerce (e una sola volta)
 - [ ] 🆕 IVA: i prezzi sono IVA inclusa. Se in WooCommerce il calcolo tasse è attivo, le righe REST vanno inviate **al netto** (`lordo / (1 + aliquota)`) e WooCommerce aggiunge l'IVA; verificare che il totale dell'ordine coincida **al centesimo** con quello mostrato in cassa (test sugli arrotondamenti con sconti). Se il calcolo tasse è disattivo, si invia il lordo
