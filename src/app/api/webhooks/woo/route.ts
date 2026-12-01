@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db/server";
 import { getWebhookEnv } from "@/lib/env";
 import { verifyWebhookSignature } from "@/lib/online-orders";
 import { handleOnlineOrder } from "@/lib/online-service";
+import { StockBusyError, withStockLock } from "@/lib/stock-lock";
 import type { WooOrder } from "@/lib/woo/types";
 
 export const dynamic = "force-dynamic";
@@ -52,13 +53,24 @@ export async function POST(request: Request) {
   const db = getDb();
   runInBackground(`Ordine online ${order.number}`, async () => {
     try {
-      const outcome = await handleOnlineOrder(order, db);
+      // Aspetta la fine di una vendita in corso (stesso blocco delle giacenze)
+      const outcome = await withStockLock(
+        db,
+        { userName: null, operation: "online" },
+        () => handleOnlineOrder(order, db),
+        { waitMs: 15_000 },
+      );
       console.log(`Ordine online ${order.number} (${order.status}): ${outcome}`);
       // La giacenza totale è cambiata (e forse i pezzi al banco): copia del catalogo da rifare
       if (outcome === "applied" || outcome === "reverted" || outcome === "nothing-to-take") {
         await refreshCatalog(db);
       }
     } catch (e) {
+      if (e instanceof StockBusyError) {
+        // Lo recupera il controllo periodico (online-sync.ts)
+        console.warn(`Ordine online ${order.number}: giacenze occupate, rinviato`);
+        return;
+      }
       console.error(`Ordine online ${order.number}: elaborazione non riuscita`, e);
     }
   });

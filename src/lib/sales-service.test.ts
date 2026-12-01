@@ -7,6 +7,7 @@ import type { SaleInput } from "./sale";
 import { createFirstUser, createUser } from "./auth/users-repo";
 import { listSales, setPayment } from "./sales-repo";
 import { cancelSale, registerSale } from "./sales-service";
+import { StockBusyError, tryAcquire, withStockLock } from "./stock-lock";
 import type { WooProduct } from "./woo/types";
 
 const env: WooEnv = {
@@ -322,5 +323,78 @@ describe("elenco vendite e correzione del pagamento", () => {
     await cancelSale(sale().saleId, "e1", db, env, g.user.id);
     [row] = await listSales(db, "e1");
     expect(row.sale).toMatchObject({ status: "cancelled", cancelled_by_name: "Gilda" });
+  });
+
+  it("due dispositivi vendono lo stesso prodotto insieme: uno alla volta, giacenze giuste", async () => {
+    // Ambra: 5 in giacenza, 3 al banco. Due vendite da 1 pezzo confermate nello stesso istante.
+    fakeWoo();
+    const db = await seededDb();
+    const sellWith = (userName: string, saleId: string) =>
+      withStockLock(
+        db,
+        { userName, operation: "sale" },
+        () =>
+          registerSale(
+            sale({
+              saleId,
+              expectedTotalCents: 2400,
+              cashReceivedCents: 2400,
+              lines: [
+                { productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null },
+              ],
+            }),
+            db,
+            env,
+          ),
+        // il secondo riprova finché il primo non ha finito (come fa la cassa)
+        { waitMs: 5_000 },
+      );
+    await Promise.all([
+      sellWith("Andrea", "11111111-1111-4111-8111-111111111111"),
+      sellWith("Gilda", "22222222-2222-4222-8222-222222222222"),
+    ]);
+    // ognuna ha riletto i valori dopo l'altra: 5 → 3 in giacenza, 3 → 1 al banco
+    expect(eventStockOf(db)).toBe("1");
+    const rows = db.raw.prepare("SELECT stock_plan FROM sales ORDER BY number").all() as {
+      stock_plan: string;
+    }[];
+    expect(rows.map((r) => JSON.parse(r.stock_plan)["1"])).toEqual([
+      { stock: 4, event: 2 },
+      { stock: 3, event: 1 },
+    ]);
+  });
+
+  it("se l'altro ha appena venduto gli ultimi pezzi, la seconda vendita si ferma", async () => {
+    // 3 al banco: Andrea ne vende 2, Gilda (subito dopo) ne vorrebbe altri 2
+    fakeWoo();
+    const db = await seededDb();
+    const sellWith = (userName: string, saleId: string) =>
+      withStockLock(
+        db,
+        { userName, operation: "sale" },
+        () => registerSale(sale({ saleId }), db, env),
+        { waitMs: 5_000 },
+      );
+    const [first, second] = await Promise.allSettled([
+      sellWith("Andrea", "11111111-1111-4111-8111-111111111111"),
+      sellWith("Gilda", "22222222-2222-4222-8222-222222222222"),
+    ]);
+    expect(first.status).toBe("fulfilled");
+    expect(second.status).toBe("rejected");
+    expect(String((second as PromiseRejectedResult).reason)).toMatch(/banco/);
+    expect(eventStockOf(db)).toBe("1");
+  });
+
+  it("con le giacenze occupate la vendita non parte e il carrello resta da riprovare", async () => {
+    fakeWoo();
+    const db = await seededDb();
+    await tryAcquire(db, { userName: "Andrea", operation: "sale" });
+    await expect(
+      withStockLock(db, { userName: "Gilda", operation: "sale" }, () =>
+        registerSale(sale(), db, env),
+      ),
+    ).rejects.toBeInstanceOf(StockBusyError);
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sales").get()).toEqual({ n: 0 });
+    expect(eventStockOf(db)).toBe("3");
   });
 });

@@ -9,9 +9,13 @@ import { getDb } from "@/lib/db/server";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { saleInputSchema } from "@/lib/sale";
 import { registerSale, SaleError, type SaleResult } from "@/lib/sales-service";
+import { StockBusyError, withStockLock } from "@/lib/stock-lock";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
-export type ConfirmSaleResult = { ok: true; sale: SaleResult } | { ok: false; error: string };
+export type ConfirmSaleResult =
+  | { ok: true; sale: SaleResult }
+  /** busy: un'altra operazione sulle giacenze è in corso (la cassa riprova da sola) */
+  | { ok: false; error: string; busy?: true };
 
 export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
   const me = await currentUser();
@@ -22,7 +26,10 @@ export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
   }
   try {
     const db = getDb();
-    const sale = await registerSale(parsed.data, db, getWooEnv(), me.id);
+    // Un'operazione sulle giacenze alla volta: rilettura e scrittura avvengono col blocco
+    const sale = await withStockLock(db, { userName: me.display_name, operation: "sale" }, () =>
+      registerSale(parsed.data, db, getWooEnv(), me.id),
+    );
     // La copia del catalogo riceve subito i nuovi valori: la griglia si aggiorna senza attese
     await patchCatalogStock(
       Object.entries(sale.stockPlan).map(([id, t]) => ({
@@ -38,6 +45,7 @@ export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
     }
     return { ok: true, sale };
   } catch (e) {
+    if (e instanceof StockBusyError) return { ok: false, error: e.message, busy: true };
     if (e instanceof WooWriteBlockedError) {
       return { ok: false, error: "Modalità test: si possono vendere solo i prodotti di test." };
     }

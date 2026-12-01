@@ -8,9 +8,10 @@ import { EnvError, getWooEnv } from "@/lib/env";
 import { addExpense, parseExpenseInput, removeExpense } from "@/lib/expenses-repo";
 import { setPayment } from "@/lib/sales-repo";
 import { cancelSale, SaleError } from "@/lib/sales-service";
+import { StockBusyError, withStockLock } from "@/lib/stock-lock";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
-type Result = { ok: true } | { ok: false; error: string };
+type Result = { ok: true } | { ok: false; error: string; busy?: true };
 const NOT_LOGGED: Result = { ok: false, error: "Sessione scaduta: accedi di nuovo." };
 
 export async function cancelSaleAction(saleId: string): Promise<Result> {
@@ -20,7 +21,9 @@ export async function cancelSaleAction(saleId: string): Promise<Result> {
     const { event } = await getCatalog();
     if (event.status !== "active") return { ok: false, error: "Nessun evento attivo." };
     const db = getDb();
-    const plan = await cancelSale(saleId, event.event.id, db, getWooEnv(), me.id);
+    const plan = await withStockLock(db, { userName: me.display_name, operation: "cancel" }, () =>
+      cancelSale(saleId, event.event.id, db, getWooEnv(), me.id),
+    );
     await patchCatalogStock(
       Object.entries(plan).map(([id, t]) => ({
         id: Number(id),
@@ -32,6 +35,7 @@ export async function cancelSaleAction(saleId: string): Promise<Result> {
     refresh();
     return { ok: true };
   } catch (e) {
+    if (e instanceof StockBusyError) return { ok: false, error: e.message, busy: true };
     if (e instanceof WooWriteBlockedError) {
       return { ok: false, error: "Modalità test: si annullano solo vendite di prodotti di test." };
     }

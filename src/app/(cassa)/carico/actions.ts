@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { z } from "zod";
-import { hasValidSession } from "@/lib/auth/server";
+import { currentUser } from "@/lib/auth/server";
 import { invalidateCatalog, patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { EnvError, getWooEnv } from "@/lib/env";
@@ -10,6 +10,7 @@ import { setEventStock } from "@/lib/event-stock-repo";
 import { loadPosSnapshot, pendingOnlineAlerts, writableFor } from "@/lib/events";
 import { setEventStatus } from "@/lib/events-repo";
 import { planLoad, type LoadConflict } from "@/lib/load";
+import { StockBusyError, withStockLock } from "@/lib/stock-lock";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
 export interface LoadResult {
@@ -17,6 +18,8 @@ export interface LoadResult {
   saved?: number;
   error?: string;
   conflicts?: LoadConflict[];
+  /** Un'altra operazione sulle giacenze è in corso: la cassa riprova da sola */
+  busy?: true;
 }
 
 const NOT_LOGGED = { error: "Sessione scaduta: accedi di nuovo." };
@@ -31,7 +34,8 @@ const entriesSchema = z
   )
   .max(500);
 
-function describe(e: unknown): { error: string } {
+function describe(e: unknown): LoadResult {
+  if (e instanceof StockBusyError) return { error: e.message, busy: true };
   if (e instanceof WooError || e instanceof WooWriteBlockedError || e instanceof EnvError) {
     return { error: e.message };
   }
@@ -40,9 +44,20 @@ function describe(e: unknown): { error: string } {
 
 /** Salva i pezzi portati al banco: solo su D1, WooCommerce non viene toccato. */
 export async function saveLoad(input: unknown): Promise<LoadResult> {
-  if (!(await hasValidSession())) return NOT_LOGGED;
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
   const parsed = entriesSchema.safeParse(input);
   if (!parsed.success) return { error: "Dati del carico non validi: ricarica la pagina." };
+  try {
+    return await withStockLock(getDb(), { userName: me.display_name, operation: "load" }, () =>
+      saveLoadLocked(parsed.data),
+    );
+  } catch (e) {
+    return describe(e);
+  }
+}
+
+async function saveLoadLocked(entries: z.infer<typeof entriesSchema>): Promise<LoadResult> {
   try {
     const env = getWooEnv();
     const db = getDb();
@@ -51,7 +66,7 @@ export async function saveLoad(input: unknown): Promise<LoadResult> {
     if (snap.event.status !== "active") {
       return { error: "Nessun evento attivo: crea l'evento prima di caricare i pezzi." };
     }
-    const plan = planLoad(parsed.data, snap.products, writableFor(env));
+    const plan = planLoad(entries, snap.products, writableFor(env));
     if (plan.errors.length > 0) return { error: plan.errors.join(" ") };
     if (plan.conflicts.length > 0) return { conflicts: plan.conflicts };
     if (plan.updates.length > 0) {
@@ -77,7 +92,18 @@ export async function saveLoad(input: unknown): Promise<LoadResult> {
  * I pezzi rimasti tornano "a casa" senza scritture: WooCommerce ha sempre avuto il totale.
  */
 export async function closeEvent(): Promise<LoadResult> {
-  if (!(await hasValidSession())) return NOT_LOGGED;
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
+  try {
+    return await withStockLock(getDb(), { userName: me.display_name, operation: "close" }, () =>
+      closeEventLocked(),
+    );
+  } catch (e) {
+    return describe(e);
+  }
+}
+
+async function closeEventLocked(): Promise<LoadResult> {
   try {
     const db = getDb();
     const snap = await loadPosSnapshot(getWooEnv(), db);

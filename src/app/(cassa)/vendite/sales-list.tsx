@@ -1,5 +1,6 @@
 "use client";
 
+import { retryWhileBusy } from "@/components/busy-retry";
 import { MoreHorizontal } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -97,8 +98,10 @@ function useSaleActions(sale: SaleWithLines["sale"]) {
 
   const cancel = () =>
     startTransition(async () => {
-      const res = await withProgress("Annullamento vendita", EXPECTED_MS.cancelSale, () =>
-        cancelSaleAction(sale.id),
+      const res = await retryWhileBusy(() =>
+        withProgress("Annullamento vendita", EXPECTED_MS.cancelSale, () =>
+          cancelSaleAction(sale.id),
+        ),
       );
       if (!res.ok) {
         toast.error(res.error);

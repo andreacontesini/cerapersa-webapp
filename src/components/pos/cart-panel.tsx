@@ -1,5 +1,6 @@
 "use client";
 
+import { retryWhileBusy } from "@/components/busy-retry";
 import { Check, ChevronDown, Minus, Percent, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { confirmSale } from "@/app/(cassa)/actions";
@@ -169,18 +170,20 @@ export function CartPanel({
               email: cart.customerEmail.trim() || null,
             };
             startTransition(async () => {
-              const res = await withProgress("Registrazione vendita", EXPECTED_MS.sale, () =>
-                confirmSale({
-                  saleId,
-                  eventId,
-                  payment: cart.payment,
-                  customerEmail: cart.customerEmail,
-                  customerFirstName: cart.customerFirstName,
-                  customerLastName: cart.customerLastName,
-                  cashReceivedCents: cart.payment === "contanti" ? cart.cashReceivedCents : null,
-                  expectedTotalCents: totals.total,
-                  lines: cart.lines,
-                }),
+              const res = await retryWhileBusy(() =>
+                withProgress("Registrazione vendita", EXPECTED_MS.sale, () =>
+                  confirmSale({
+                    saleId,
+                    eventId,
+                    payment: cart.payment,
+                    customerEmail: cart.customerEmail,
+                    customerFirstName: cart.customerFirstName,
+                    customerLastName: cart.customerLastName,
+                    cashReceivedCents: cart.payment === "contanti" ? cart.cashReceivedCents : null,
+                    expectedTotalCents: totals.total,
+                    lines: cart.lines,
+                  }),
+                ),
               );
               if (!res.ok) {
                 setSaleError(res.error);

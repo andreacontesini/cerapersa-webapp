@@ -1,5 +1,6 @@
 "use client";
 
+import { retryWhileBusy } from "@/components/busy-retry";
 import { Minus, Plus, Printer } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -67,13 +68,15 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
   function save() {
     setError(null);
     startTransition(async () => {
-      const res = await withProgress("Salvataggio carico", EXPECTED_MS.load, () =>
-        saveLoad(
-          products.map((p) => ({
-            id: p.id,
-            eventStock: values[p.id] ?? (p.manageStock ? 0 : null),
-            expectedTotal: totals[p.id] ?? null,
-          })),
+      const res = await retryWhileBusy(() =>
+        withProgress("Salvataggio carico", EXPECTED_MS.load, () =>
+          saveLoad(
+            products.map((p) => ({
+              id: p.id,
+              eventStock: values[p.id] ?? (p.manageStock ? 0 : null),
+              expectedTotal: totals[p.id] ?? null,
+            })),
+          ),
         ),
       );
       if (res.conflicts?.length) {

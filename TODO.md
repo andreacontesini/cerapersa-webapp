@@ -30,6 +30,7 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 - Hosting: **Cloudflare Workers** (piano gratuito) con OpenNext, deploy automatico da `main`.
 - **L'app è in produzione dalla v1.0**: scrive le giacenze vere. Le prove si fanno in locale con `WOO_WRITE_ALLOWLIST` sul prodotto di test; online solo prove in sola lettura o concordate.
 - **Accesso con account personali** (Andrea, Gilda) su D1: ogni scrittura nelle azioni registra l'operatore (`currentUser()`); il proxy controlla solo la firma del cookie, pagine, API e azioni verificano l'utente su D1.
+- **Un'operazione sulle giacenze alla volta**: ogni nuova operazione che legge e scrive giacenza WooCommerce o pezzi al banco va dentro `withStockLock` (`src/lib/stock-lock.ts`); nel browser `retryWhileBusy` mostra l'avviso e riprova.
 - **Nessun ordine di prova sul negozio** (compaiono nell'app WooCommerce con notifica): la logica degli ordini online si prova con notifiche firmate simulate.
 
 ---
@@ -37,26 +38,6 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 ## Da verificare
 
 - [ ] **Cassa su un telefono vero** dopo il deploy dello Step 16 (provata solo con un iPhone 14 simulato): una vendita completa con una mano, tastiere giuste nei campi, nessuno zoom toccando i campi
-
----
-
-## Step 17 – Vendite contemporanee da più dispositivi 🆕
-
-Con l'app sul telefono è normale vendere in due contemporaneamente. Oggi una vendita scrive valori **assoluti** sia per i pezzi al banco (D1) sia per la giacenza WooCommerce: due vendite dello stesso prodotto a pochi secondi di distanza possono sovrascriversi, e un pezzo risulterebbe venduto due volte o non scalato.
-
-Soluzione scelta: **un'operazione alla volta**. Mentre un operatore registra una vendita (circa 3 s), l'altro non può confermare e vede un avviso.
-
-- [ ] **Blocco su D1** (tabella `locks`, migrazione): preso con una sola istruzione atomica (`INSERT … ON CONFLICT DO UPDATE … WHERE scaduto`), con operatore, dispositivo, tipo di operazione e scadenza; liberato a fine operazione, anche in caso di errore
-- [ ] **Scadenza automatica** (~30 s): se un dispositivo si blocca o perde la rete a metà, la cassa non resta ferma
-- [ ] Dopo aver preso il blocco, l'operazione **rilegge** giacenze e pezzi al banco: i valori scritti sono sempre aggiornati
-- [ ] **Avviso all'altro operatore**: "Andrea sta registrando una vendita, attendi qualche secondo…" con il timer delle operazioni già esistente; nuovo tentativo automatico appena il blocco si libera (fino a ~20 s), poi messaggio con "Riprova"; il carrello non si tocca
-- [ ] Il blocco vale solo durante la scrittura, non mentre si prepara il carrello: entrambi possono riempire il proprio carrello in parallelo
-- [ ] Stesso blocco per tutte le operazioni che scrivono giacenze: vendita, annullamento, carico, chiusura evento, ordini online (webhook e recupero dello Step 13). Un ordine online che trova il blocco occupato riprova poco dopo; in ultima istanza lo recupera il controllo periodico
-- [ ] Se nel frattempo l'altro ha venduto gli ultimi pezzi, la vendita si ferma con un messaggio chiaro (controllo già esistente sui pezzi al banco)
-- [ ] Test: due vendite simultanee dello stesso prodotto (la seconda aspetta e scrive valori corretti), blocco scaduto ripreso, blocco liberato dopo un errore
-- [ ] Commit e push
-
-**Fatto quando**: con due dispositivi che confermano insieme, uno vende subito, l'altro vede l'avviso e vende subito dopo, con giacenze sempre corrette.
 
 ---
 

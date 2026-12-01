@@ -2,6 +2,7 @@ import "server-only";
 import type { D1Database } from "./db/d1";
 import type { WooEnv } from "./env";
 import { handleOnlineOrder, type WebhookOutcome } from "./online-service";
+import { StockBusyError, withStockLock } from "./stock-lock";
 import { claimTurn, getState, getStates, setState, setStateStatement } from "./sync-state";
 import { wooGetAll, wooRequest } from "./woo/client";
 import type { WooOrder } from "./woo/types";
@@ -90,13 +91,21 @@ export async function syncOnlineOrders(
   orders.sort((a, b) => (a.date_modified_gmt ?? "").localeCompare(b.date_modified_gmt ?? ""));
 
   const outcomes: OrdersSyncResult["outcomes"] = {};
-  for (const order of orders) {
-    // Un errore interrompe il giro senza spostare il punto di partenza: si ritenta al prossimo
-    const outcome = await handleOnlineOrder(order, db, env);
-    outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
-    if (outcome === "applied" || outcome === "reverted") {
-      console.log(`Ordine online ${order.number} recuperato dal controllo periodico: ${outcome}`);
+  const processAll = async () => {
+    for (const order of orders) {
+      // Un errore interrompe il giro senza spostare il punto di partenza: si ritenta al prossimo
+      const outcome = await handleOnlineOrder(order, db, env);
+      outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+      if (outcome === "applied" || outcome === "reverted") {
+        console.log(`Ordine online ${order.number} recuperato dal controllo periodico: ${outcome}`);
+      }
     }
+  };
+  // Con ordini da guardare si prende il blocco delle giacenze (aspettando una vendita in corso)
+  if (orders.length > 0) {
+    await withStockLock(db, { userName: null, operation: "online" }, processAll, {
+      waitMs: 10_000,
+    });
   }
   await db.batch([
     setStateStatement(db, K.cursor(event.id), new Date(until).toISOString()),
@@ -207,6 +216,11 @@ export async function runOnlineChecks(
   const [orders] = await Promise.all([
     ordersTurn
       ? syncOnlineOrders(db, env, nowMs).catch(async (e: Error) => {
+          if (e instanceof StockBusyError) {
+            // Giacenze occupate a lungo: non è un errore, si riprova al prossimo giro
+            console.warn("Controllo degli ordini online rinviato: giacenze occupate");
+            return null;
+          }
           console.error("Controllo degli ordini online non riuscito", e);
           await setState(
             db,

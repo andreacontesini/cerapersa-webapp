@@ -1,5 +1,6 @@
 "use client";
 
+import { retryWhileBusy } from "@/components/busy-retry";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -27,7 +28,9 @@ export function CloseEvent({
   function confirm() {
     setError(null);
     startTransition(async () => {
-      const res = await withProgress("Chiusura evento", EXPECTED_MS.closeEvent, () => closeEvent());
+      const res = await retryWhileBusy(() =>
+        withProgress("Chiusura evento", EXPECTED_MS.closeEvent, () => closeEvent()),
+      );
       if (res.error) {
         setError(res.error);
         return;

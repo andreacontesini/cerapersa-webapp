@@ -428,6 +428,24 @@ Fatto prima delle vendite contemporanee (ordine cambiato su richiesta).
 
 ---
 
+## Step 17 – Vendite contemporanee da più dispositivi 🆕 ✅
+
+Soluzione scelta: **un'operazione alla volta**. Mentre un operatore registra una vendita (circa 3 s), l'altro non può confermare e vede un avviso.
+
+- [x] **Blocco su D1** (tabella `locks`, migrazione 0011, `src/lib/stock-lock.ts`): preso con una sola istruzione atomica (`INSERT … ON CONFLICT DO UPDATE … WHERE scaduto … RETURNING`), con operatore, tipo di operazione e scadenza; liberato a fine operazione anche in caso di errore, e solo da chi lo tiene
+- [x] **Scadenza automatica a 45 s** (non 30): più lunga del caso peggiore di una vendita con WooCommerce lento e nuovi tentativi, così il blocco non scade a metà
+- [x] Il blocco si prende **prima** di rileggere giacenze e pezzi al banco: i valori scritti sono sempre aggiornati
+- [x] **Avviso all'altro operatore** ("Gilda sta registrando una vendita…", "… annullando una vendita", "… salvando il carico", "… chiudendo l'evento", "La cassa sta registrando un ordine online"); nuovo tentativo automatico ogni secondo fino a 20 s (`retryWhileBusy`), poi errore con "Riprova"; il carrello non si tocca
+- [x] Il blocco vale solo durante la scrittura: i carrelli si riempiono in parallelo
+- [x] Stesso blocco per vendita, annullamento, carico, chiusura evento e ordini online: il webhook aspetta fino a 15 s, poi lascia l'ordine al recupero periodico; il recupero aspetta fino a 10 s e, se resta occupato, rinvia al giro dopo senza segnalarlo come errore
+- [x] Se nel frattempo l'altro ha venduto gli ultimi pezzi, la vendita si ferma con il messaggio già esistente sui pezzi al banco
+- [x] Test (9): blocco uno alla volta con chi/cosa, scadenza, nessun rilascio del blocco altrui, errore immediato con l'avviso, rilascio dopo un errore, attesa per gli ordini online; **due vendite simultanee dello stesso prodotto** (5→3 in giacenza, 3→1 al banco, ognuna rilegge dopo l'altra), seconda vendita fermata se l'altro ha preso gli ultimi pezzi, nessuna vendita registrata con le giacenze occupate
+- [x] Prova nel browser (iPhone simulato): blocco occupato a nome di Gilda per 6 s → avviso in 0,1 s, la vendita riparte da sola appena libero, avviso poi sparito; nessun errore in pagina
+- [x] Worker: 1,76 MiB su 3 MiB
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
