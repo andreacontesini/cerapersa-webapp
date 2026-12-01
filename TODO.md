@@ -85,8 +85,8 @@ Deciso: **ognuno ha il suo nome utente e la sua password, scelti da lui** (Andre
 - [ ] **Account dell'altro operatore**: un utente già entrato crea l'account dell'altro con una password provvisoria; al primo accesso l'app chiede di sceglierne una nuova (e permette di cambiare il nome utente)
 - [ ] **Il mio account**: ognuno può cambiare nome utente, nome visualizzato e password, confermando con la password attuale; cambiata la password, le altre sessioni di quell'utente vengono chiuse
 - [ ] Regole: nome utente 3–30 caratteri (lettere, numeri, punto, trattino); password di almeno 8 caratteri; messaggi d'errore chiari
-- [ ] ⚠️ Password dimenticata: senza email di recupero, la reimposta l'altro operatore con una provvisoria (come alla creazione); se entrambi la perdono, reset da terminale con `wrangler d1 execute` (documentato nel README)
-- [ ] ⚠️ Decidere se serve poter disattivare o eliminare un utente (proposta: sì, solo per un utente diverso da sé e mai l'ultimo rimasto)
+- [ ] Password dimenticata: nessuna funzione nell'app; si reimposta dal Mac con uno script da terminale (`npm run user:password -- <nome utente>`) che chiede la nuova password e scrive l'hash su D1 tramite `wrangler` (documentato nel README)
+- Niente disattivazione o eliminazione degli utenti: saranno sempre due
 - [ ] Pagina di accesso rifatta: nome utente e password, il dispositivo ricorda l'ultimo nome utente; layout curato e già pensato per il telefono
 - [ ] Utente salvato nella sessione firmata e mostrato nell'intestazione; "Esci" per cambiare operatore
 - [ ] Schermata di blocco: mostra chi l'ha bloccata e si sblocca con la sua password; da lì l'altro operatore può entrare con le proprie credenziali (cambio operatore, carrello intatto)
