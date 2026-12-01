@@ -53,12 +53,38 @@ Oggi la cassa scopre gli ordini online solo tramite i due webhook. WooCommerce *
 
 ---
 
-## Step 14 – Accesso con operatore e nuova pagina di accesso
+## Step 14 – Prova generale all'attivazione del mercatino
 
-- [ ] ⚠️ Decidere: una **password in comune** (oggi) o **una per operatore**; elenco operatori fisso (Andrea, Gilda) in configurazione o modificabile su D1; cambio operatore senza rifare l'accesso
-- [ ] Pagina di accesso rifatta: scelta dell'operatore con due pulsanti grandi (Andrea / Gilda), poi la password; il dispositivo ricorda l'ultimo operatore; layout curato e già pensato per il telefono
-- [ ] Operatore salvato nella sessione firmata e mostrato nell'intestazione
-- [ ] Schermata di blocco: mostra chi l'ha bloccata; allo sblocco si può cambiare operatore
+Quando si attiva un evento l'app controlla da sola che tutto sia pronto, invece di accorgersene al banco.
+
+- [ ] Controlli eseguiti all'attivazione (in parallelo, pochi secondi, con il timer delle operazioni):
+  - [ ] WooCommerce raggiungibile e tempo di risposta
+  - [ ] Webhook degli ordini attivi (con la riattivazione automatica dello Step 13)
+  - [ ] Database D1 raggiungibile
+  - [ ] Brevo: chiave valida e lista presente (se l'invio è attivo)
+  - [ ] Catalogo: prodotti senza prezzo o con giacenza negativa
+  - [ ] Data dell'evento diversa da oggi (avviso, non errore)
+- [ ] Risultato in una scheda con una riga per controllo (✓ / avviso / errore) e cosa fare per sistemarlo
+- [ ] ⚠️ Decidere se un errore blocca l'attivazione o se basta "Attiva comunque" (proposta: non blocca, perché l'evento si può attivare anche il giorno prima)
+- [ ] Dopo l'attivazione, promemoria del **carico** finché non è fatto (il carico arriva dopo l'attivazione, quindi non si può controllare prima)
+- [ ] Pulsante "Ripeti la prova" nella pagina Eventi per l'evento attivo (es. la mattina del mercatino)
+- [ ] Test dei controlli con WooCommerce e Brevo finti (tutto ok, servizio irraggiungibile, webhook disattivato)
+- [ ] Commit e push
+
+**Fatto quando**: attivando un evento si vede subito se c'è qualcosa da sistemare, e la prova si può ripetere.
+
+---
+
+## Step 15 – Accesso con operatore e nuova pagina di accesso
+
+Deciso: **ognuno ha il suo nome utente e la sua password** (Andrea, Gilda); la password in comune di oggi sparisce.
+
+- [ ] Utenti salvati come segreto su Cloudflare (nome utente, nome visualizzato, hash della password; niente password in chiaro né nel repository), con uno script locale per generare l'hash
+  - [ ] ⚠️ Hash con PBKDF2 (Web Crypto, nessuna dipendenza): scegliere le iterazioni restando nei 10 ms di CPU per richiesta del piano gratuito; il rallentamento dei tentativi già esistente resta, per utente e per IP
+- [ ] Pagina di accesso rifatta: nome utente e password, il dispositivo ricorda l'ultimo nome utente; layout curato e già pensato per il telefono
+- [ ] Utente salvato nella sessione firmata e mostrato nell'intestazione; "Esci" per cambiare operatore
+- [ ] Schermata di blocco: mostra chi l'ha bloccata e si sblocca con la sua password; da lì l'altro operatore può entrare con le proprie credenziali (cambio operatore, carrello intatto)
+- [ ] Le sessioni aperte con la vecchia password comune scadono: dopo il deploy si rientra con le nuove credenziali
 - [ ] Operatore registrato su D1 (migrazione) per vendite, annullamenti, cambi di pagamento e spese; colonna "Operatore" nella pagina Vendite
 - [ ] Commit e push
 
@@ -66,7 +92,7 @@ Oggi la cassa scopre gli ordini online solo tramite i due webhook. WooCommerce *
 
 ---
 
-## Step 15 – Vendite contemporanee da più dispositivi 🆕
+## Step 16 – Vendite contemporanee da più dispositivi 🆕
 
 Con l'app sul telefono è normale vendere in due contemporaneamente. Oggi una vendita scrive valori **assoluti** sia per i pezzi al banco (D1) sia per la giacenza WooCommerce: due vendite dello stesso prodotto a pochi secondi di distanza possono sovrascriversi, e un pezzo risulterebbe venduto due volte o non scalato.
 
@@ -86,7 +112,7 @@ Soluzione scelta: **un'operazione alla volta**. Mentre un operatore registra una
 
 ---
 
-## Step 16 – App ottimizzata per il telefono
+## Step 17 – App ottimizzata per il telefono
 
 - [ ] ⚠️ Decidere i dispositivi da supportare (modello e sistema dei telefoni) e se il telefono serve per tutto o solo per la cassa
 - [ ] Cassa sul telefono: griglia prodotti a tutta larghezza, barra in basso con totale e numero di pezzi che apre il carrello; pagamento e conferma raggiungibili con il pollice
