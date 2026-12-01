@@ -52,7 +52,7 @@ Vedi [`.env.example`](.env.example).
 | `WOO_CONSUMER_SECRET` | Segreto REST                              |
 | `APP_PASSWORD`        | Password unica per accedere alla cassa    |
 | `SESSION_SECRET`      | Segreto per firmare il cookie di sessione |
-| `WOO_WEBHOOK_SECRET`  | Segreto del webhook `order.created`       |
+| `WOO_WEBHOOK_SECRET`  | Segreto dei webhook degli ordini          |
 
 ## Struttura
 
@@ -77,15 +77,12 @@ src/
 
 ## Roadmap
 
-1. ✅ Setup progetto
-2. Connessione a WooCommerce
-3. Protezione accesso
-4. Gestione eventi
-5. Giacenza evento
-6. Interfaccia cassa
-7. Creazione ordine
-8. ~~Offline~~ (rimosso)
-9. Ordini online durante l'evento (webhook)
-10. Storico e annullamento
-11. Riepilogo evento
-12. Deploy (Netlify o Cloudflare, piano gratuito)
+- Cose da fare: [TODO.md](TODO.md)
+- Versione 1.0 (step 0–12, con scelte e verifiche): [STORICO.md](STORICO.md)
+
+### Ordini online
+
+Gli ordini del sito arrivano in due modi, con la stessa logica idempotente (`handleOnlineOrder`):
+
+1. **Webhook** WooCommerce "Ordine creato" e "Ordine aggiornato" su `/api/webhooks/woo` (immediato).
+2. **Controllo periodico** (`src/lib/online-sync.ts`): con un evento attivo, a cassa aperta, al massimo ogni 90 s il server rilegge gli ordini modificati e recupera quelli persi; ogni 5 minuti controlla i due webhook e li riattiva se WooCommerce li ha disattivati. Stato visibile nella pagina Eventi; in cassa compare un avviso se gli ordini non si riescono a controllare da oltre 10 minuti.

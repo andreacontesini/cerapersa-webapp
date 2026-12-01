@@ -1,6 +1,6 @@
 # Storico – Cerapersa – Cassa eventi (v1.0)
 
-> **Archivio.** Roadmap della versione 1.0, conclusa il 1° dicembre 2026 (tag `v1.0`). Non si aggiorna più: le cose da fare e le regole in vigore sono in [TODO.md](TODO.md). Alcune decisioni qui sotto sono state superate in seguito (vedi le note degli step e la sezione *Nice to have*).
+> **Archivio.** Roadmap della versione 1.0, conclusa il 1° dicembre 2026 (tag `v1.0`). Non si aggiorna più: le cose da fare e le regole in vigore sono in [TODO.md](TODO.md). Alcune decisioni qui sotto sono state superate in seguito (vedi le note degli step e la sezione _Nice to have_).
 
 Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 
@@ -141,7 +141,7 @@ Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
 - [x] Salvare l'evento attivo su WooCommerce: metadato `_cp_event` = `{ id, name, date }` scritto con un batch update su tutti i prodotti della cassa (id generato come UUID)
 - [x] 🆕 Lettura dell'evento attivo dai prodotti; se i prodotti riportano eventi diversi (salvataggio interrotto) mostrare un avviso e permettere di ripararlo
 - [x] 🆕 Un solo evento attivo alla volta: non se ne crea un altro finché quello corrente non è chiuso (Step 5)
-- [x] ~~🆕 Nessuno storico degli eventi: alla chiusura `_cp_event` si svuota (la chiusura è allo Step 5)~~ — superato: gli eventi sono passati su D1 con lo storico dei conclusi (*Eventi futuri*, *Evento e pezzi al banco spostati in D1*)
+- [x] ~~🆕 Nessuno storico degli eventi: alla chiusura `_cp_event` si svuota (la chiusura è allo Step 5)~~ — superato: gli eventi sono passati su D1 con lo storico dei conclusi (_Eventi futuri_, _Evento e pezzi al banco spostati in D1_)
 - [x] 🆕 Nome dell'evento attivo sempre visibile nell'intestazione della cassa; senza evento attivo la cassa invita a crearne uno
 - [x] Commit e push
 
@@ -335,6 +335,28 @@ Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione
 - [x] **Passaggio in produzione**: su Cloudflare rimossa `WOO_WRITE_ALLOWLIST` (unica variabile cambiata; senza variabile = produzione) → si vendono tutti i prodotti, il prodotto di test sparisce dalla cassa
 - [x] Verifica in sola lettura dopo il passaggio: 31 prodotti in cassa (32 pubblicati su WooCommerce meno quello di test), prodotto di test escluso, avviso "Modalità test" sparito da tutte le pagine, nessuna scrittura sui prodotti veri
 - [x] Commit, push e tag `v1.0`
+
+---
+
+## Step 13 – Ordini online sempre ricevuti 🆕 ✅
+
+WooCommerce **disattiva da solo** un webhook dopo alcune consegne fallite di fila: da quel momento nessun ordine avrebbe più scalato i pezzi dal banco, senza avvisi. Il webhook resta la via veloce, ma non è più l'unica.
+
+- [x] **Recupero periodico degli ordini** (`src/lib/online-sync.ts`): con un evento attivo il server legge gli ordini modificati dopo l'ultimo controllo (`GET /orders?modified_after=…&modified_before=…&dates_are_gmt=true`) e li passa a `handleOnlineOrder`, idempotente grazie a `online_orders`: un ordine già arrivato col webhook viene ignorato, uno perso viene recuperato (anche gli annullamenti)
+  - [x] Si considerano solo ordini **modificati dopo l'attivazione dell'evento**: lo stesso criterio del webhook, che riceve anche ordini creati prima ma pagati durante l'evento
+  - [x] Ordini dell'ultimo minuto lasciati al webhook; 5 minuti di sovrapposizione tra un controllo e l'altro (orologi non allineati)
+  - [x] Punto di partenza salvato su D1 (tabella `sync_state`, migrazione 0009), per evento; al primo controllo si parte dall'attivazione; in caso di errore il punto non avanza e si ritenta al giro dopo
+  - [x] Avviato dal controllo della cassa ogni 30 s (`/api/products`), ma al massimo ogni **90 s** (turno atomico su D1, valido anche con più dispositivi) e in background (`ctx.waitUntil`): la cassa non aspetta WooCommerce
+  - [x] Cron Trigger di Cloudflare valutato e **non adottato**: con OpenNext servirebbe un punto d'ingresso personalizzato del Worker, e a cassa chiusa non serve; alla riapertura il recupero riparte dall'ultimo controllo e prende tutto quello che manca
+- [x] **Controllo e riattivazione dei webhook** ogni **5 minuti**: si leggono i webhook (`GET /webhooks`) diretti a `/api/webhooks/woo`; se "Ordine creato" o "Ordine aggiornato" non sono attivi si rimettono in `active`; se mancano o non si riattivano, avviso nella pagina Eventi (gli ordini arrivano comunque col controllo periodico)
+  - [x] Verificato in sola lettura che la chiave REST attuale legge webhook e ordini; la riattivazione (`PUT webhooks/{id}`) è provata solo con WooCommerce finto, perché online i webhook erano attivi e non si è voluto disattivarli
+- [x] **Il webhook non fallisce più**: risponde 200 anche senza segreto configurato o con un corpo illeggibile (prima 500/400, che contano come consegne fallite); resta 401 solo per la firma sbagliata
+- [x] Pagina Eventi, sotto l'evento attivo: "Ordini online controllati alle hh:mm · webhook attivi", ultima riattivazione automatica, problemi in rosso
+- [x] Cassa: avviso rosso se gli ordini online non si riescono a controllare da oltre 10 minuti
+- [x] Test con SQL vero e WooCommerce finto (11): turno atomico, ordine perso recuperato, ordine già gestito ignorato, annullamento recuperato, filtri per data e ripartenza dall'ultimo controllo, nessuna lettura senza evento, webhook disattivato riattivato, tutto attivo senza scritture, webhook mancante segnalato, errore e avviso dopo 10 minuti, avviso che sparisce al controllo riuscito
+- [x] Prova sul WooCommerce vero in sola lettura (database in memoria): filtri accettati, 2 ordini letti ed elaborati in 3,6 s, webhook attivi letti in 1 s, nessuna scrittura
+- [x] Worker: 1,71 MiB su 3 MiB
+- [x] Commit e push
 
 ---
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { WifiOff } from "lucide-react";
+import { TriangleAlert, WifiOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -28,6 +28,7 @@ export function PosScreen({
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [alerts, setAlerts] = useState(initialAlerts);
+  const [onlineWarning, setOnlineWarning] = useState<string | null>(null);
   const [hydrated, setHydrated] = useState(false);
   const { online, canSell } = useCanSell();
   const setSync = useConnection((s) => s.setSync);
@@ -67,6 +68,7 @@ export function PosScreen({
       const data = (await res.json()) as {
         products: PosProduct[];
         alerts: AlertRow[];
+        onlineWarning?: string | null;
         event: { status: string; event?: CpEvent };
       };
       setSync(true);
@@ -77,6 +79,7 @@ export function PosScreen({
       }
       setProducts(data.products);
       setAlerts(data.alerts ?? []);
+      setOnlineWarning(data.onlineWarning ?? null);
     } catch {
       setSync(false);
     } finally {
@@ -134,6 +137,21 @@ export function PosScreen({
           </div>
         ) : null}
         <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
+          {onlineWarning ? (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-md border border-mattone/30 bg-mattone-chiaro px-3 py-2 text-sm"
+            >
+              <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-mattone" />
+              <p>
+                <span className="font-semibold">{onlineWarning.replace(/\.$/, "")}.</span>{" "}
+                <span className="text-muted-foreground">
+                  Gli ordini fatti sul sito in questi minuti potrebbero non togliere i pezzi dal
+                  banco: controlla gli ordini nuovi su WooCommerce.
+                </span>
+              </p>
+            </div>
+          ) : null}
           <AlertsBanner alerts={alerts} onHandled={() => void refresh()} />
           <ProductGrid products={products} inCart={hydrated ? inCart : {}} onAdd={addProduct} />
         </div>

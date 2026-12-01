@@ -33,26 +33,6 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
-## Step 13 – Ordini online sempre ricevuti 🆕
-
-Oggi la cassa scopre gli ordini online solo tramite i due webhook. WooCommerce **disattiva da solo** un webhook dopo alcune consegne fallite di fila (5 di default: errori o risposte lente), e da quel momento nessun ordine scala più i pezzi dal banco, senza nessun avviso. Il webhook resta la via veloce, ma non deve essere l'unica.
-
-- [ ] **Recupero periodico degli ordini**: con un evento attivo il server legge da WooCommerce gli ordini modificati dopo l'ultimo controllo (`GET /orders?modified_after=…`) e li passa alla stessa logica del webhook (`handleOnlineOrder`, già idempotente grazie a `online_orders`): un ordine già arrivato col webhook viene ignorato, uno perso viene recuperato
-  - [ ] Si considerano solo ordini creati **dopo l'attivazione dell'evento** (il webhook oggi non ne ha bisogno, il recupero sì: altrimenti ordini vecchi toglierebbero pezzi dal banco)
-  - [ ] Punto di partenza salvato su D1 (ultimo controllo riuscito); al primo controllo si parte dall'attivazione dell'evento
-  - [ ] Avviato dal controllo della cassa ogni 30 s già esistente, ma al massimo una volta ogni 1–2 minuti (orario salvato su D1) e in background (`ctx.waitUntil`): la cassa non aspetta WooCommerce
-  - [ ] ⚠️ Valutare anche un **Cron Trigger** di Cloudflare (gratuito) per controllare anche a cassa chiusa; con OpenNext serve un punto d'ingresso personalizzato del Worker. Senza cron il recupero avviene comunque alla riapertura della cassa
-- [ ] **Controllo e riattivazione dei webhook**: lo stesso controllo legge i webhook (`GET /webhooks`); se "Cassa – ordine creato" o "Cassa – ordine aggiornato" non sono attivi li rimette in `active`; se non ci riesce (permessi, webhook eliminato) la cassa mostra un avviso
-  - [ ] ⚠️ Verificare in sola lettura che la chiave REST attuale possa leggere e modificare i webhook (serve un utente amministratore con permessi di lettura e scrittura)
-- [ ] **Il webhook non deve fallire**: rivedere la route perché risponda 200 in tutti i casi che non sono un attacco (oggi dà 500 se manca il segreto); i 401 per firma sbagliata restano
-- [ ] Indicatore discreto nella pagina Eventi: "Ordini online controllati alle hh:mm" e stato dei webhook
-- [ ] Test: recupero con WooCommerce finto (ordine perso recuperato, ordine già gestito ignorato, ordine anteriore all'evento escluso, annullamento recuperato); prova online in sola lettura della chiamata agli ordini
-- [ ] Commit e push
-
-**Fatto quando**: un ordine pagato durante l'evento toglie i pezzi dal banco anche con i webhook disattivati (entro un paio di minuti a cassa aperta), e un webhook disattivato torna attivo da solo.
-
----
-
 ## Step 14 – Prova generale all'attivazione del mercatino
 
 Quando si attiva un evento l'app controlla da sola che tutto sia pronto, invece di accorgersene al banco.

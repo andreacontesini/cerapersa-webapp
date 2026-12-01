@@ -5,10 +5,12 @@ import { getDb } from "@/lib/db/server";
 import { getWooEnv } from "@/lib/env";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
 import { formatEventDate, isoDateInRome } from "@/lib/time";
+import { getOnlineStatus } from "@/lib/online-sync";
 import { isTestMode } from "@/lib/woo/guard";
 import { ActiveEvent } from "./active-event";
 import { ClosedEvents } from "./closed-events";
 import { EventForm } from "./event-form";
+import { OnlineOrdersStatus } from "./online-status";
 import { PlannedEvents } from "./planned-events";
 
 export const metadata: Metadata = { title: "Eventi" };
@@ -33,7 +35,11 @@ export default async function EventiPage() {
   }
   const db = getDb();
   await backfillEventsFromSales(db);
-  const [events, totals] = await Promise.all([listEvents(db), totalsByEvent(db)]);
+  const [events, totals, online] = await Promise.all([
+    listEvents(db),
+    totalsByEvent(db),
+    getOnlineStatus(db),
+  ]);
   const testMode = isTestMode(getWooEnv().WOO_WRITE_ALLOWLIST);
   const active = state.status === "active" ? events.find((e) => e.id === state.event.id) : null;
   const planned = events
@@ -57,12 +63,15 @@ export default async function EventiPage() {
       ) : null}
 
       {active ? (
-        <ActiveEvent
-          event={active}
-          longDate={formatEventDate(active.date)}
-          canDeactivate={(totals.get(active.id)?.salesCount ?? 0) === 0}
-          loadedPieces={loadedPieces}
-        />
+        <div className="flex flex-col gap-2">
+          <ActiveEvent
+            event={active}
+            longDate={formatEventDate(active.date)}
+            canDeactivate={(totals.get(active.id)?.salesCount ?? 0) === 0}
+            loadedPieces={loadedPieces}
+          />
+          <OnlineOrdersStatus status={online} />
+        </div>
       ) : null}
 
       <section className="flex flex-col gap-3">

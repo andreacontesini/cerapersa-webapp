@@ -3,8 +3,9 @@ import { runInBackground } from "@/lib/background";
 import { retryBrevoSync } from "@/lib/brevo-sync";
 import { unauthorizedResponse } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/server";
-import { getCatalog } from "@/lib/catalog-cache";
-import { EnvError } from "@/lib/env";
+import { EnvError, getWooEnv } from "@/lib/env";
+import { getOnlineStatus, runOnlineChecks } from "@/lib/online-sync";
+import { getCatalog, refreshCatalog } from "@/lib/catalog-cache";
 import { WooError } from "@/lib/woo/errors";
 
 // Sempre dati freschi: le giacenze cambiano a ogni vendita
@@ -18,11 +19,28 @@ export async function GET() {
     if (denied) return denied;
     const { products, event, testMode, fetchedAt } = await getCatalog();
     const db = getDb();
-    const alerts = event.status === "active" ? await openAlerts(db, event.event.id) : [];
+    const active = event.status === "active";
+    const [alerts, online] = active
+      ? await Promise.all([openAlerts(db, event.event.id), getOnlineStatus(db)])
+      : [[], null];
     // Invii a Brevo non riusciti: si ritentano in background
     runInBackground("Nuovo tentativo Brevo", () => retryBrevoSync(db));
+    // Rete di sicurezza degli ordini online (al massimo ogni 90 s, vedi online-sync.ts)
+    if (active) {
+      runInBackground("Controllo ordini online", async () => {
+        const env = getWooEnv();
+        if (await runOnlineChecks(db, env)) await refreshCatalog(db, env);
+      });
+    }
     return Response.json(
-      { products, event, alerts, testMode, fetchedAt: new Date(fetchedAt).toISOString() },
+      {
+        products,
+        event,
+        alerts,
+        onlineWarning: online?.warning ?? null,
+        testMode,
+        fetchedAt: new Date(fetchedAt).toISOString(),
+      },
       { headers: noStore },
     );
   } catch (e) {

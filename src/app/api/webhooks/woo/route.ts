@@ -11,7 +11,9 @@ export const dynamic = "force-dynamic";
 /**
  * Webhook WooCommerce (argomenti "Ordine creato" e "Ordine aggiornato").
  * Pubblico (fuori dal login) ma protetto dalla firma HMAC. Risponde subito e lavora dopo:
- * WooCommerce disattiva i webhook che rispondono lentamente o con errori.
+ * WooCommerce disattiva i webhook che rispondono lentamente o con errori, quindi si risponde
+ * 200 in ogni caso tranne la firma sbagliata. Un ordine non elaborato qui viene comunque
+ * recuperato dal controllo periodico (online-sync.ts).
  */
 export async function POST(request: Request) {
   const body = await request.text();
@@ -23,8 +25,10 @@ export async function POST(request: Request) {
   try {
     secret = getWebhookEnv().WOO_WEBHOOK_SECRET;
   } catch (e) {
+    // Senza segreto non si può verificare la firma: niente elaborazione, ma nessun errore
+    // verso WooCommerce (gli ordini arrivano col controllo periodico)
     console.error(e);
-    return new Response("Webhook non configurato", { status: 500 });
+    return new Response("ok");
   }
   const valid = await verifyWebhookSignature(
     body,
@@ -40,7 +44,8 @@ export async function POST(request: Request) {
   try {
     order = JSON.parse(body) as WooOrder;
   } catch {
-    return new Response("Corpo non valido", { status: 400 });
+    console.error("Webhook WooCommerce: corpo non leggibile");
+    return new Response("ok");
   }
   if (!order?.id || !Array.isArray(order.line_items)) return new Response("ok");
 
