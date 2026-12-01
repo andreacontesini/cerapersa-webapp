@@ -37,7 +37,6 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 ## Da verificare
 
 - [ ] **Cassa su un telefono vero** dopo il deploy dello Step 16 (provata solo con un iPhone 14 simulato): una vendita completa con una mano, tastiere giuste nei campi, nessuno zoom toccando i campi
-- [ ] **Prodotto di test eliminato da WooCommerce** (l'id in `WOO_TEST_PRODUCT_ID` risponde "ID non valido"): per provare in locale vendite e annullamenti (anche lo Step 17) serve un nuovo prodotto di test, nascosto dal catalogo, con il suo id in `WOO_TEST_PRODUCT_ID` e `WOO_WRITE_ALLOWLIST` di `.env.local`
 
 ---
 
