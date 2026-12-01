@@ -1,352 +1,104 @@
 # TODO – Cerapersa – Cassa eventi
 
-Roadmap operativa completa. Ogni step si chiude con **commit + push** su GitHub.
+Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte e le verifiche di ogni step, è in [STORICO.md](STORICO.md).
 
 **Legenda**
 
 - `[ ]` da fare · `[x]` fatto · `[~]` in corso
-- 🆕 = punto **non presente nelle specifiche originali**, aggiunto perché necessario
-- ⚠️ = rischio o decisione da prendere prima di scrivere codice
+- 🆕 = punto aggiunto perché necessario, non richiesto esplicitamente
+- ⚠️ = decisione da prendere prima di scrivere codice
 - **Fatto quando** = criterio di accettazione dello step
 
 ---
 
 ## Regole di lavoro
 
-- Lo sviluppo segue **questa lista, nell'ordine**.
-- Ogni step si chiude con un **commit dedicato** (`Step N: …`) e push. Nessun commit che mescola due step.
-- A fine step si spuntano qui le voci completate (nello stesso commit).
+- Si segue **questa lista, nell'ordine**. Ogni step si chiude con un **commit dedicato** (`Step N: …`) e push; nessun commit mescola due step. Le voci si spuntano nello stesso commit.
+- A step concluso si sposta lo step in [STORICO.md](STORICO.md), così qui restano solo le cose da fare.
+- Prima di ogni commit passano `npm run lint`, `npm run typecheck`, `npm test` e `npm run build`.
+- **Limiti del piano gratuito Cloudflare**: `npm run cf:size` a ogni step e dopo ogni nuova dipendenza (limite 3 MiB compressi; a v1.0 ~0,95 MiB), valore riportato nel messaggio di commit; 10 ms di CPU per richiesta; 100.000 richieste al giorno (attenzione ai controlli periodici).
+- Le chiavi WooCommerce, Brevo e il segreto del webhook restano solo lato server.
+- Importi sempre in centesimi interi.
+- Messaggi dell'interfaccia in italiano.
 
-## Decisioni prese
+## Decisioni in vigore
 
-- [x] **Eventi: nessuno storico, nessun prodotto tecnico, nessun plugin.** Serve solo l'evento attivo (id, nome, data), salvato nel metadato `_cp_event` **dei prodotti della cassa**, accanto a `_cp_event_stock`. L'evento attivo è quello presente sui prodotti; alla chiusura i due metadati si svuotano. Le vendite restano riconoscibili negli ordini tramite `_cp_event_id` / `_cp_event_name`.
-- [x] **Niente ordini WooCommerce per le vendite della cassa** (decisione allo Step 7). Ogni vendita aggiorna direttamente su WooCommerce la giacenza totale (`stock_quantity`) e i pezzi al banco (`_cp_event_stock`) con un solo batch, e viene registrata in un database **Cloudflare D1** (gratuito, stesso account): righe, sconti, pagamento, evento, email del cliente. Conseguenze accettate: le vendite del mercatino non compaiono nei report/ordini di WooCommerce né negli account dei clienti; storico, annullamento e riepilogo leggono da D1
-- [x] **Niente modalità offline.** L'app funziona sempre online: niente Dexie, niente service worker/PWA, niente coda di sincronizzazione. Senza rete la cassa blocca la vendita con un messaggio chiaro.
-- [x] **Hosting gratuito, non Vercel.** Candidati: **Netlify** (piano gratuito, uso commerciale consentito, supporto nativo a Next.js) e **Cloudflare Workers** con OpenNext (piano gratuito). Si sceglie con un deploy di prova già allo Step 1, non alla fine.
-- [x] **Prezzi IVA inclusa.** Il prezzo mostrato in cassa è quello finale pagato dal cliente. Verificato allo Step 0: il calcolo tasse in WooCommerce è **disattivo**, quindi le righe si inviano col prezzo finale.
-- [x] **Nessun documento fiscale.** L'app registra le vendite e non emette scontrini.
-- [x] **Niente staging: si lavora sul sito live** con un **prodotto di test dedicato**. Di conseguenza:
-  - durante lo sviluppo le scritture su WooCommerce sono **limitate al prodotto di test** da una variabile d'ambiente (`WOO_WRITE_ALLOWLIST`);
-  - gli ordini di prova si annullano/eliminano subito dopo ogni test;
-  - backup del sito prima del primo test di scrittura.
-
----
-
-## Step 0 – Prerequisiti WooCommerce 🆕
-
-- [x] **Backup** completo del sito live
-- [x] Creare il **prodotto di test**: #1228 "Prodotto di test cassa" (semplice, scorte attive, in saldo 18 € / 32 €, pubblicato con visibilità catalogo **nascosta**: acquistabile online solo con il link diretto)
-- [x] Annotare l'id del prodotto di test in `.env.local`
-- [x] Generare le chiavi REST (lettura/scrittura) e salvarle in `.env.local`
-- [x] Verificare HTTPS e `/wp-json` raggiungibile; **l'URL va scritto con `www`** (`https://www.cera-persa.it`): senza, il redirect fa perdere le credenziali
-- [x] Verificare che firewall o plugin di sicurezza non blocchino le chiamate REST
-- [x] Controllare il catalogo: 41 prodotti, tutti semplici; 31 pubblicati, 9 in bozza, più il prodotto di test; nessun backorder
-- [x] **Regola per i prodotti senza gestione scorte** (oggi solo Palo Santo 3pz #964): compaiono in Carico con una quantità facoltativa e senza massimo (non hanno un totale su WooCommerce). Se contati, in cassa si comportano come gli altri (la vendita scala i pezzi al banco, a zero si bloccano); se lasciati vuoti ("non contati") sono sempre vendibili. Non scalano mai la giacenza WooCommerce
-- [x] Giacenze a 0 su 27 prodotti pubblicati: confermate come corrette (prodotti esauriti, non disponibili in cassa)
-- [x] **Tasse disattivate** in WooCommerce (`calc_taxes = no`): le righe si inviano col prezzo finale, nessuno scorporo IVA
-- [x] Email "Nuovo ordine" all'admin attiva → **da bloccare solo per gli ordini della cassa** (Step 7)
-- **Fatto quando**: backup fatto, prodotto di test creato, chiavi in `.env.local`, catalogo verificato. ✅
+- **Sempre online**: niente modalità offline, service worker o coda di sincronizzazione. Senza rete la vendita si blocca con un messaggio chiaro.
+- **Niente ordini WooCommerce per le vendite della cassa**: le vendite stanno su **Cloudflare D1**; su WooCommerce si scrive solo la giacenza totale (`stock_quantity`) dei prodotti gestiti.
+- **Eventi e pezzi al banco su D1** (tabelle `events`, `event_stock`); un solo evento attivo alla volta.
+- Prezzi **IVA inclusa**, calcolo tasse WooCommerce disattivo; **nessun documento fiscale**.
+- Hosting: **Cloudflare Workers** (piano gratuito) con OpenNext, deploy automatico da `main`.
+- **L'app è in produzione dalla v1.0**: scrive le giacenze vere. Le prove si fanno in locale con `WOO_WRITE_ALLOWLIST` sul prodotto di test; online solo prove in sola lettura o concordate.
+- **Nessun ordine di prova sul negozio** (compaiono nell'app WooCommerce con notifica): la logica degli ordini online si prova con notifiche firmate simulate.
 
 ---
 
-## Step 1 – Setup progetto ✅
+## Step 13 – Ordini online sempre ricevuti 🆕
 
-- [x] Progetto Next.js (App Router, TypeScript) con Tailwind e shadcn/ui
-- [x] ESLint e Prettier, struttura delle cartelle
-- [x] README e `.env.example`
-- [x] Repository GitHub collegato
-- [x] Commit e push
-- [x] 🆕 Leggere le guide in `node_modules/next/dist/docs/`: questa versione di Next.js (16) ha cambiamenti incompatibili con le precedenti (es. `middleware.ts` diventa `proxy.ts`, solo runtime Node.js: l'adattatore Cloudflare lo supporta, da provare allo Step 3; `cookies()`/`headers()`/`params` solo asincroni)
-- [x] 🆕 Impostare **Vitest** per i test unitari della logica di business (sconti, giacenze, IVA)
-- [x] 🆕 GitHub Actions: lint, typecheck, test, build e **`npm run cf:size`** a ogni push (la CI fallisce se il Worker supera il limite)
-- [x] 🆕 Validazione delle variabili d'ambiente con Zod (`src/lib/env.ts`), al primo utilizzo e per gruppi (WooCommerce, accesso, webhook), con errore chiaro che elenca le variabili mancanti
-- [x] 🆕 Fuso orario fisso `Europe/Rome` per date di eventi e ordini (`src/lib/time.ts`, testato anche con fuso diverso)
-- [x] 🆕 Configurazione Cloudflare Workers (OpenNext), worker `cerapersa`; build locale ok, ~0,95 MiB compressi su 3 MiB
-- [x] 🆕 Script `npm run cf:size`: misura il Worker compresso, avviso oltre l'80% del limite, errore oltre il 100%
-- [x] 🆕 Lockfile compatibile con npm 10 (Cloudflare usa npm 10.9.2, in locale c'è npm 11): dopo ogni modifica alle dipendenze verificare con `npx npm@10.9.2 ci --ignore-scripts --dry-run`; la CI dovrà usare la stessa versione di npm di Cloudflare
-- [x] 🆕 **Deploy di prova** su Cloudflare Workers (piano gratuito): online e funzionante, pubblicazione automatica a ogni push su `main`; Netlify non necessario
-- [x] Commit e push
+Oggi la cassa scopre gli ordini online solo tramite i due webhook. WooCommerce **disattiva da solo** un webhook dopo alcune consegne fallite di fila (5 di default: errori o risposte lente), e da quel momento nessun ordine scala più i pezzi dal banco, senza nessun avviso. Il webhook resta la via veloce, ma non deve essere l'unica.
 
----
+- [ ] **Recupero periodico degli ordini**: con un evento attivo il server legge da WooCommerce gli ordini modificati dopo l'ultimo controllo (`GET /orders?modified_after=…`) e li passa alla stessa logica del webhook (`handleOnlineOrder`, già idempotente grazie a `online_orders`): un ordine già arrivato col webhook viene ignorato, uno perso viene recuperato
+  - [ ] Si considerano solo ordini creati **dopo l'attivazione dell'evento** (il webhook oggi non ne ha bisogno, il recupero sì: altrimenti ordini vecchi toglierebbero pezzi dal banco)
+  - [ ] Punto di partenza salvato su D1 (ultimo controllo riuscito); al primo controllo si parte dall'attivazione dell'evento
+  - [ ] Avviato dal controllo della cassa ogni 30 s già esistente, ma al massimo una volta ogni 1–2 minuti (orario salvato su D1) e in background (`ctx.waitUntil`): la cassa non aspetta WooCommerce
+  - [ ] ⚠️ Valutare anche un **Cron Trigger** di Cloudflare (gratuito) per controllare anche a cassa chiusa; con OpenNext serve un punto d'ingresso personalizzato del Worker. Senza cron il recupero avviene comunque alla riapertura della cassa
+- [ ] **Controllo e riattivazione dei webhook**: lo stesso controllo legge i webhook (`GET /webhooks`); se "Cassa – ordine creato" o "Cassa – ordine aggiornato" non sono attivi li rimette in `active`; se non ci riesce (permessi, webhook eliminato) la cassa mostra un avviso
+  - [ ] ⚠️ Verificare in sola lettura che la chiave REST attuale possa leggere e modificare i webhook (serve un utente amministratore con permessi di lettura e scrittura)
+- [ ] **Il webhook non deve fallire**: rivedere la route perché risponda 200 in tutti i casi che non sono un attacco (oggi dà 500 se manca il segreto); i 401 per firma sbagliata restano
+- [ ] Indicatore discreto nella pagina Eventi: "Ordini online controllati alle hh:mm" e stato dei webhook
+- [ ] Test: recupero con WooCommerce finto (ordine perso recuperato, ordine già gestito ignorato, ordine anteriore all'evento escluso, annullamento recuperato); prova online in sola lettura della chiamata agli ordini
+- [ ] Commit e push
 
-## Step 2 – Connessione a WooCommerce ✅
-
-- [x] Verificare la connessione con una sola lettura (nessuna scrittura)
-- [x] Client WooCommerce lato server con fetch tipizzato (`src/lib/woo/`), con `import "server-only"`
-- [x] 🆕 **Protezione del live**: ogni scrittura (prodotti e ordini) passa da un controllo che, se `WOO_WRITE_ALLOWLIST` è impostata, blocca le modifiche a prodotti non elencati. In sviluppo contiene solo il prodotto di test; in produzione resta vuota
-- [x] 🆕 Gestione errori del client: timeout, nuovi tentativi su errori di rete o 5xx, messaggi di errore leggibili
-- [x] 🆕 Paginazione (`per_page=100`) per non perdere prodotti
-- [x] 🆕 Tipi TypeScript per Product, Order, LineItem e MetaData, con lettura sicura di `_cp_event_stock` (assente → 0) e `_cp_event` (assente → nessun evento)
-- [x] Endpoint `GET /api/products`: prodotti, prezzi, stock totale, giacenza evento, giacenza casa calcolata, categorie, immagine
-- [x] 🆕 Prodotti in cassa: solo quelli **pubblicati** (le bozze no); il prodotto di test compare solo in sviluppo ed è **escluso in produzione** tramite `WOO_TEST_PRODUCT_ID` (è pubblicato, quindi non basta filtrare per stato); i prodotti senza gestione scorte sono **sempre vendibili**, senza giacenza evento
-- [x] 🆕 Decodificare le entità HTML nei nomi (es. `Bergamot &amp; Pepper`)
-- [x] 🆕 Verificare con un test reale che WooCommerce **accetti e restituisca** i metadati che iniziano con `_` (es. `_cp_event_stock`) via REST
-- [x] 🆕 Test unitari: calcolo giacenza casa = totale − evento (mai negativa)
-- [x] Commit e push
-- **Fatto quando**: `/api/products` restituisce i prodotti con le tre giacenze corrette. ✅ (31 pubblicati + prodotto di test in modalità test)
-- Note:
-  - **Modalità test** = `WOO_WRITE_ALLOWLIST` non vuota: il prodotto di test compare in cassa e si può scrivere solo su di lui. Allowlist vuota = produzione
-  - Verificato sul live (#1228): WooCommerce accetta `_cp_event_stock` e `_cp_event` (oggetto JSON restituito come oggetto), `stock_quantity` non cambia; valori riportati a vuoto
-  - Le notifiche push Brevo sono disattivate sui prodotti (`sib_push_send_notification = 0`): aggiornare i metadati non invia nulla
-  - I POST non vengono ritentati (niente ordini doppi); il batch dei prodotti sì, perché idempotente
+**Fatto quando**: un ordine pagato durante l'evento toglie i pezzi dal banco anche con i webhook disattivati (entro un paio di minuti a cassa aperta), e un webhook disattivato torna attivo da solo.
 
 ---
 
-## Step 2b – Base grafica 🆕 ✅
+## Step 14 – Accesso con operatore e nuova pagina di accesso
 
-- [x] Logo vettoriale ricavato dal logo del sito (600px, vettorializzato): `public/brand/logo-stacked.svg` (su due righe) e `public/brand/logo-horizontal.svg` (orizzontale), colore `currentColor` per usarlo in qualsiasi tinta
-- [x] Correggere il bug dei font (`--font-sans: var(--font-sans)` in `globals.css`)
-- [x] Stile del sito: colori del negozio (font: **Inter**, scelto per la leggibilità in cassa al posto di Poppins) — antracite caldo `#3b3738`, crema `#fcfaf6`, salvia `#bbbfb4`, grigio `#909097`
-- [x] Componente `<Logo>` e favicon/icona coerenti
-- [x] Struttura comune delle pagine: intestazione con logo e nome evento, menu Cassa / Carico / Vendite / Eventi, stato della connessione
-- [x] Componenti a misura di banco: pulsanti e campi grandi, contrasto leggibile, utilizzabili col trackpad
-- [x] Pagina di prova `/stile` con tutti i componenti, **approvata** prima di usarli negli step successivi
-- [x] Verificare `npm run cf:size` (1,10 MiB su 3 MiB) (i font e le immagini in `public/` non pesano sul Worker)
-- [x] Commit e push
-- Note: tessere prodotto con un segmento per pezzo al banco (ambra all'ultimo pezzo, barra continua per i prodotti sempre disponibili); solo tema chiaro; testo secondario `#67636a` perché `#909097` sul crema non è abbastanza leggibile
+- [ ] ⚠️ Decidere: una **password in comune** (oggi) o **una per operatore**; elenco operatori fisso (Andrea, Gilda) in configurazione o modificabile su D1; cambio operatore senza rifare l'accesso
+- [ ] Pagina di accesso rifatta: scelta dell'operatore con due pulsanti grandi (Andrea / Gilda), poi la password; il dispositivo ricorda l'ultimo operatore; layout curato e già pensato per il telefono
+- [ ] Operatore salvato nella sessione firmata e mostrato nell'intestazione
+- [ ] Schermata di blocco: mostra chi l'ha bloccata; allo sblocco si può cambiare operatore
+- [ ] Operatore registrato su D1 (migrazione) per vendite, annullamenti, cambi di pagamento e spese; colonna "Operatore" nella pagina Vendite
+- [ ] Commit e push
+
+**Fatto quando**: ogni vendita e ogni modifica risultano fatte da Andrea o da Gilda.
 
 ---
 
-- Affinamento grafico (dopo lo Step 5): scala tipografica unica in `globals.css` (con Inter: 12/13/14/15/17/20/26/36 px, testo base 14), pesi 400/500/600, angoli 4/6/8 px, controlli a 36 px, grandi a 40 px, "Conferma vendita" a 48 px, barra superiore 56 px; niente più misure arbitrarie nei componenti. Pagina `/stile` aggiornata con la scala
+## Step 15 – Vendite contemporanee da più dispositivi 🆕
+
+Con l'app sul telefono è normale vendere in due contemporaneamente. Oggi una vendita scrive valori **assoluti** sia per i pezzi al banco (D1) sia per la giacenza WooCommerce: due vendite dello stesso prodotto a pochi secondi di distanza possono sovrascriversi, e un pezzo risulterebbe venduto due volte o non scalato.
+
+- [ ] Pezzi al banco scalati su D1 con un'operazione relativa e controllata (`qty = qty - n WHERE qty >= n`): se nel frattempo l'altro dispositivo ha venduto gli ultimi pezzi, la vendita si ferma con un messaggio chiaro
+- [ ] Scritture della giacenza WooCommerce messe in fila per prodotto (blocco breve su D1 tra rilettura e scrittura), anche per annullamenti e ordini online
+- [ ] Test con due vendite simultanee dello stesso prodotto (SQL vero e WooCommerce finto)
+- [ ] Commit e push
+
+**Fatto quando**: due vendite contemporanee dello stesso prodotto da due dispositivi danno sempre giacenze corrette.
 
 ---
 
-## Step 3 – Protezione accesso ✅
+## Step 16 – App ottimizzata per il telefono
 
-- [x] Pagina di login con una sola password (`APP_PASSWORD`)
-- [x] Cookie di sessione firmato (`SESSION_SECRET`), `HttpOnly`, `Secure`, `SameSite=Lax`
-- [x] Protezione di tutte le pagine e le API (in Next 16 tramite `proxy.ts`, verificare nella documentazione)
-- [x] 🆕 Confronto della password in tempo costante (`timingSafeEqual`)
-- [x] 🆕 Limite ai tentativi di login sbagliati (rallentamento progressivo)
-- [x] 🆕 Sessione lunga (es. 30 giorni): la cassa non deve chiedere il login a metà mercatino
-- [x] 🆕 Pulsante Logout
-- [x] 🆕 Escludere dalla protezione: `/login`, il webhook (protetto dalla firma)
-- [x] Commit e push
-- **Fatto quando**: senza login non si vede nessuna pagina e nessuna API risponde (401). ✅ Verificato con `next dev` e con il runtime Cloudflare (`wrangler dev`)
-- Note:
-  - Firma HMAC-SHA256 con Web Crypto; confronto della password in tempo costante con `crypto.subtle.verify`
-  - Cambiando `APP_PASSWORD` (o `SESSION_SECRET`) tutte le sessioni aperte decadono
-  - Doppio controllo: `src/proxy.ts` per tutte le richieste + verifica della sessione nelle API (`unauthorizedResponse()`), come raccomandato da Next 16
-  - Rallentamento progressivo per IP (0,5 s → 10 s) in memoria: best effort, ogni istanza del Worker ha la sua memoria
-  - Se mancano `APP_PASSWORD` (min. 12 caratteri) o `SESSION_SECRET` (min. 32) l'app risponde 500 a tutto: meglio bloccata che aperta
-  - Il proxy aggiunge ~0,3 MiB al Worker (1,40 MiB su 3)
+- [ ] ⚠️ Decidere i dispositivi da supportare (modello e sistema dei telefoni) e se il telefono serve per tutto o solo per la cassa
+- [ ] Cassa sul telefono: griglia prodotti a tutta larghezza, barra in basso con totale e numero di pezzi che apre il carrello; pagamento e conferma raggiungibili con il pollice
+- [ ] Navigazione tra le pagine (Cassa, Vendite, Carico, Eventi) con un menu adatto al telefono
+- [ ] Pagina Vendite: le tabelle diventano schede impilate; menu "⋯" usabile al tocco
+- [ ] Pagine Carico ed Eventi su una colonna, campi a tutta larghezza
+- [ ] Tastiere giuste nei campi (`inputmode="decimal"` per gli importi, `email` per l'email del cliente), niente zoom automatico di iOS (testo dei campi ≥ 16 px)
+- [ ] Aree di tocco di almeno 44 px, margini sicuri per notch e barra di sistema (`viewport-fit=cover`, `env(safe-area-inset-*)`)
+- [ ] ⚠️ "Aggiungi a schermata Home" con icona e apertura a tutto schermo: basta un manifest, senza service worker (resta valida la scelta "sempre online")
+- [ ] Il Mac resta com'è: nessun peggioramento del layout attuale
+- [ ] Prova su telefono vero in locale (rete Wi-Fi, prodotto di test), poi online in sola lettura
+- [ ] Commit e push
+
+**Fatto quando**: una vendita completa (scelta prodotti, sconto, contanti con resto o SumUp, conferma) si fa comodamente con una mano dal telefono.
 
 ---
 
-## Step 4 – Gestione eventi ✅
+## Idee da valutare
 
-- [x] Pagina Eventi: creare un evento (nome, data) e impostarlo come attivo
-- [x] Salvare l'evento attivo su WooCommerce: metadato `_cp_event` = `{ id, name, date }` scritto con un batch update su tutti i prodotti della cassa (id generato come UUID)
-- [x] 🆕 Lettura dell'evento attivo dai prodotti; se i prodotti riportano eventi diversi (salvataggio interrotto) mostrare un avviso e permettere di ripararlo
-- [x] 🆕 Un solo evento attivo alla volta: non se ne crea un altro finché quello corrente non è chiuso (Step 5)
-- [ ] 🆕 Nessuno storico degli eventi: alla chiusura `_cp_event` si svuota (la chiusura è allo Step 5)
-- [x] 🆕 Nome dell'evento attivo sempre visibile nell'intestazione della cassa; senza evento attivo la cassa invita a crearne uno
-- [x] Commit e push
+Proposte non ancora decise; diventano step solo dopo il via.
 
----
-
-- Note:
-  - Evento modificabile (nome e data) mantenendo lo stesso id: le vendite restano collegate
-  - In modalità test l'evento si scrive solo sul prodotto di test; verificato sul live che gli altri prodotti restano intatti
-  - Ogni Server Action verifica la sessione (sono raggiungibili anche con POST diretti); regole controllate su dati letti al momento da WooCommerce
-  - Evento nell'intestazione caricato in streaming (Suspense): la pagina non aspetta WooCommerce
-  - Nessuna cache tra richieste: una cache per istanza non si svuotava tra Server Action e rendering
-
----
-
-## Step 5 – Giacenza evento ✅
-
-- [x] Pagina di carico: lista prodotti per categoria con totale, casa ed evento, e input per i pezzi portati
-- [x] Validazione: la giacenza evento non supera il totale (né lato client né lato server)
-- [x] Salvataggio di `_cp_event_stock` con batch update (`POST /products/batch`)
-- [x] 🆕 Rileggere i valori da WooCommerce subito prima del salvataggio: se il totale è cambiato nel frattempo (ordine online), avvisare
-- [x] 🆕 Scorciatoie: "porta tutto", "azzera", +/−
-- [x] 🆕 Stampa o esportazione della lista di carico (cosa mettere negli scatoloni)
-- [x] Pulsante "Chiudi evento" che azzera tutte le giacenze evento (WooCommerce resta invariato)
-- [x] 🆕 "Chiudi evento" con conferma e **bloccato** se ci sono avvisi di ordini online non gestiti (controllo predisposto in `pendingOnlineAlerts()`, da collegare allo Step 9)
-- [x] 🆕 Prima di azzerare, mostrare la lista del rimanente da riportare a casa
-- [x] 🆕 "Chiudi evento" svuota anche `_cp_event` su tutti i prodotti, nello stesso batch
-- [x] Commit e push
-
----
-
-- Note:
-  - Prodotti esauriti nascosti per default (con interruttore "Mostra anche gli esauriti")
-  - Prodotti senza giacenza gestita: quantità facoltativa senza massimo (999), "Svuota" = non contato; alla chiusura tornano non contati (`_cp_event_stock` vuoto)
-  - Si salvano solo le righe modificate; se un totale è cambiato nel frattempo nulla viene scritto e la pagina mostra cosa è cambiato
-  - Chiusura: ripulisce `_cp_event_stock` e `_cp_event` su tutti i prodotti che li hanno (anche se non più in cassa), in un solo batch
-  - Verificato sul live (#1228): carico 5, conflitto con totale cambiato, stampa, chiusura; totale WooCommerce invariato
-
----
-
-## Step 6 – Interfaccia cassa ✅
-
-- [x] Griglia a pulsanti grandi per categoria e profumazione, con la giacenza evento visibile
-- [x] Prodotti a zero disattivati
-- [x] 🆕 Non si può aggiungere al carrello più pezzi della giacenza evento disponibile
-- [x] Carrello con Zustand: quantità, rimozione, totale
-- [x] 🆕 Carrello salvato (persist) in modo da non perderlo con un ricaricamento della pagina
-- [x] Sconto per riga, in euro o in percentuale
-- [x] 🆕 Regole dello sconto: mai sotto zero, percentuale tra 0 e 100, arrotondamento al centesimo; **calcoli in centesimi interi**, mai con numeri decimali
-- [x] 🆕 Test unitari di carrello e sconti
-- [x] Scelta del metodo di pagamento: Contanti o SumUp
-- [x] 🆕 Contanti: calcolo del resto (importo ricevuto → resto da dare)
-- [x] 🆕 SumUp: mostrare in grande l'importo da battere sul telefono, con conferma "pagamento riuscito"
-- [x] 🆕 Ricerca rapida per nome prodotto
-- [x] 🆕 Controllo connessione: senza rete (o con WooCommerce irraggiungibile) banner rosso e pulsante "Conferma vendita" disattivato
-- [x] 🆕 Giacenze aggiornate dal server a intervalli regolari (30 s), al ritorno sulla finestra e al ritorno della rete; dopo ogni vendita: Step 7
-- [x] 🆕 Layout pensato per il Mac (schermo del portatile), pulsanti grandi, utilizzabile anche con il trackpad
-- [x] Commit e push
-
----
-
-- Note:
-  - Griglia: solo prodotti al banco o sempre disponibili (interruttore per gli altri), filtri per categoria, ricerca (Invio aggiunge se c'è un solo risultato)
-  - Carrello salvato nel browser e legato all'evento: se l'evento cambia si svuota; se le giacenze scendono si adegua e avvisa
-  - Sconto per riga: % intera 1-100 o importo in euro sulla riga; calcoli in centesimi
-  - Contanti: importo facoltativo, cifre rapide ("Esatto" e tagli interi 20, 30 … 100 € maggiori del totale), resto; SumUp: importo da battere e conferma obbligatoria
-  - Totale del carrello a 26 px
-  - "Conferma vendita" pronta ma la creazione dell'ordine è allo Step 7
-  - Grafica rivista insieme: scala 12/13/14/15/17/20/26/36 px, elementi secondari più piccoli, barra in alto 48 px, pulsanti con leggera profondità e controllo a segmenti
-
----
-
-## Step 7 – Registrazione vendita (senza ordine WooCommerce) ✅
-
-- [x] Esperimento sugli ordini REST (prodotto di test, poi eliminati): bozza → completato scala la giacenza una volta, annullato la ripristina, attribuzione "Origine" accettata. Scartato per lentezza (~16 s a vendita, ogni chiamata all'hosting costa 1,3–3 s) e per scelta: niente ordini del mercatino su WooCommerce
-- [x] Database **D1** `cerapersa-cassa` creato su Cloudflare e collegato al Worker (`d1_databases`, binding `DB`) — id `b0df2629-886f-4f17-88d6-60087a6280fe`
-- [x] Migrazione SQL: tabelle `sales` (id vendita, evento, data, pagamento, totali in centesimi, email cliente, stato, piano giacenze, applicata) e `sale_lines` (prodotto, nome, quantità, prezzo, sconto, totale riga)
-- [x] Migrazioni applicate automaticamente a ogni deploy (comando di deploy di Workers Builds) e in locale (`npm run db:migrate:local`): deploy command `npx wrangler d1 migrations apply DB --remote && npx opennextjs-cloudflare deploy`
-- [x] D1 anche in sviluppo locale (`initOpenNextCloudflareForDev`)
-- [x] Server action che registra la vendita: rilettura dei soli prodotti del carrello, controllo di evento, prezzi, pezzi al banco e totale; registrazione su D1; un solo batch su WooCommerce (giacenza totale per i prodotti gestiti + pezzi al banco per quelli contati); vendita segnata come applicata
-- [x] Idempotenza: id della vendita (UUID dal browser) come chiave su D1; un nuovo tentativo riprende la stessa vendita e riapplica gli stessi valori finali (assoluti), senza doppioni
-- [x] Prodotti senza gestione scorte: nessuna giacenza WooCommerce da scalare; pezzi al banco scalati solo se contati
-- [x] Modalità test: solo prodotti dell'allowlist
-- [x] Email del cliente salvata su D1 (per Brevo, in fondo alla lista)
-- [x] Pulsante disattivato durante l'invio; in caso di errore il carrello resta intatto e si può ritentare
-- [x] Messaggio di conferma (numero vendita, incasso, resto) e svuotamento del carrello; giacenze aggiornate subito dopo
-- [x] ⚠️ Rischio accettato: tra la lettura e la scrittura della giacenza (pochi secondi) un ordine online contemporaneo potrebbe essere sovrascritto; da ridurre allo Step 9 con il webhook
-- [x] Test con SQL vero (`node:sqlite`) e WooCommerce finto
-- [x] Commit e push
-
----
-
-- Note:
-  - Verificato in locale sul live (prodotto di test): vendita in **3,3 s** (prima 16,4 s con gli ordini), giacenza 42→40 e pezzi al banco 6→4, nessun ordine creato, vendita n. 1 su D1 con righe, sconto, contanti ricevuti ed email; poi ripristinato
-  - Il segno `stock_applied` permette di riprendere una vendita rimasta a metà con un nuovo tentativo dalla cassa
-
----
-
-## ~~Step 8 – Offline~~ (rimosso)
-
-Rimosso per scelta: l'app funziona sempre online. Il controllo della connessione è allo Step 6, la protezione dai doppioni allo Step 7.
-
----
-
-## Step 9 – Ordini online durante l'evento ✅
-
-- [x] Webhook WooCommerce verso `/api/webhooks/woo` (argomenti **Ordine creato** e **Ordine aggiornato**), con verifica della firma HMAC (`X-WC-Webhook-Signature`, confronto in tempo costante)
-- [x] Risposta immediata (200) e lavoro in background con `after()`: WooCommerce disattiva i webhook lenti o in errore; risposta 200 al "ping" di creazione
-- [x] Si considerano solo gli ordini in lavorazione, in sospeso o completati (giacenza già scalata da WooCommerce); quelli in attesa di pagamento vengono ignorati
-- [x] Formula: casa prima = giacenza attuale + quantità ordinata − pezzi al banco; se non bastano, i mancanti si prendono dal banco (anche in parte, es. 3 ordinati, 1 a casa → 2 dal banco)
-- [x] Idempotenza: tabella D1 `online_orders` (presa in carico prima di scrivere, valori finali riapplicabili); notifiche ripetute ignorate
-- [x] Avvisi su D1 (`online_alerts`), mostrati nella cassa tramite il controllo ogni 30 s già esistente, con "Messo da parte"
-- [x] Il banner mostra numero d'ordine, cliente (nome e iniziale), prodotto e quantità
-- [x] `pendingOnlineAlerts()` collegato: "Chiudi evento" bloccato finché ci sono avvisi aperti
-- [x] Ordine poi annullato, rimborsato o fallito: pezzi rimessi al banco (se l'evento è ancora lo stesso); avviso chiuso se non ancora gestito, altrimenti avviso "Rimetti al banco"
-- [x] Webhook ignorato se non c'è un evento attivo; prodotti senza giacenza gestita esclusi
-- [x] Verificato in locale con webhook firmati sul prodotto di test: ping, firma sbagliata (401), ordine non pagato ignorato, 2 pezzi presi dal banco con avviso, notifica ripetuta ignorata, "Messo da parte", annullamento con "Rimetti al banco", chiusura bloccata; poi ripristinato
-- [x] **Configurazione**: segreto `WOO_WEBHOOK_SECRET` su Cloudflare e due webhook in WooCommerce ("Cassa – ordine creato", "Cassa – ordine aggiornato") con lo stesso segreto
-- [x] Prova online con un ordine vero del prodotto di test (#1231): pezzi presi dal banco in 13 s con banner "Metti da parte"; annullato → pezzi rimessi al banco in 93 s e avviso chiuso; ordine eliminato e prodotto ripristinato
-- [x] Commit e push
-- Note:
-  - WooCommerce invia i webhook tramite le sue operazioni pianificate: possono arrivare con qualche secondo o minuto di ritardo se il sito ha poco traffico
-  - Rischio residuo: una vendita al banco scrive la giacenza totale assoluta; se un ordine online dello stesso prodotto arriva negli stessi 2-3 secondi, il suo scalo può essere sovrascritto
-
----
-
-## Velocità delle pagine 🆕 ✅
-
-- [x] Misura iniziale online: 2–4 s per pagina con dati (lettura del catalogo da WooCommerce, ripetuta per pagina e intestazione)
-- [x] Copia del catalogo su D1 (`catalog_cache`, migrazione 0003): pagine e controllo della cassa leggono la copia; aggiornata in background dopo 15 s, riletta subito solo se assente o più vecchia di 10 minuti
-- [x] Una sola lettura per richiesta; copia corretta subito dopo vendita e carico, rifatta dopo modifiche all'evento e ordini online
-- [x] Lavoro in background con `ctx.waitUntil` di Cloudflare: `after()` faceva aspettare alcune pagine (punte di 4–8 s)
-- [x] Schermata di caricamento immediata al cambio pagina
-- [x] Risultato online: ~0,8 s per pagina con dati, senza punte. Il resto è il costo fisso di Cloudflare Workers + Next.js (anche le pagine senza dati rispondono in 0,3–0,7 s)
-
----
-
-## Step 10 – Storico e annullamento ✅
-
-- [x] Pagina Vendite: vendite dell'evento attivo lette da D1, dalla più recente (numero, ora, prodotti, sconti, email, pagamento, totale); in cima numero di vendite, contanti / SumUp e incassato
-- [x] Annullamento con conferma: vendita segnata come annullata su D1, giacenza totale e pezzi al banco ripristinati su WooCommerce; le vendite annullate restano visibili, barrate
-- [x] 🆕 Annullamento idempotente: i valori finali (attuale + pezzi venduti) si salvano nella vendita prima di scrivere (migrazione 0004), un nuovo tentativo riscrive gli stessi valori
-- [x] 🆕 Un annullamento non si ripete; solo vendite dell'evento attivo; modalità test rispettata
-- [x] 🆕 "Correggi pagamento" (contanti ↔ SumUp) senza annullare la vendita
-- [x] 🆕 Copia del catalogo corretta subito dopo l'annullamento
-- [x] Verificato in locale sul prodotto di test: 2 vendite (3 pezzi), correzione del pagamento, annullamento della vendita da 2 pezzi (giacenza 39→41, banco 5→7); poi ripristinato
-- [x] Commit e push
-
----
-
-- Pagina riorganizzata (su richiesta): riepilogo in alto con **Incassi**, **Spese** (aggiungibili e rimovibili, voci rapide "Costo evento", "Benzina", "Parcheggio", "Pranzo"; tabella D1 `event_expenses`, migrazione 0005) e **Bilancio** (incassato − spese = netto); sotto la tabella delle vendite con colonne allineate e azioni in un menu "⋯" per riga (Cambia in Contanti/SumUp, Annulla vendita… con conferma)
-
----
-
-## Step 11 – Riepilogo evento ✅
-
-- [x] Totale incassato, diviso tra contanti e SumUp (da D1) — nella pagina Vendite
-- [x] 🆕 Spese dell'evento e bilancio netto — nella pagina Vendite
-- [x] Pezzi venduti per prodotto (tabella nella pagina Vendite, dal più venduto, con totale)
-- [x] 🆕 Riepilogo dell'evento attivo, mostrato anche prima di "Chiudi evento" (vendite, incassato, spese, netto e link al riepilogo completo)
-- [x] 🆕 Totale sconti concessi e numero di vendite (scontrino medio)
-- [x] 🆕 Quadratura di cassa: contanti incassati e SumUp totali (riquadro Incassi)
-- [x] Commit e push
-
----
-
-- [x] 🆕 Eliminazione di un evento concluso dallo storico con tutte le sue statistiche (vendite, righe, spese, pezzi al banco, ordini online e avvisi), con conferma; solo D1, le giacenze su WooCommerce non cambiano
-
----
-
-## Nice to have
-
-- [x] **Schermata di blocco**: pulsante "Blocca" in alto; la sessione firmata diventa "bloccata" (anche lato server: pagine reindirizzate a `/blocco`, API con 423); si sblocca solo con la password (stesso rallentamento dei tentativi del login), poi si torna alla pagina di prima con il carrello intatto. Cancellare i cookie non sblocca: porta al login
-  - Blocco automatico per inattività: non attivato (scomodo al banco); da aggiungere se richiesto, con tempo a scelta
-- [x] **Eventi futuri**: eventi su D1 (migrazione 0006) in programma, attivo (uno solo, vincolo nel database) o concluso; pagina Eventi con evento attivo, prossimi eventi (Attiva / Modifica / Elimina), nuovo evento con luogo facoltativo ("Crea e attiva" o "Salva tra i prossimi"), eventi conclusi con vendite, incassato, netto e link al riepilogo
-- [x] **Evento e pezzi al banco spostati in D1** (migrazione 0007, tabella `event_stock`): su WooCommerce resta solo la giacenza totale. Carico, attivazione e chiusura scrivono solo su D1; le vendite scrivono su WooCommerce solo la giacenza dei prodotti gestiti; il webhook degli ordini online non scrive più su WooCommerce. Importazione una tantum dei vecchi metadati `_cp_event`/`_cp_event_stock`, poi svuotati. Eliminata la "riparazione evento" (non può più capitare). Corretto il testo della pagina Carico (il negozio online vende sulla giacenza totale)
-- [x] **Brevo**: nel carrello blocco "Cliente" con nome, cognome ed email (facoltativi, salvati con la vendita, migrazione 0008). Dopo una vendita con email il contatto viene creato o aggiornato su Brevo (`updateEnabled`: esiste → aggiornato, non esiste → creato) con attributi FIRSTNAME, LASTNAME, EVENTO e lista 6 "Cerapersa - WooCommerce"; nome e cognome vuoti non sovrascrivono quelli presenti. Invio in background; se fallisce la vendita segna l'errore e la cassa ritenta ogni 30 s. Senza `BREVO_API_KEY` l'invio è spento
-  - [x] Configurazione: chiave API (blocco per IP disattivato su Brevo, necessario per Cloudflare), lista 6 "Cerapersa - WooCommerce", attributi FIRSTNAME/LASTNAME/EVENTO; variabili su Cloudflare
-  - [x] Prova con un contatto temporaneo: creato su Brevo con nome, cognome, evento e lista 6; vendita segnata come inviata
-- [x] **Disattivazione dell'evento attivo**: pulsante "Disattiva" nella pagina Eventi, solo se l'evento non ha vendite valide (le annullate non contano) né avvisi di ordini online da gestire; con conferma, l'evento torna tra i prossimi e il carico (pezzi al banco) si svuota; spese e giacenze WooCommerce non cambiano. Eliminando poi un evento in programma si eliminano anche le sue vendite annullate e le spese
-- [x] **Timer delle operazioni**: le operazioni che scrivono (vendita, annullamento, cambio pagamento, carico, chiusura, eventi, spese, avvisi) mostrano un avviso con secondi trascorsi, stima del tempo che manca e barra di avanzamento; compare solo oltre mezzo secondo e lascia il posto all'esito
-
----
-
-## Step 12 – Deploy
-
-- [x] Deploy su Cloudflare Workers già attivo: si mantiene così (decisione dell'utente)
-- [x] Chiavi REST e webhook WooCommerce: si mantengono quelli attuali (decisione dell'utente)
-- [x] Prova completa online in modalità test, in autonomia (prodotto di test): evento → carico (WooCommerce invariato) → vendita contanti 2 pezzi (3,3 s) → vendita SumUp con sconto 10% (3,3 s) → spesa → correzione pagamento → annullamento (3,3 s) → riepilogo e prodotti venduti → chiusura (4,4 s) → eliminazione dallo storico; nessun ordine creato su WooCommerce; giacenza riportata al valore di partenza (40)
-- [x] Ordini online: logica verificata con notifiche firmate in locale e webhook online già provato (ordine #1231); niente nuovi ordini veri
-- [x] Nome dell'app: "Cerapersa – Cassa eventi"
-- [x] **Passaggio in produzione**: su Cloudflare rimossa `WOO_WRITE_ALLOWLIST` (unica variabile cambiata; senza variabile = produzione) → si vendono tutti i prodotti, il prodotto di test sparisce dalla cassa
-- [x] Verifica in sola lettura dopo il passaggio: 31 prodotti in cassa (32 pubblicati su WooCommerce meno quello di test), prodotto di test escluso, avviso "Modalità test" sparito da tutte le pagine, nessuna scrittura sui prodotti veri
-- [x] Commit, push e tag `v1.0`
-
----
-
-## Controlli trasversali (in ogni step) 🆕
-
-- [ ] **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
-  - dimensione del Worker: `npm run cf:size` (limite 3 MiB compressi; oggi ~0,95 MiB) — riportare il valore nel messaggio di commit dello step
-  - tempo CPU per richiesta (10 ms sul piano gratuito; l'attesa delle risposte di WooCommerce non conta): niente elaborazioni pesanti lato server
-  - richieste giornaliere (100.000/giorno): attenzione al polling degli avvisi (Step 9) e ai refresh automatici
-  - preferire dipendenze leggere; verificare il peso prima di aggiungerne una grande
-
-- [ ] Le chiavi WooCommerce non arrivano mai al browser (solo codice lato server)
-- [ ] `npm run lint`, `npm run typecheck`, test e `npm run build` passano prima di ogni commit
-- [ ] Gli importi si calcolano sempre in centesimi interi
-- [ ] Ogni scrittura su WooCommerce si prova **solo sul prodotto di test** (sito live, protetto da `WOO_WRITE_ALLOWLIST`) e gli ordini di prova si annullano subito dopo
-- [ ] Un commit dedicato per step, nell'ordine della lista
-- [ ] I messaggi dell'interfaccia sono in italiano
+- Nessuna per ora.
