@@ -76,7 +76,7 @@ export function ProductGrid({
         <div
           role="tablist"
           aria-label="Categorie"
-          className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
+          className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
         >
           {[ALL, ...categories].map((c) => (
             <button

@@ -59,7 +59,7 @@ export function ProductTile({
       onClick={onSelect}
       disabled={soldOut}
       className={cn(
-        "group flex min-h-32 w-full flex-col justify-between gap-3 rounded-lg border border-linea bg-card p-3.5 text-left transition-[border-color,box-shadow,transform] duration-150",
+        "group flex min-h-32 w-full flex-col justify-between gap-3 rounded-lg border border-linea bg-card p-3.5 text-left transition-[border-color,box-shadow,transform] duration-150 max-md:min-h-24 max-md:gap-2 max-md:p-3",
         "shadow-[0_1px_2px_rgb(59_55_56/0.05)] hover:border-salvia hover:shadow-[0_2px_8px_rgb(59_55_56/0.08)] focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none active:scale-[0.98]",
         "disabled:cursor-not-allowed disabled:bg-muted disabled:shadow-none disabled:active:scale-100",
       )}

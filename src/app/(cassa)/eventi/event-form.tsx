@@ -94,7 +94,8 @@ export function EventForm({
           {state.error}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      {/* Telefono: pulsanti a tutta larghezza, uno sotto l'altro */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap [&>button]:max-sm:h-11">
         {mode === "create" ? (
           <>
             {canActivate ? (

@@ -288,7 +288,7 @@ function LoadRow({
           : null;
 
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 sm:grid-cols-[1fr_5rem_5rem_13rem]">
+    <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-4 py-2.5 max-sm:py-3 sm:grid-cols-[1fr_5rem_5rem_13rem]">
       <span className="flex min-w-0 flex-col">
         <span className={cn("font-medium", managed && max === 0 && "text-muted-foreground")}>
           {p.name}
@@ -301,6 +301,12 @@ function LoadRow({
             )}
           >
             {changed && editable && !managed ? "Modificato" : note}
+          </span>
+        ) : null}
+        {/* Telefono: le colonne Totale e A casa non ci stanno, i numeri vanno qui */}
+        {managed ? (
+          <span className="text-xs text-muted-foreground tabular-nums sm:hidden">
+            Totale {total ?? 0} · a casa {Math.max(0, (total ?? 0) - v)}
           </span>
         ) : null}
       </span>

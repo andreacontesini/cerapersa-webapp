@@ -62,13 +62,9 @@ export function CartPanel({
   return (
     <aside
       aria-label="Carrello"
-      // Telefono: scorre tutto il carrello (righe, cliente, pagamento); sul Mac solo le righe
-      className={cn(
-        "flex min-h-0 flex-col border-l border-linea bg-card max-md:overflow-y-auto",
-        className,
-      )}
+      className={cn("flex min-h-0 flex-col border-l border-linea bg-card", className)}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-linea px-4 py-3 max-md:sticky max-md:top-0 max-md:z-10 max-md:bg-card">
+      <div className="flex items-center justify-between gap-2 border-b border-linea px-4 py-3">
         {onClose ? (
           <Button
             variant="ghost"
@@ -100,58 +96,64 @@ export function CartPanel({
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto max-md:flex-none max-md:overflow-visible">
-        {cart.lines.length === 0 ? (
-          <p className="px-4 py-10 text-center text-muted-foreground">
-            Tocca un prodotto per aggiungerlo.
-          </p>
-        ) : (
-          <ul className="divide-y divide-linea">
-            {cart.lines.map((l) => (
-              <CartRow key={l.productId} line={l} stock={stockOf(l.productId)} />
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3 border-t border-linea px-4 py-4">
-        {totals.discount > 0 ? (
-          <dl className="flex flex-col gap-0.5 text-xs">
-            <div className="flex justify-between text-muted-foreground">
-              <dt>Subtotale</dt>
-              <dd>{formatEuro(totals.subtotal)}</dd>
-            </div>
-            <div className="flex justify-between text-salvia-scura">
-              <dt>Sconti</dt>
-              <dd>−{formatEuro(totals.discount)}</dd>
-            </div>
-          </dl>
-        ) : null}
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm text-muted-foreground">Totale</span>
-          <span className="text-2xl font-semibold">{formatEuro(totals.total)}</span>
+      {/* Telefono: scorrono righe, totale, cliente e pagamento; "Conferma vendita" resta in fondo.
+          Sul Mac scorrono solo le righe. */}
+      <div className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto max-md:flex-none max-md:overflow-visible">
+          {cart.lines.length === 0 ? (
+            <p className="px-4 py-10 text-center text-muted-foreground">
+              Tocca un prodotto per aggiungerlo.
+            </p>
+          ) : (
+            <ul className="divide-y divide-linea">
+              {cart.lines.map((l) => (
+                <CartRow key={l.productId} line={l} stock={stockOf(l.productId)} />
+              ))}
+            </ul>
+          )}
         </div>
 
-        {cart.lines.length > 0 ? <CustomerEmail /> : null}
+        <div className="flex flex-col gap-3 border-t border-linea px-4 pt-4 pb-3 md:pb-0">
+          {totals.discount > 0 ? (
+            <dl className="flex flex-col gap-0.5 text-xs">
+              <div className="flex justify-between text-muted-foreground">
+                <dt>Subtotale</dt>
+                <dd>{formatEuro(totals.subtotal)}</dd>
+              </div>
+              <div className="flex justify-between text-salvia-scura">
+                <dt>Sconti</dt>
+                <dd>−{formatEuro(totals.discount)}</dd>
+              </div>
+            </dl>
+          ) : null}
+          <div className="flex items-baseline justify-between">
+            <span className="text-sm text-muted-foreground">Totale</span>
+            <span className="text-2xl font-semibold">{formatEuro(totals.total)}</span>
+          </div>
 
-        <Segmented
-          label="Metodo di pagamento"
-          value={cart.payment}
-          onChange={cart.setPayment}
-          disabled={cart.lines.length === 0}
-          options={[
-            { value: "contanti", label: "Contanti" },
-            { value: "sumup", label: "SumUp" },
-          ]}
-        />
+          {cart.lines.length > 0 ? <CustomerEmail /> : null}
 
-        {cart.payment === "contanti" && cart.lines.length > 0 ? (
-          <CashBox total={totals.total} />
-        ) : null}
-        {cart.payment === "sumup" && cart.lines.length > 0 ? (
-          <SumupBox total={totals.total} />
-        ) : null}
+          <Segmented
+            label="Metodo di pagamento"
+            value={cart.payment}
+            onChange={cart.setPayment}
+            disabled={cart.lines.length === 0}
+            options={[
+              { value: "contanti", label: "Contanti" },
+              { value: "sumup", label: "SumUp" },
+            ]}
+          />
 
+          {cart.payment === "contanti" && cart.lines.length > 0 ? (
+            <CashBox total={totals.total} />
+          ) : null}
+          {cart.payment === "sumup" && cart.lines.length > 0 ? (
+            <SumupBox total={totals.total} />
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 px-4 pt-3 pb-4 max-md:border-t max-md:border-linea max-md:shadow-[0_-4px_12px_rgb(59_55_56/0.06)]">
         <Button
           size="xl"
           className="w-full"
@@ -195,7 +197,19 @@ export function CartPanel({
             });
           }}
         >
-          {pending ? "Registrazione in corso…" : "Conferma vendita"}
+          {pending ? (
+            "Registrazione in corso…"
+          ) : (
+            <>
+              Conferma vendita
+              {/* Telefono: il totale resta visibile anche quando sopra si scorre */}
+              {totals.total > 0 ? (
+                <span className="font-normal opacity-80 md:hidden">
+                  · {formatEuro(totals.total)}
+                </span>
+              ) : null}
+            </>
+          )}
         </Button>
         {saleError ? (
           <p role="alert" className="rounded-md bg-mattone-chiaro px-3 py-2 text-sm text-mattone">

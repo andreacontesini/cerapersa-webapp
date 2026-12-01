@@ -47,10 +47,18 @@ function Row({
           strong && "font-semibold",
         )}
       >
-        {label}
+        {/* Azioni (es. cestino) accanto alla voce: gli importi restano allineati a destra
+            come nelle altre schede */}
+        {children ? (
+          <span className="flex items-center gap-1">
+            <span className="min-w-0">{label}</span>
+            {children}
+          </span>
+        ) : (
+          label
+        )}
       </th>
       <td className={cn("py-2 text-right tabular-nums", strong && "font-semibold")}>{value}</td>
-      {children !== undefined ? <td className="w-9 py-1 pl-1 text-right">{children}</td> : null}
     </tr>
   );
 }
@@ -94,7 +102,10 @@ export function EventSummary({
     });
 
   return (
-    <section aria-labelledby="riepilogo" className="grid gap-4 lg:grid-cols-[1fr_1fr_16rem]">
+    <section
+      aria-labelledby="riepilogo"
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[1fr_1fr_16rem]"
+    >
       <h2 id="riepilogo" className="sr-only">
         Riepilogo
       </h2>
@@ -158,7 +169,7 @@ export function EventSummary({
                       aria-label={`Togli la spesa ${e.label}`}
                       disabled={pending}
                       onClick={() => remove(e)}
-                      className="text-muted-foreground hover:text-mattone"
+                      className="-my-1 text-muted-foreground hover:text-mattone max-md:size-9"
                     >
                       <Trash2 aria-hidden />
                     </Button>
@@ -167,9 +178,7 @@ export function EventSummary({
               ))
             )}
             {expenses.length > 0 ? (
-              <Row label="Totale spese" value={formatEuro(balance.spent)} strong>
-                {""}
-              </Row>
+              <Row label="Totale spese" value={formatEuro(balance.spent)} strong />
             ) : null}
           </tbody>
         </table>
@@ -181,7 +190,8 @@ export function EventSummary({
               add();
             }}
           >
-            <div className="flex flex-wrap gap-1">
+            {/* Telefono: voci rapide su una riga che scorre */}
+            <div className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] md:mx-0 md:flex-wrap md:px-0">
               {EXPENSE_SUGGESTIONS.map((s) => (
                 <button
                   key={s}
@@ -191,7 +201,7 @@ export function EventSummary({
                     amountRef.current?.focus();
                   }}
                   className={cn(
-                    "rounded-sm border px-2 py-0.5 text-xs transition-colors",
+                    "shrink-0 rounded-sm border px-2 py-0.5 text-xs whitespace-nowrap transition-colors max-md:px-3 max-md:py-2",
                     label === s
                       ? "border-antracite bg-antracite text-crema"
                       : "border-linea text-muted-foreground hover:text-foreground",
@@ -201,14 +211,15 @@ export function EventSummary({
                 </button>
               ))}
             </div>
-            <div className="flex gap-2">
+            {/* Telefono: descrizione a tutta larghezza, sotto importo e "Aggiungi" */}
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:flex">
               <Input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 placeholder="Descrizione"
                 aria-label="Descrizione della spesa"
                 maxLength={60}
-                className="h-8 flex-1 text-sm"
+                className="col-span-2 h-8 flex-1 text-sm max-md:h-10"
               />
               <Input
                 ref={amountRef}
@@ -217,9 +228,14 @@ export function EventSummary({
                 placeholder="0,00"
                 inputMode="decimal"
                 aria-label="Importo della spesa in euro"
-                className="h-8 w-24 text-right text-sm"
+                className="h-8 min-w-0 text-right text-sm max-md:h-10 md:w-24"
               />
-              <Button type="submit" size="sm" disabled={pending || !label.trim() || !amount.trim()}>
+              <Button
+                type="submit"
+                size="sm"
+                className="max-md:h-10"
+                disabled={pending || !label.trim() || !amount.trim()}
+              >
                 <Plus aria-hidden />
                 Aggiungi
               </Button>
@@ -249,7 +265,7 @@ export function EventSummary({
               balance.net < 0 ? "text-mattone" : "text-foreground",
             )}
           >
-            {formatEuro(balance.net)}
+            {formatEuro(balance.net).replace("-", "−")}
           </span>
         </div>
       </div>

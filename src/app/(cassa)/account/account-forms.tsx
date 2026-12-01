@@ -131,7 +131,13 @@ export function AddOperatorForm() {
         />
       </div>
       <div>
-        <Button type="submit" variant="outline" size="lg" disabled={pending}>
+        <Button
+          type="submit"
+          variant="outline"
+          size="lg"
+          className="max-sm:w-full"
+          disabled={pending}
+        >
           {pending ? "Creazione…" : "Crea l'account"}
         </Button>
       </div>

@@ -82,10 +82,10 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
                   <th scope="col" className="py-2 pl-4 font-normal">
                     Prodotto
                   </th>
-                  <th scope="col" className="w-24 py-2 text-right font-normal">
+                  <th scope="col" className="w-14 py-2 text-right font-normal md:w-24">
                     Pezzi
                   </th>
-                  <th scope="col" className="w-32 py-2 pr-4 text-right font-normal">
+                  <th scope="col" className="w-24 py-2 pr-4 text-right font-normal md:w-32">
                     Incassato
                   </th>
                 </tr>
@@ -93,7 +93,7 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
               <tbody className="divide-y divide-linea">
                 {sold.map((p) => (
                   <tr key={p.productId}>
-                    <td className="py-2 pl-4">{p.name}</td>
+                    <td className="py-2 pr-2 pl-4">{p.name}</td>
                     <td className="py-2 text-right tabular-nums">{p.qty}</td>
                     <td className="py-2 pr-4 text-right tabular-nums">
                       {formatEuro(p.totalCents)}
