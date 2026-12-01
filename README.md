@@ -80,6 +80,21 @@ npm run user:password -- gilda --local             # sul database di sviluppo
 
 La nuova password vale subito; le sessioni aperte di quell'utente si chiudono.
 
+## Installare l'app (Mac e telefono)
+
+La cassa si installa come un'app: icona nel Dock, finestra propria senza barra degli indirizzi.
+È sempre la stessa webapp online (gli aggiornamenti arrivano da soli, serve la rete).
+
+- **Mac, Safari**: apri la cassa → menu File → **Aggiungi al Dock**.
+- **Mac, Chrome**: icona **Installa** a destra nella barra degli indirizzi (oppure menu ⋮ →
+  Trasmetti, salva e condividi → Installa pagina come app).
+- **iPhone**: Safari → Condividi → **Aggiungi alla schermata Home**.
+- **Android**: Chrome → menu ⋮ → **Installa app**.
+
+L'app installata con Safari ha cookie propri: al primo avvio si rifà l'accesso. Manifest e icone
+sono in `public/` (`manifest.webmanifest`, `icons/`, `apple-touch-icon.png`) e raggiungibili
+senza login.
+
 ## Struttura
 
 ```

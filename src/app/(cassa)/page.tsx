@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { PosScreen } from "@/components/pos/pos-screen";
@@ -6,6 +7,8 @@ import { openAlerts } from "@/lib/alerts-repo";
 import { getDb } from "@/lib/db/server";
 import { getCatalog } from "@/lib/catalog-cache";
 import { hasEventLoad } from "@/lib/event-stock-repo";
+
+export const metadata: Metadata = { title: "Cassa" };
 
 export default async function CassaPage() {
   // Sempre al momento della richiesta: dati e variabili d'ambiente esistono solo a runtime

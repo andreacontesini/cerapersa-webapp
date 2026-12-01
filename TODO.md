@@ -38,24 +38,7 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 ## Da verificare
 
 - [ ] **Cassa su un telefono vero** dopo il deploy dello Step 16 (provata solo con un iPhone 14 simulato): una vendita completa con una mano, tastiere giuste nei campi, nessuno zoom toccando i campi
-
----
-
-## Step 18 – App installabile sul Mac (e sul telefono)
-
-La webapp si installa come un'app vera e propria: icona nel Dock e nel Launchpad, finestra propria senza barra degli indirizzi, apertura con ⌘+Tab. È sempre la stessa webapp online: gli aggiornamenti arrivano da soli, nessun App Store, nessun service worker (resta valida la scelta "sempre online").
-
-- [ ] **Manifest** (`app/manifest.ts`, convenzione di Next.js: leggere prima `node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/01-metadata/manifest.md`): nome "Cerapersa – Cassa eventi", nome breve "Cassa", `start_url` sulla cassa, `display: "standalone"`, colori del sito
-- [ ] **Icone**: PNG 192 e 512 px dal logo (anche versione "maskable" con margini) e `apple-touch-icon` 180 px per Safari e iPhone
-- [ ] ⚠️ Manifest e icone raggiungibili **senza login** (escluderli da `src/proxy.ts`): il browser li scarica senza cookie, e un redirect al login impedisce l'installazione
-- [ ] ⚠️ Manifest dinamico o file in `public/`: su Cloudflare le pagine generate alla build danno errore 500 (niente cache incrementale)
-- [ ] Barra del titolo della finestra con il colore dell'app (`theme_color`) e titolo delle pagine adatto ("Cassa", "Vendite"…)
-- [ ] Link esterni (es. WooCommerce) aperti nel browser, non dentro la finestra dell'app
-- [ ] Prova di installazione sul Mac: **Safari** (File → Aggiungi al Dock) e **Chrome** (icona "Installa" nella barra degli indirizzi); sul telefono "Aggiungi a schermata Home"
-- [ ] Istruzioni brevi nel README; nota: l'app installata con Safari ha cookie propri, quindi al primo avvio si rifà l'accesso
-- [ ] Commit e push
-
-**Fatto quando**: sul Mac la cassa si apre dal Dock in una finestra propria, con la sua icona, e funziona come nel browser.
+- [ ] **Installazione dell'app sul Mac** dopo il deploy dello Step 18: Safari → File → Aggiungi al Dock (o Chrome → Installa); la cassa si apre dal Dock in una finestra propria, con la sua icona. Al primo avvio si rifà l'accesso
 
 ---
 

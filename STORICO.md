@@ -446,6 +446,23 @@ Soluzione scelta: **un'operazione alla volta**. Mentre un operatore registra una
 
 ---
 
+## Step 18 – App installabile sul Mac (e sul telefono) ✅
+
+La webapp si installa come un'app vera e propria: icona nel Dock e nel Launchpad, finestra propria senza barra degli indirizzi. È sempre la stessa webapp online: aggiornamenti automatici, nessun App Store, nessun service worker.
+
+- [x] **Manifest** statico `public/manifest.webmanifest` (letta la documentazione di Next.js: il manifest come route sarebbe generato alla build, su Cloudflare un file statico è più sicuro): nome "Cerapersa – Cassa eventi", nome breve "Cassa", `start_url` e `scope` "/", `display: "standalone"`, colori crema del sito
+- [x] **Icone** generate dal logo `src/app/icon.svg`: PNG 192 e 512 px (arrotondate), 512 px "maskable" a tutto campo con la lettera ridotta all'80% per la zona sicura, `apple-touch-icon` 180 px; collegate nei metadati (`manifest`, `appleWebApp` con titolo "Cassa", `icons.apple`)
+- [x] Manifest e icone **senza login** (esclusi dal matcher di `src/proxy.ts`)
+- [x] `theme_color` crema; titolo "Cassa" anche per la pagina principale (le altre avevano già il loro)
+- [x] Link esterni: nell'app non ce ne sono
+- [x] Verifica sul runtime Cloudflare (`wrangler dev` sulla build OpenNext): manifest e 4 icone 200 senza cookie con i tipi giusti, link nella pagina presenti; Chromium (`Page.getInstallabilityErrors`) non segnala nessun errore di installabilità
+- [ ] Installazione vera sul Mac (Safari "Aggiungi al Dock", Chrome "Installa"): spostata in "Da verificare" nel TODO
+- [x] Istruzioni nel README (Mac Safari/Chrome, iPhone, Android; cookie propri dell'app Safari)
+- [x] Worker: 1,76 MiB su 3 MiB
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

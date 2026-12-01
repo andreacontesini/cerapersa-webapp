@@ -64,6 +64,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Tutto tranne i file statici
-  matcher: ["/((?!_next/static|_next/image|icon.svg|brand/|robots.txt).*)"],
+  // Tutto tranne i file statici. Manifest e icone dell'app senza login: il browser li scarica
+  // senza cookie per installare l'app (Dock del Mac, schermata Home)
+  matcher: [
+    "/((?!_next/static|_next/image|icon.svg|brand/|icons/|apple-touch-icon.png|manifest.webmanifest|robots.txt).*)",
+  ],
 };
