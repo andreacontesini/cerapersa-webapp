@@ -35,13 +35,6 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
-## Da verificare
-
-- [ ] **Cassa su un telefono vero** dopo il deploy dello Step 16 (provata solo con un iPhone 14 simulato): una vendita completa con una mano, tastiere giuste nei campi, nessuno zoom toccando i campi
-- [ ] **Installazione dell'app sul Mac** dopo il deploy dello Step 18: Safari → File → Aggiungi al Dock (o Chrome → Installa); la cassa si apre dal Dock in una finestra propria, con la sua icona. Al primo avvio si rifà l'accesso
-
----
-
 ## Idee da valutare
 
 Proposte non ancora decise; diventano step solo dopo il via.
