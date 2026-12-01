@@ -77,10 +77,16 @@ Quando si attiva un evento l'app controlla da sola che tutto sia pronto, invece 
 
 ## Step 15 – Accesso con operatore e nuova pagina di accesso
 
-Deciso: **ognuno ha il suo nome utente e la sua password** (Andrea, Gilda); la password in comune di oggi sparisce.
+Deciso: **ognuno ha il suo nome utente e la sua password, scelti da lui** (Andrea, Gilda); la password in comune di oggi sparisce.
 
-- [ ] Utenti salvati come segreto su Cloudflare (nome utente, nome visualizzato, hash della password; niente password in chiaro né nel repository), con uno script locale per generare l'hash
-  - [ ] ⚠️ Hash con PBKDF2 (Web Crypto, nessuna dipendenza): scegliere le iterazioni restando nei 10 ms di CPU per richiesta del piano gratuito; il rallentamento dei tentativi già esistente resta, per utente e per IP
+- [ ] Utenti su D1 (tabella `users`, migrazione): nome utente (unico, senza distinzione maiuscole/minuscole), nome visualizzato, hash della password, data di creazione e ultimo accesso; mai password in chiaro
+  - [ ] ⚠️ Hash con PBKDF2 (Web Crypto, nessuna dipendenza) con sale per utente: scegliere le iterazioni restando nei 10 ms di CPU per richiesta del piano gratuito; il rallentamento dei tentativi già esistente resta, per utente e per IP
+- [ ] **Primo avvio**: finché non esiste nessun utente, l'accesso avviene con la password in comune di oggi e porta subito a "Crea il tuo account" (nome utente, nome visualizzato, password ripetuta due volte); creato il primo utente, la password in comune non vale più
+- [ ] **Account dell'altro operatore**: un utente già entrato crea l'account dell'altro con una password provvisoria; al primo accesso l'app chiede di sceglierne una nuova (e permette di cambiare il nome utente)
+- [ ] **Il mio account**: ognuno può cambiare nome utente, nome visualizzato e password, confermando con la password attuale; cambiata la password, le altre sessioni di quell'utente vengono chiuse
+- [ ] Regole: nome utente 3–30 caratteri (lettere, numeri, punto, trattino); password di almeno 8 caratteri; messaggi d'errore chiari
+- [ ] ⚠️ Password dimenticata: senza email di recupero, la reimposta l'altro operatore con una provvisoria (come alla creazione); se entrambi la perdono, reset da terminale con `wrangler d1 execute` (documentato nel README)
+- [ ] ⚠️ Decidere se serve poter disattivare o eliminare un utente (proposta: sì, solo per un utente diverso da sé e mai l'ultimo rimasto)
 - [ ] Pagina di accesso rifatta: nome utente e password, il dispositivo ricorda l'ultimo nome utente; layout curato e già pensato per il telefono
 - [ ] Utente salvato nella sessione firmata e mostrato nell'intestazione; "Esci" per cambiare operatore
 - [ ] Schermata di blocco: mostra chi l'ha bloccata e si sblocca con la sua password; da lì l'altro operatore può entrare con le proprie credenziali (cambio operatore, carrello intatto)
