@@ -1,10 +1,10 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { hasValidSession } from "@/lib/auth/server";
+import { currentUser, hasValidSession } from "@/lib/auth/server";
 import { getCatalog, patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
-import { EnvError } from "@/lib/env";
+import { EnvError, getWooEnv } from "@/lib/env";
 import { addExpense, parseExpenseInput, removeExpense } from "@/lib/expenses-repo";
 import { setPayment } from "@/lib/sales-repo";
 import { cancelSale, SaleError } from "@/lib/sales-service";
@@ -14,12 +14,13 @@ type Result = { ok: true } | { ok: false; error: string };
 const NOT_LOGGED: Result = { ok: false, error: "Sessione scaduta: accedi di nuovo." };
 
 export async function cancelSaleAction(saleId: string): Promise<Result> {
-  if (!(await hasValidSession())) return NOT_LOGGED;
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
   try {
     const { event } = await getCatalog();
     if (event.status !== "active") return { ok: false, error: "Nessun evento attivo." };
     const db = getDb();
-    const plan = await cancelSale(saleId, event.event.id, db);
+    const plan = await cancelSale(saleId, event.event.id, db, getWooEnv(), me.id);
     await patchCatalogStock(
       Object.entries(plan).map(([id, t]) => ({
         id: Number(id),
@@ -46,10 +47,11 @@ export async function changePaymentAction(
   saleId: string,
   payment: "contanti" | "sumup",
 ): Promise<Result> {
-  if (!(await hasValidSession())) return NOT_LOGGED;
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
   if (payment !== "contanti" && payment !== "sumup")
     return { ok: false, error: "Metodo non valido." };
-  await setPayment(getDb(), saleId, payment);
+  await setPayment(getDb(), saleId, payment, me.id);
   refresh();
   return { ok: true };
 }
@@ -60,12 +62,13 @@ async function activeEventId(): Promise<string | null> {
 }
 
 export async function addExpenseAction(input: { label: string; amount: string }): Promise<Result> {
-  if (!(await hasValidSession())) return NOT_LOGGED;
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
   const parsed = parseExpenseInput(input);
   if (!parsed.ok) return { ok: false, error: parsed.error };
   const eventId = await activeEventId();
   if (!eventId) return { ok: false, error: "Nessun evento attivo." };
-  await addExpense(getDb(), { eventId, ...parsed.value });
+  await addExpense(getDb(), { eventId, ...parsed.value, createdBy: me.id });
   refresh();
   return { ok: true };
 }

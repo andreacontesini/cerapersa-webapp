@@ -50,9 +50,35 @@ Vedi [`.env.example`](.env.example).
 | `WOO_BASE_URL`        | URL del negozio WooCommerce               |
 | `WOO_CONSUMER_KEY`    | Chiave REST (lettura e scrittura)         |
 | `WOO_CONSUMER_SECRET` | Segreto REST                              |
-| `APP_PASSWORD`        | Password unica per accedere alla cassa    |
+| `APP_PASSWORD`        | Password comune del solo primo avvio      |
 | `SESSION_SECRET`      | Segreto per firmare il cookie di sessione |
 | `WOO_WEBHOOK_SECRET`  | Segreto dei webhook degli ordini          |
+
+## Accesso e operatori
+
+Ognuno entra con **nome utente e password propri** (utenti su D1, password con hash PBKDF2).
+Vendite, annullamenti, cambi di pagamento e spese registrano chi li ha fatti.
+
+- **Primo avvio**: finché non esiste nessun utente, la pagina di accesso chiede la password
+  comune (`APP_PASSWORD`) e porta a "Crea il tuo account". Creato il primo account, la password
+  comune non vale più (la variabile si può togliere da Cloudflare).
+- **Altri operatori**: dalla pagina Account (nome in alto a destra) si crea l'account con una
+  password provvisoria; al primo accesso l'operatore sceglie la sua.
+- **Cambio password** dalla pagina Account (serve quella attuale): gli altri dispositivi dello
+  stesso utente devono rientrare.
+
+### Password dimenticata
+
+Non c'è recupero via email: le password non si possono leggere, si sostituiscono. Dal Mac, nella
+cartella del progetto (serve `npx wrangler login` fatto una volta):
+
+```bash
+npm run user:password -- gilda                     # chiede due volte la nuova password
+npm run user:password -- gilda --create "Gilda"    # crea un utente (es. se non ce n'è nessuno)
+npm run user:password -- gilda --local             # sul database di sviluppo
+```
+
+La nuova password vale subito; le sessioni aperte di quell'utente si chiudono.
 
 ## Struttura
 

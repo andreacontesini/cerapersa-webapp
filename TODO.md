@@ -29,30 +29,8 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 - Prezzi **IVA inclusa**, calcolo tasse WooCommerce disattivo; **nessun documento fiscale**.
 - Hosting: **Cloudflare Workers** (piano gratuito) con OpenNext, deploy automatico da `main`.
 - **L'app è in produzione dalla v1.0**: scrive le giacenze vere. Le prove si fanno in locale con `WOO_WRITE_ALLOWLIST` sul prodotto di test; online solo prove in sola lettura o concordate.
+- **Accesso con account personali** (Andrea, Gilda) su D1: ogni scrittura nelle azioni registra l'operatore (`currentUser()`); il proxy controlla solo la firma del cookie, pagine, API e azioni verificano l'utente su D1.
 - **Nessun ordine di prova sul negozio** (compaiono nell'app WooCommerce con notifica): la logica degli ordini online si prova con notifiche firmate simulate.
-
----
-
-## Step 15 – Accesso con operatore e nuova pagina di accesso
-
-Deciso: **ognuno ha il suo nome utente e la sua password, scelti da lui** (Andrea, Gilda); la password in comune di oggi sparisce.
-
-- [ ] Utenti su D1 (tabella `users`, migrazione): nome utente (unico, senza distinzione maiuscole/minuscole), nome visualizzato, hash della password, data di creazione e ultimo accesso; mai password in chiaro
-  - [ ] ⚠️ Hash con PBKDF2 (Web Crypto, nessuna dipendenza) con sale per utente: scegliere le iterazioni restando nei 10 ms di CPU per richiesta del piano gratuito; il rallentamento dei tentativi già esistente resta, per utente e per IP
-- [ ] **Primo avvio**: finché non esiste nessun utente, l'accesso avviene con la password in comune di oggi e porta subito a "Crea il tuo account" (nome utente, nome visualizzato, password ripetuta due volte); creato il primo utente, la password in comune non vale più
-- [ ] **Account dell'altro operatore**: un utente già entrato crea l'account dell'altro con una password provvisoria; al primo accesso l'app chiede di sceglierne una nuova (e permette di cambiare il nome utente)
-- [ ] **Il mio account**: ognuno può cambiare nome utente, nome visualizzato e password, confermando con la password attuale; cambiata la password, le altre sessioni di quell'utente vengono chiuse
-- [ ] Regole: nome utente 3–30 caratteri (lettere, numeri, punto, trattino); password di almeno 8 caratteri; messaggi d'errore chiari
-- [ ] Password dimenticata: nessuna funzione nell'app; si reimposta dal Mac con uno script da terminale (`npm run user:password -- <nome utente>`) che chiede la nuova password e scrive l'hash su D1 tramite `wrangler` (documentato nel README)
-- Niente disattivazione o eliminazione degli utenti: saranno sempre due
-- [ ] Pagina di accesso rifatta: nome utente e password, il dispositivo ricorda l'ultimo nome utente; layout curato e già pensato per il telefono
-- [ ] Utente salvato nella sessione firmata e mostrato nell'intestazione; "Esci" per cambiare operatore
-- [ ] Schermata di blocco: mostra chi l'ha bloccata e si sblocca con la sua password; da lì l'altro operatore può entrare con le proprie credenziali (cambio operatore, carrello intatto)
-- [ ] Le sessioni aperte con la vecchia password comune scadono: dopo il deploy si rientra con le nuove credenziali
-- [ ] Operatore registrato su D1 (migrazione) per vendite, annullamenti, cambi di pagamento e spese; colonna "Operatore" nella pagina Vendite
-- [ ] Commit e push
-
-**Fatto quando**: ogni vendita e ogni modifica risultano fatte da Andrea o da Gilda.
 
 ---
 

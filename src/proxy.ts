@@ -1,20 +1,23 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { EnvError, getAuthEnv } from "@/lib/env";
-import { readSessionState, SESSION_COOKIE } from "@/lib/auth/session";
+import { readSession, SESSION_COOKIE } from "@/lib/auth/session";
 
-/** Percorsi raggiungibili senza login. Il webhook è protetto dalla sua firma. */
-const isPublic = (pathname: string) =>
-  pathname === "/login" || pathname.startsWith("/api/webhooks/");
+/**
+ * Primo controllo su ogni richiesta: solo firma e scadenza del cookie (niente database).
+ * Che l'utente esista ancora e che non abbia cambiato password lo verificano pagine, API e
+ * azioni leggendo D1 (lib/auth/server.ts).
+ */
 
 const LOCK_PAGE = "/blocco";
+const SETUP_PAGE = "/benvenuto";
+const isWebhook = (pathname: string) => pathname.startsWith("/api/webhooks/");
 
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  let secrets;
+  let secret;
   try {
-    const env = getAuthEnv();
-    secrets = { password: env.APP_PASSWORD, secret: env.SESSION_SECRET };
+    secret = getAuthEnv().SESSION_SECRET;
   } catch (e) {
     // Configurazione mancante: meglio bloccare tutto che lasciare la cassa aperta
     const message = e instanceof EnvError ? e.message : "Configurazione non valida";
@@ -22,41 +25,42 @@ export async function proxy(request: NextRequest) {
     return new NextResponse(message, { status: 500 });
   }
 
-  const state = await readSessionState(request.cookies.get(SESSION_COOKIE)?.value, secrets);
+  const session = await readSession(request.cookies.get(SESSION_COOKIE)?.value, secret);
   const redirectTo = (path: string, next?: string) => {
     const url = new URL(path, request.url);
     if (next && next !== "/") url.searchParams.set("next", next);
     return NextResponse.redirect(url);
   };
+  const apiError = (error: string, status: number) =>
+    NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
 
-  // Cassa bloccata: solo la schermata di blocco (e il login), il resto è inaccessibile
-  if (state === "locked") {
-    if (pathname === LOCK_PAGE || pathname === "/login" || pathname.startsWith("/api/webhooks/")) {
-      return NextResponse.next();
-    }
-    if (pathname.startsWith("/api/")) {
-      return NextResponse.json(
-        { error: "Cassa bloccata" },
-        { status: 423, headers: { "Cache-Control": "no-store" } },
-      );
-    }
-    return redirectTo(LOCK_PAGE, pathname + search);
+  if (isWebhook(pathname)) return NextResponse.next();
+
+  // Primo avvio: solo la creazione del primo account
+  if (session?.kind === "setup") {
+    if (pathname === SETUP_PAGE || pathname === "/login") return NextResponse.next();
+    if (pathname.startsWith("/api/")) return apiError("Accesso richiesto", 401);
+    return redirectTo(SETUP_PAGE);
   }
 
-  if (state === "unlocked") {
-    if (pathname === "/login" || pathname === LOCK_PAGE) return redirectTo("/");
+  if (session?.kind === "user") {
+    // Cassa bloccata: solo la schermata di blocco e l'accesso (per cambiare operatore)
+    if (session.locked) {
+      if (pathname === LOCK_PAGE || pathname === "/login") return NextResponse.next();
+      if (pathname.startsWith("/api/")) return apiError("Cassa bloccata", 423);
+      return redirectTo(LOCK_PAGE, pathname + search);
+    }
+    if (pathname === SETUP_PAGE) return redirectTo("/");
+    // /login resta raggiungibile: se la sessione non vale più (password cambiata altrove)
+    // la pagina mostra il modulo, altrimenti rimanda alla cassa
     return NextResponse.next();
   }
 
   // Nessuna sessione valida
-  if (isPublic(pathname)) return NextResponse.next();
-  if (pathname.startsWith("/api/")) {
-    return NextResponse.json(
-      { error: "Accesso richiesto" },
-      { status: 401, headers: { "Cache-Control": "no-store" } },
-    );
-  }
-  return redirectTo("/login", pathname === LOCK_PAGE ? "/" : pathname + search);
+  if (pathname === "/login") return NextResponse.next();
+  if (pathname.startsWith("/api/")) return apiError("Accesso richiesto", 401);
+  const next = pathname === LOCK_PAGE || pathname === SETUP_PAGE ? "/" : pathname + search;
+  return redirectTo("/login", next);
 }
 
 export const config = {

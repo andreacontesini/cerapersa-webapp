@@ -383,6 +383,31 @@ Quando si attiva un evento l'app controlla da sola che tutto sia pronto, invece 
 
 ---
 
+## Step 15 – Accesso con operatore e nuova pagina di accesso ✅
+
+Deciso: **ognuno ha il suo nome utente e la sua password, scelti da lui** (Andrea, Gilda); la password in comune sparisce.
+
+- [x] Utenti su D1 (tabella `users`, migrazione 0010): nome utente unico e sempre minuscolo, nome visualizzato, hash della password, password provvisoria sì/no, versione delle sessioni, creazione e ultimo accesso; mai password in chiaro, l'hash non esce dal repository degli utenti
+  - [x] Hash PBKDF2-SHA256 (Web Crypto, nessuna dipendenza) con sale per utente, **25.000 iterazioni** (misurato: ~3,3 ms su Mac, dentro i 10 ms di CPU di Cloudflare); iterazioni salvate nell'hash, aumentabili in futuro. Confronto in tempo costante; nome utente inesistente → hash finto, stessi tempi
+  - [x] Rallentamento dei tentativi per IP **e** per nome utente (login, sblocco, conferma con password attuale)
+- [x] **Primo avvio**: senza utenti la pagina di accesso chiede la password comune (`APP_PASSWORD`, ora facoltativa) e apre una sessione di 30 minuti valida solo per "Crea il tuo account" (`/benvenuto`); creazione atomica (solo se non esiste nessun utente); poi la password comune non vale più
+- [x] **Account dell'altro operatore** dalla pagina Account con password provvisoria; al primo accesso `/primo-accesso` obbliga a sceglierne una (e permette di cambiare nome utente); finché non lo fa, il resto della cassa è chiuso
+- [x] **Il mio account** (`/account`, nome in alto a destra): nome visualizzato, nome utente e nuova password, sempre con la password attuale; cambiata la password, le altre sessioni dello stesso utente decadono (versione delle sessioni +1)
+- [x] Regole: nome utente 3–30 caratteri (lettere, numeri, punto, trattino); password di almeno 8; errori sotto ogni campo
+- [x] Password dimenticata: `npm run user:password -- <nome utente>` (anche `--create "Nome"` e `--local`) chiede due volte la password senza mostrarla e la scrive su D1 con `wrangler`; un test verifica che l'app accetti gli hash dello script. Istruzioni nel README
+- Niente disattivazione o eliminazione degli utenti
+- [x] Pagina di accesso rifatta (comune a primo avvio, primo accesso e blocco): nome utente e password, "mostra password", campi a 17 px (niente zoom su iPhone), il dispositivo ricorda l'ultimo nome utente
+- [x] Sessione firmata v2 con utente e versione delle sessioni; il proxy controlla solo la firma, pagine (layout della cassa), API e azioni verificano l'utente su D1. Nome dell'operatore nell'intestazione, "Esci" per cambiare
+- [x] Schermata di blocco: "Bloccata da …", si sblocca solo con la password di chi ha bloccato; "Entra con un altro account" per cambiare operatore (carrello intatto, è nel browser)
+- [x] Le sessioni con la vecchia password comune non valgono più: dopo il deploy si passa dal primo avvio
+- [x] Operatore registrato (migrazione 0010) per vendite, annullamenti, cambi di pagamento e spese; colonna "Operatore" nella pagina Vendite (con "annullata da … alle …" e "pagamento cambiato da …"), nome accanto alle spese
+- [x] Test: sessione v2 (utente, blocco, primo avvio, token manomessi e del vecchio formato), password e regole, compatibilità con lo script, utenti (primo account una volta sola, nomi unici, provvisoria, cambio password), operatore sulle vendite
+- [x] Prova completa nel browser in locale (Playwright): primo avvio con password comune sbagliata/giusta → creazione account → altro operatore (nome già usato rifiutato) → la password comune sparisce → primo accesso con provvisoria (resto della cassa chiuso) → blocco (API 423, la password dell'altro non sblocca) → cambio operatore → cambio password: questo dispositivo resta dentro, l'altro torna all'accesso (API 401); nessun errore in pagina. Utenti di prova poi tolti dal database locale
+- [x] Worker: 1,75 MiB su 3 MiB
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

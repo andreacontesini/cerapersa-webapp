@@ -68,6 +68,8 @@ export async function registerSale(
   input: SaleInput,
   db: D1Database,
   env: WooEnv = getWooEnv(),
+  /** Operatore che registra la vendita */
+  userId: number | null = null,
 ): Promise<SaleResult> {
   const ids = [...new Set(input.lines.map((l) => l.productId))];
   // Modalità test: solo prodotti dell'allowlist
@@ -103,6 +105,7 @@ export async function registerSale(
       customerLastName: plan.lastName,
       stockPlan: plan.stockPlan,
       lines: plan.lines,
+      createdBy: userId,
     });
   } catch (e) {
     // Due richieste quasi simultanee con lo stesso id: la seconda riprende la prima
@@ -166,6 +169,8 @@ export async function cancelSale(
   activeEventId: string,
   db: D1Database,
   env: WooEnv = getWooEnv(),
+  /** Operatore che annulla */
+  userId: number | null = null,
 ): Promise<StockPlan> {
   const found = await getSale(db, saleId);
   if (!found) throw new SaleError("Vendita non trovata.");
@@ -219,9 +224,9 @@ export async function cancelSale(
     env,
     db
       .prepare(
-        "UPDATE sales SET status = 'cancelled', cancelled_at = ? WHERE id = ? AND status = 'completed'",
+        "UPDATE sales SET status = 'cancelled', cancelled_at = ?, cancelled_by = ? WHERE id = ? AND status = 'completed'",
       )
-      .bind(new Date().toISOString(), saleId),
+      .bind(new Date().toISOString(), userId, saleId),
   );
   return plan;
 }

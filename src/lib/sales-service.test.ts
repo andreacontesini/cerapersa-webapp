@@ -4,6 +4,7 @@ import { setEventStock } from "./event-stock-repo";
 import { insertEvent } from "./events-repo";
 import type { WooEnv } from "./env";
 import type { SaleInput } from "./sale";
+import { createFirstUser, createUser } from "./auth/users-repo";
 import { listSales, setPayment } from "./sales-repo";
 import { cancelSale, registerSale } from "./sales-service";
 import type { WooProduct } from "./woo/types";
@@ -292,5 +293,34 @@ describe("elenco vendite e correzione del pagamento", () => {
       payment: "sumup",
       cash_received_cents: null,
     });
+  });
+
+  it("registra chi vende, chi cambia il pagamento e chi annulla", async () => {
+    fakeWoo();
+    const db = await seededDb();
+    const a = await createFirstUser(db, {
+      username: "andrea",
+      displayName: "Andrea",
+      passwordHash: "h",
+    });
+    if (!a.ok) throw new Error();
+    const g = await createUser(db, {
+      username: "gilda",
+      displayName: "Gilda",
+      passwordHash: "h",
+      createdBy: a.user.id,
+    });
+    if (!g.ok) throw new Error();
+    await registerSale(sale(), db, env, a.user.id);
+    await setPayment(db, sale().saleId, "sumup", g.user.id);
+    let [row] = await listSales(db, "e1");
+    expect(row.sale).toMatchObject({
+      created_by_name: "Andrea",
+      payment_changed_by_name: "Gilda",
+      cancelled_by_name: null,
+    });
+    await cancelSale(sale().saleId, "e1", db, env, g.user.id);
+    [row] = await listSales(db, "e1");
+    expect(row.sale).toMatchObject({ status: "cancelled", cancelled_by_name: "Gilda" });
   });
 });

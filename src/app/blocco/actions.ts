@@ -1,38 +1,18 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { authSecrets, hasValidSession } from "@/lib/auth/server";
-import {
-  checkPassword,
-  createSessionToken,
-  readSessionState,
-  safeNextPath,
-  SESSION_COOKIE,
-  SESSION_MAX_AGE_S,
-} from "@/lib/auth/session";
-import { loginThrottle } from "@/lib/auth/throttle";
+import { verifyPassword } from "@/lib/auth/password";
+import { clientIp, recordFailure, recordSuccess, throttleAttempt } from "@/lib/auth/request";
+import { currentUser, getSessionUser, setUserSession } from "@/lib/auth/server";
+import { safeNextPath } from "@/lib/auth/session";
+import { getUserById } from "@/lib/auth/users-repo";
+import { getDb } from "@/lib/db/server";
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function setSession(locked: boolean) {
-  (await cookies()).set(
-    SESSION_COOKIE,
-    await createSessionToken(authSecrets(), Date.now(), { locked }),
-    {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_MAX_AGE_S,
-    },
-  );
-}
-
-/** Blocca la cassa: la sessione resta, ma serve la password per tornare a lavorare. */
+/** Blocca la cassa: la sessione resta, ma serve la password di chi l'ha bloccata. */
 export async function lockAction(formData: FormData) {
-  if (!(await hasValidSession())) redirect("/login");
-  await setSession(true);
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  await setUserSession(user, { locked: true });
   const next = safeNextPath(String(formData.get("next") ?? ""));
   redirect(next === "/" ? "/blocco" : `/blocco?next=${encodeURIComponent(next)}`);
 }
@@ -42,21 +22,20 @@ export interface UnlockState {
 }
 
 export async function unlockAction(_prev: UnlockState, formData: FormData): Promise<UnlockState> {
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  const state = await readSessionState(token, authSecrets());
-  if (state !== "locked") redirect(state === "unlocked" ? "/" : "/login");
+  const session = await getSessionUser();
+  if (!session) redirect("/login");
+  if (!session.locked) redirect("/");
 
-  const h = await headers();
-  const key = h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "?";
-  const wait = loginThrottle.delayFor(key);
-  if (wait > 0) await sleep(wait);
-
+  const keys = [`ip:${await clientIp()}`, `user:${session.username}`];
+  await throttleAttempt(keys);
+  const db = getDb();
+  const user = await getUserById(db, session.id);
   const password = String(formData.get("password") ?? "");
-  if (!password || !(await checkPassword(password, authSecrets()))) {
-    loginThrottle.recordFailure(key);
+  if (!user || !password || !(await verifyPassword(password, user.password_hash))) {
+    recordFailure(keys);
     return { error: "Password non corretta. Riprova." };
   }
-  loginThrottle.recordSuccess(key);
-  await setSession(false);
+  recordSuccess(keys);
+  await setUserSession(user);
   redirect(safeNextPath(String(formData.get("next") ?? "")));
 }

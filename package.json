@@ -18,7 +18,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply DB --remote"
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "user:password": "node scripts/user-password.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

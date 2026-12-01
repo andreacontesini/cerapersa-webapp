@@ -54,6 +54,9 @@ export function SalesList({
             <th scope="col" className="w-16 py-2 font-normal">
               Ora
             </th>
+            <th scope="col" className="w-24 py-2 font-normal">
+              Operatore
+            </th>
             <th scope="col" className="py-2 font-normal">
               Prodotti
             </th>
@@ -115,6 +118,22 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
       <tr className={cn("align-top", cancelled && "bg-muted/50", pending && "opacity-60")}>
         <td className="py-2.5 pl-4 text-muted-foreground tabular-nums">{sale.number}</td>
         <td className="py-2.5 tabular-nums">{formatTime(new Date(sale.created_at))}</td>
+        <td className="py-2.5 pr-3">
+          <span className={cn("block truncate", !sale.created_by_name && "text-muted-foreground")}>
+            {sale.created_by_name ?? "—"}
+          </span>
+          {cancelled && sale.cancelled_by_name ? (
+            <span className="block text-xs text-muted-foreground">
+              annullata da {sale.cancelled_by_name}
+              {sale.cancelled_at ? ` alle ${formatTime(new Date(sale.cancelled_at))}` : ""}
+            </span>
+          ) : null}
+          {!cancelled && sale.payment_changed_by_name ? (
+            <span className="block text-xs text-muted-foreground">
+              pagamento cambiato da {sale.payment_changed_by_name}
+            </span>
+          ) : null}
+        </td>
         <td className="py-2.5 pr-3">
           <ul className={cn("flex flex-col gap-0.5", strike)}>
             {lines.map((l) => (
@@ -183,7 +202,7 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
       </tr>
       {confirming ? (
         <tr className="bg-mattone-chiaro">
-          <td colSpan={6} className="px-4 py-2">
+          <td colSpan={7} className="px-4 py-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex-1">
                 Annullare la vendita n. {sale.number} da {formatEuro(sale.total_cents)}? I pezzi

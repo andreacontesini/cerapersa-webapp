@@ -137,7 +137,20 @@ export function EventSummary({
               </tr>
             ) : (
               expenses.map((e) => (
-                <Row key={e.id} label={e.label} value={formatEuro(e.amount_cents)}>
+                <Row
+                  key={e.id}
+                  label={
+                    <>
+                      {e.label}
+                      {e.created_by_name ? (
+                        <span className="ml-1.5 text-xs text-muted-foreground">
+                          · {e.created_by_name}
+                        </span>
+                      ) : null}
+                    </>
+                  }
+                  value={formatEuro(e.amount_cents)}
+                >
                   {readOnly ? null : (
                     <Button
                       variant="ghost"

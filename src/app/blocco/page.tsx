@@ -1,33 +1,46 @@
 import { Lock } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { logout } from "@/app/login/actions";
-import { Logo } from "@/components/brand/logo";
+import { AuthLayout } from "@/components/auth/auth-layout";
 import { Button } from "@/components/ui/button";
+import { getSessionUser } from "@/lib/auth/server";
 import { UnlockForm } from "./unlock-form";
 
 export const metadata: Metadata = { title: "Cassa bloccata" };
+export const dynamic = "force-dynamic";
 
 export default async function BloccoPage({ searchParams }: PageProps<"/blocco">) {
+  const user = await getSessionUser();
+  if (!user) redirect("/login");
+  if (!user.locked) redirect("/");
   const { next } = await searchParams;
+  const nextPath = typeof next === "string" ? next : undefined;
+  const otherLogin = `/login${nextPath ? `?next=${encodeURIComponent(nextPath)}` : ""}`;
   return (
-    <main className="flex flex-1 items-center justify-center px-4 py-12">
-      <div className="flex w-full max-w-sm flex-col gap-8">
-        <div className="flex flex-col items-center gap-4">
-          <Logo variant="stacked" className="h-20 text-antracite" />
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Lock aria-hidden className="size-3.5" />
-            Cassa bloccata
-          </p>
-        </div>
-        <div className="rounded-lg border border-linea bg-card p-5">
-          <UnlockForm next={typeof next === "string" ? next : undefined} />
-        </div>
-        <form action={logout} className="flex justify-center">
-          <Button type="submit" variant="ghost" size="xs" className="text-muted-foreground">
-            Esci dalla cassa
-          </Button>
-        </form>
-      </div>
-    </main>
+    <AuthLayout
+      title="Cassa bloccata"
+      subtitle={
+        <span className="inline-flex items-center gap-1.5">
+          <Lock aria-hidden className="size-3.5" />
+          Bloccata da {user.display_name}
+        </span>
+      }
+      footer={
+        <>
+          <Link href={otherLogin} className="text-sm font-medium text-foreground underline">
+            Entra con un altro account
+          </Link>
+          <form action={logout}>
+            <Button type="submit" variant="ghost" size="xs" className="text-muted-foreground">
+              Esci dalla cassa
+            </Button>
+          </form>
+        </>
+      }
+    >
+      <UnlockForm next={nextPath} username={user.username} />
+    </AuthLayout>
   );
 }

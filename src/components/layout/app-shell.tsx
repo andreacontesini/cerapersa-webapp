@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut } from "lucide-react";
+import { CircleUser, LogOut } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
@@ -10,8 +10,11 @@ import { MainNav } from "./main-nav";
 /** Struttura comune delle pagine della cassa. */
 export function AppShell({
   eventSlot,
+  userName,
   children,
 }: {
+  /** Operatore collegato */
+  userName: string;
   /** Evento attivo, mostrato in alto */
   eventSlot?: React.ReactNode;
   children: React.ReactNode;
@@ -27,6 +30,16 @@ export function AppShell({
           <div className="ml-auto flex min-w-0 items-center gap-3">
             <div className="hidden min-w-0 md:flex">{eventSlot}</div>
             <ConnectionStatus />
+            <Button
+              variant="ghost"
+              size="xs"
+              className="text-muted-foreground"
+              render={<Link href="/account" />}
+              nativeButton={false}
+            >
+              <CircleUser aria-hidden />
+              {userName}
+            </Button>
             <LockButton />
             <form action={logout}>
               <Button type="submit" variant="ghost" size="xs" className="text-muted-foreground">

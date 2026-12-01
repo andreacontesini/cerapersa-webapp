@@ -31,7 +31,16 @@ const wooSchema = z.object({
 });
 
 const authSchema = z.object({
-  APP_PASSWORD: z.string().min(12, "deve avere almeno 12 caratteri"),
+  /**
+   * Password comune del primo avvio: serve solo finché non esiste nessun utente (Step 15).
+   * Creati gli account si può togliere.
+   */
+  APP_PASSWORD: z
+    .string()
+    .trim()
+    .transform((v) => v || undefined)
+    .pipe(z.string().min(12, "deve avere almeno 12 caratteri").optional())
+    .optional(),
   SESSION_SECRET: z.string().min(32, "deve avere almeno 32 caratteri (openssl rand -base64 32)"),
 });
 

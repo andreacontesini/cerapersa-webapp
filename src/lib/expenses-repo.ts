@@ -8,6 +8,9 @@ export interface ExpenseRow {
   label: string;
   amount_cents: number;
   created_at: string;
+  created_by: number | null;
+  /** Nome di chi l'ha aggiunta (da listExpenses) */
+  created_by_name?: string | null;
 }
 
 /** Voci proposte nel modulo delle spese. */
@@ -34,7 +37,11 @@ export function parseExpenseInput(data: { label: unknown; amount: unknown }) {
 
 export async function listExpenses(db: D1Database, eventId: string): Promise<ExpenseRow[]> {
   const { results } = await db
-    .prepare("SELECT * FROM event_expenses WHERE event_id = ? ORDER BY id")
+    .prepare(
+      `SELECT e.*, u.display_name AS created_by_name FROM event_expenses e
+       LEFT JOIN users u ON u.id = e.created_by
+       WHERE e.event_id = ? ORDER BY e.id`,
+    )
     .bind(eventId)
     .all<ExpenseRow>();
   return results;
@@ -42,13 +49,13 @@ export async function listExpenses(db: D1Database, eventId: string): Promise<Exp
 
 export async function addExpense(
   db: D1Database,
-  e: { eventId: string; label: string; amountCents: number },
+  e: { eventId: string; label: string; amountCents: number; createdBy?: number | null },
 ) {
   await db
     .prepare(
-      "INSERT INTO event_expenses (event_id, label, amount_cents, created_at) VALUES (?, ?, ?, ?)",
+      "INSERT INTO event_expenses (event_id, label, amount_cents, created_at, created_by) VALUES (?, ?, ?, ?, ?)",
     )
-    .bind(e.eventId, e.label, e.amountCents, new Date().toISOString())
+    .bind(e.eventId, e.label, e.amountCents, new Date().toISOString(), e.createdBy ?? null)
     .run();
 }
 

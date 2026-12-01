@@ -1,12 +1,12 @@
 "use server";
 
-import { hasValidSession } from "@/lib/auth/server";
+import { currentUser, hasValidSession } from "@/lib/auth/server";
 import { markAlertHandled } from "@/lib/alerts-repo";
 import { runInBackground } from "@/lib/background";
 import { syncSaleToBrevo } from "@/lib/brevo-sync";
 import { patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
-import { EnvError } from "@/lib/env";
+import { EnvError, getWooEnv } from "@/lib/env";
 import { saleInputSchema } from "@/lib/sale";
 import { registerSale, SaleError, type SaleResult } from "@/lib/sales-service";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
@@ -14,14 +14,15 @@ import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 export type ConfirmSaleResult = { ok: true; sale: SaleResult } | { ok: false; error: string };
 
 export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
-  if (!(await hasValidSession())) return { ok: false, error: "Sessione scaduta: accedi di nuovo." };
+  const me = await currentUser();
+  if (!me) return { ok: false, error: "Sessione scaduta: accedi di nuovo." };
   const parsed = saleInputSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, error: "Dati della vendita non validi: ricarica la cassa." };
   }
   try {
     const db = getDb();
-    const sale = await registerSale(parsed.data, db);
+    const sale = await registerSale(parsed.data, db, getWooEnv(), me.id);
     // La copia del catalogo riceve subito i nuovi valori: la griglia si aggiorna senza attese
     await patchCatalogStock(
       Object.entries(sale.stockPlan).map(([id, t]) => ({

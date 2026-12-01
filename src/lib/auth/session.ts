@@ -1,28 +1,38 @@
 /**
  * Sessione firmata con HMAC-SHA256 (Web Crypto: funziona in Node e su Cloudflare).
  * Token: base64url(payload JSON) + "." + base64url(firma).
- * Il payload contiene un'impronta della password: cambiando APP_PASSWORD tutte le sessioni decadono.
+ *
+ * Formato v2 (Step 15): la sessione è di un utente (id + versione delle sue sessioni, che
+ * cresce a ogni cambio password) oppure di "primo avvio" (nessun utente ancora: serve solo a
+ * creare il primo account). I token del formato precedente (password comune) non valgono più.
+ *
+ * Qui si verificano solo firma e scadenza; che l'utente esista e che la versione sia ancora
+ * quella giusta lo controlla il server leggendo D1 (lib/auth/server.ts).
  */
 
 export const SESSION_COOKIE = "cp_session";
 export const SESSION_MAX_AGE_S = 30 * 24 * 60 * 60; // 30 giorni: niente login a metà mercatino
-
-export interface AuthSecrets {
-  password: string;
-  secret: string;
-}
+/** La sessione di primo avvio serve solo a creare il primo account. */
+export const SETUP_MAX_AGE_S = 30 * 60;
+/** Ultimo nome utente usato su questo dispositivo (per precompilare l'accesso). */
+export const LAST_USER_COOKIE = "cp_last_user";
 
 interface Payload {
-  v: 1;
+  v: 2;
   iat: number;
   exp: number;
-  pv: string;
+  /** Utente (assente nella sessione di primo avvio) */
+  uid?: number;
+  /** Versione delle sessioni dell'utente al momento dell'accesso */
+  sv?: number;
+  /** 1 = sessione di primo avvio */
+  st?: 1;
   /** 1 = cassa bloccata: serve la password per tornare a lavorare */
   lk?: 1;
 }
 
-/** Stato di una sessione valida. */
-export type SessionState = "unlocked" | "locked";
+export type Session =
+  { kind: "user"; uid: number; sv: number; locked: boolean } | { kind: "setup" };
 
 const enc = new TextEncoder();
 
@@ -58,50 +68,58 @@ async function sign(secret: string, data: string): Promise<Uint8Array<ArrayBuffe
   return new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), enc.encode(data)));
 }
 
-/** Impronta breve della password, legata al segreto (non rivela la password). */
-async function passwordVersion({ password, secret }: AuthSecrets): Promise<string> {
-  return toB64Url((await sign(secret, `pw:${password}`)).slice(0, 12));
-}
-
-/** Confronto della password in tempo costante (crypto.subtle.verify). */
-export async function checkPassword(attempt: string, secrets: AuthSecrets): Promise<boolean> {
-  const key = await hmacKey(secrets.secret);
-  const expected = await crypto.subtle.sign("HMAC", key, enc.encode(`login:${secrets.password}`));
+/**
+ * Password comune del primo avvio (APP_PASSWORD), confrontata in tempo costante.
+ * Vale solo finché non esiste nessun utente.
+ */
+export async function checkSharedPassword(
+  attempt: string,
+  password: string,
+  secret: string,
+): Promise<boolean> {
+  const key = await hmacKey(secret);
+  const expected = await crypto.subtle.sign("HMAC", key, enc.encode(`login:${password}`));
   return crypto.subtle.verify("HMAC", key, expected, enc.encode(`login:${attempt}`));
 }
 
-export async function createSessionToken(
-  secrets: AuthSecrets,
+async function encode(payload: Payload, secret: string): Promise<string> {
+  const body = toB64Url(enc.encode(JSON.stringify(payload)));
+  return `${body}.${toB64Url(await sign(secret, body))}`;
+}
+
+/** Sessione di un utente (bloccata o no). */
+export function createUserSessionToken(
+  secret: string,
+  user: { id: number; session_version: number },
   now: number = Date.now(),
   opts: { locked?: boolean } = {},
 ): Promise<string> {
   const iat = Math.floor(now / 1000);
-  const payload: Payload = {
-    v: 1,
-    iat,
-    exp: iat + SESSION_MAX_AGE_S,
-    pv: await passwordVersion(secrets),
-    ...(opts.locked ? { lk: 1 as const } : {}),
-  };
-  const body = toB64Url(enc.encode(JSON.stringify(payload)));
-  return `${body}.${toB64Url(await sign(secrets.secret, body))}`;
+  return encode(
+    {
+      v: 2,
+      iat,
+      exp: iat + SESSION_MAX_AGE_S,
+      uid: user.id,
+      sv: user.session_version,
+      ...(opts.locked ? { lk: 1 as const } : {}),
+    },
+    secret,
+  );
 }
 
-/** Sessione valida e non bloccata: l'unica che dà accesso a pagine, API e azioni. */
-export async function verifySessionToken(
-  token: string | undefined | null,
-  secrets: AuthSecrets,
-  now: number = Date.now(),
-): Promise<boolean> {
-  return (await readSessionState(token, secrets, now)) === "unlocked";
+/** Sessione di primo avvio: dura 30 minuti e apre solo la creazione del primo account. */
+export function createSetupSessionToken(secret: string, now: number = Date.now()) {
+  const iat = Math.floor(now / 1000);
+  return encode({ v: 2, iat, exp: iat + SETUP_MAX_AGE_S, st: 1 }, secret);
 }
 
-/** Stato della sessione: sbloccata, bloccata o null se non valida (firma, scadenza, password). */
-export async function readSessionState(
+/** Legge il token: null se manca, è manomesso, scaduto o del formato precedente. */
+export async function readSession(
   token: string | undefined | null,
-  secrets: AuthSecrets,
+  secret: string,
   now: number = Date.now(),
-): Promise<SessionState | null> {
+): Promise<Session | null> {
   if (!token) return null;
   const [body, sig, extra] = token.split(".");
   if (!body || !sig || extra !== undefined) return null;
@@ -109,28 +127,37 @@ export async function readSessionState(
   if (!sigBytes) return null;
   const valid = await crypto.subtle.verify(
     "HMAC",
-    await hmacKey(secrets.secret),
+    await hmacKey(secret),
     sigBytes,
     enc.encode(body),
   );
   if (!valid) return null;
   const raw = fromB64Url(body);
   if (!raw) return null;
-  let payload: Payload;
+  let p: Payload;
   try {
-    payload = JSON.parse(new TextDecoder().decode(raw)) as Payload;
+    p = JSON.parse(new TextDecoder().decode(raw)) as Payload;
   } catch {
     return null;
   }
-  if (payload.v !== 1 || typeof payload.exp !== "number") return null;
-  if (payload.exp <= Math.floor(now / 1000)) return null;
-  if (payload.pv !== (await passwordVersion(secrets))) return null;
-  return payload.lk === 1 ? "locked" : "unlocked";
+  if (p.v !== 2 || typeof p.exp !== "number") return null;
+  if (p.exp <= Math.floor(now / 1000)) return null;
+  if (p.st === 1) return { kind: "setup" };
+  if (!Number.isInteger(p.uid) || !Number.isInteger(p.sv)) return null;
+  return { kind: "user", uid: p.uid!, sv: p.sv!, locked: p.lk === 1 };
 }
 
 /** Destinazione dopo il login: solo percorsi interni (niente redirect verso altri siti). */
 export function safeNextPath(next: string | null | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
-  if (next === "/login" || next.startsWith("/login?") || next.startsWith("/api/")) return "/";
+  if (
+    next === "/login" ||
+    next.startsWith("/login?") ||
+    next.startsWith("/api/") ||
+    next.startsWith("/benvenuto") ||
+    next.startsWith("/primo-accesso")
+  ) {
+    return "/";
+  }
   return next;
 }

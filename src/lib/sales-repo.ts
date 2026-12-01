@@ -23,6 +23,18 @@ export interface SaleRow {
   brevo_status: "synced" | "error" | null;
   brevo_error: string | null;
   brevo_synced_at: string | null;
+  /** Operatori (id utente; null per le vendite precedenti allo Step 15) */
+  created_by: number | null;
+  cancelled_by: number | null;
+  payment_changed_by: number | null;
+  payment_changed_at: string | null;
+}
+
+/** Vendita con i nomi degli operatori, per la pagina Vendite. */
+export interface SaleListRow extends SaleRow {
+  created_by_name: string | null;
+  cancelled_by_name: string | null;
+  payment_changed_by_name: string | null;
 }
 
 export interface SaleLineRow {
@@ -54,6 +66,8 @@ export interface NewSale {
   customerLastName?: string | null;
   stockPlan: StockPlan;
   lines: PlannedLine[];
+  /** Operatore che ha registrato la vendita */
+  createdBy?: number | null;
 }
 
 export async function getSale(db: D1Database, id: string) {
@@ -73,8 +87,8 @@ export async function insertSale(db: D1Database, s: NewSale) {
       .prepare(
         `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents,
           discount_cents, total_cents, cash_received_cents, customer_email, stock_plan,
-          customer_first_name, customer_last_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          customer_first_name, customer_last_name, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         s.id,
@@ -90,6 +104,7 @@ export async function insertSale(db: D1Database, s: NewSale) {
         JSON.stringify(s.stockPlan),
         s.customerFirstName ?? null,
         s.customerLastName ?? null,
+        s.createdBy ?? null,
       ),
     ...s.lines.map((l) =>
       db
@@ -120,7 +135,7 @@ export async function markStockApplied(db: D1Database, id: string) {
 }
 
 export interface SaleWithLines {
-  sale: SaleRow;
+  sale: SaleListRow;
   lines: SaleLineRow[];
 }
 
@@ -128,9 +143,17 @@ export interface SaleWithLines {
 export async function listSales(db: D1Database, eventId: string): Promise<SaleWithLines[]> {
   const [{ results: sales }, { results: lines }] = await Promise.all([
     db
-      .prepare("SELECT * FROM sales WHERE event_id = ? ORDER BY number DESC")
+      .prepare(
+        `SELECT s.*, c.display_name AS created_by_name, x.display_name AS cancelled_by_name,
+           p.display_name AS payment_changed_by_name
+         FROM sales s
+         LEFT JOIN users c ON c.id = s.created_by
+         LEFT JOIN users x ON x.id = s.cancelled_by
+         LEFT JOIN users p ON p.id = s.payment_changed_by
+         WHERE s.event_id = ? ORDER BY s.number DESC`,
+      )
       .bind(eventId)
-      .all<SaleRow>(),
+      .all<SaleListRow>(),
     db
       .prepare(
         `SELECT l.* FROM sale_lines l JOIN sales s ON s.id = l.sale_id
@@ -161,12 +184,20 @@ export async function markCancelled(db: D1Database, id: string, at = new Date().
     .run();
 }
 
-export async function setPayment(db: D1Database, id: string, payment: "contanti" | "sumup") {
+export async function setPayment(
+  db: D1Database,
+  id: string,
+  payment: "contanti" | "sumup",
+  userId: number | null = null,
+) {
   await db
     .prepare(
-      "UPDATE sales SET payment = ?, cash_received_cents = CASE WHEN ? = 'sumup' THEN NULL ELSE cash_received_cents END WHERE id = ?",
+      `UPDATE sales SET payment = ?,
+         cash_received_cents = CASE WHEN ? = 'sumup' THEN NULL ELSE cash_received_cents END,
+         payment_changed_by = ?, payment_changed_at = ?
+       WHERE id = ?`,
     )
-    .bind(payment, payment, id)
+    .bind(payment, payment, userId, new Date().toISOString(), id)
     .run();
 }
 

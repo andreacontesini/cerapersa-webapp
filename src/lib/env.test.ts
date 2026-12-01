@@ -67,4 +67,13 @@ describe("variabili di accesso", () => {
       ).APP_PASSWORD,
     ).toBe("una-password-lunga");
   });
+
+  it("la password comune è facoltativa (serve solo al primo avvio)", () => {
+    for (const APP_PASSWORD of [undefined, "", "  "]) {
+      expect(
+        parseEnv(schemas.authSchema, { APP_PASSWORD, SESSION_SECRET: "s".repeat(44) }, "accesso")
+          .APP_PASSWORD,
+      ).toBeUndefined();
+    }
+  });
 });

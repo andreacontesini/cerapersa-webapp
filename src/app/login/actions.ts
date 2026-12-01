@@ -1,56 +1,69 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { authSecrets } from "@/lib/auth/server";
-import {
-  checkPassword,
-  createSessionToken,
-  safeNextPath,
-  SESSION_COOKIE,
-  SESSION_MAX_AGE_S,
-} from "@/lib/auth/session";
-import { loginThrottle } from "@/lib/auth/throttle";
+import { verifyPassword } from "@/lib/auth/password";
+import { clearSession, sessionSecret, setSetupSession, setUserSession } from "@/lib/auth/server";
+import { checkSharedPassword, createSetupSessionToken, safeNextPath } from "@/lib/auth/session";
+import { clientIp, recordFailure, recordSuccess, throttleAttempt } from "@/lib/auth/request";
+import { getUserByUsername, hasUsers, touchLogin } from "@/lib/auth/users-repo";
+import { getDb } from "@/lib/db/server";
+import { getAuthEnv } from "@/lib/env";
 
 export interface LoginState {
   error?: string;
-}
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-async function clientKey() {
-  const h = await headers();
-  return (
-    h.get("cf-connecting-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "sconosciuto"
-  );
+  /** Nome utente da rimettere nel campo dopo un errore */
+  username?: string;
 }
 
 export async function login(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
   const next = safeNextPath(String(formData.get("next") ?? ""));
-  const key = await clientKey();
+  const keys = [`ip:${await clientIp()}`, `user:${username.toLowerCase()}`];
+  await throttleAttempt(keys);
 
-  const wait = loginThrottle.delayFor(key);
-  if (wait > 0) await sleep(wait);
+  if (!username || !password) {
+    return { error: "Scrivi nome utente e password.", username };
+  }
+  const db = getDb();
+  const user = await getUserByUsername(db, username);
+  // Con un nome utente inesistente si verifica un hash finto: stessi tempi di risposta
+  const ok = await verifyPassword(password, user?.password_hash ?? null);
+  if (!user || !ok) {
+    recordFailure(keys);
+    return { error: "Nome utente o password non corretti.", username };
+  }
+  recordSuccess(keys);
+  await setUserSession(user);
+  await touchLogin(db, user.id);
+  redirect(user.must_change_password ? "/primo-accesso" : next);
+}
 
-  const secrets = authSecrets();
-  if (!password || !(await checkPassword(password, secrets))) {
-    loginThrottle.recordFailure(key);
+/**
+ * Primo avvio: finché non esiste nessun utente si entra con la password comune (APP_PASSWORD)
+ * e si passa subito alla creazione del proprio account.
+ */
+export async function firstRunLogin(_prev: LoginState, formData: FormData): Promise<LoginState> {
+  if (await hasUsers(getDb())) {
+    return { error: "Gli account esistono già: entra con il tuo nome utente e la tua password." };
+  }
+  const shared = getAuthEnv().APP_PASSWORD;
+  if (!shared) {
+    return { error: "Primo avvio non configurato: crea il primo utente da terminale (README)." };
+  }
+  const keys = [`ip:${await clientIp()}`];
+  await throttleAttempt(keys);
+  const password = String(formData.get("password") ?? "");
+  if (!password || !(await checkSharedPassword(password, shared, sessionSecret()))) {
+    recordFailure(keys);
     return { error: "Password non corretta. Riprova." };
   }
-
-  loginThrottle.recordSuccess(key);
-  (await cookies()).set(SESSION_COOKIE, await createSessionToken(secrets), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_MAX_AGE_S,
-  });
-  redirect(next);
+  recordSuccess(keys);
+  await setSetupSession(await createSetupSessionToken(sessionSecret()));
+  redirect("/benvenuto");
 }
 
 export async function logout() {
-  (await cookies()).delete(SESSION_COOKIE);
+  await clearSession();
   redirect("/login");
 }
