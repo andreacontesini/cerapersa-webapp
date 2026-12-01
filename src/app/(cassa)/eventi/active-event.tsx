@@ -29,7 +29,7 @@ export function ActiveEvent({
 
   const deactivate = () =>
     startTransition(async () => {
-      const res = await withProgress("Disattivazione evento", EXPECTED_MS.activateEvent, () =>
+      const res = await withProgress("Disattivazione evento", EXPECTED_MS.deactivateEvent, () =>
         deactivateEventAction(event.id),
       );
       if (res.error) {

@@ -1,6 +1,7 @@
 "use client";
 
-import { TriangleAlert, WifiOff } from "lucide-react";
+import { PackageOpen, TriangleAlert, WifiOff } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -21,10 +22,13 @@ export function PosScreen({
   event,
   initialProducts,
   initialAlerts,
+  loadDone = true,
 }: {
   event: CpEvent;
   initialProducts: PosProduct[];
   initialAlerts: AlertRow[];
+  /** Carico dei pezzi al banco già fatto per l'evento */
+  loadDone?: boolean;
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [alerts, setAlerts] = useState(initialAlerts);
@@ -137,6 +141,23 @@ export function PosScreen({
           </div>
         ) : null}
         <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
+          {!loadDone ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-3 rounded-md border border-ambra/30 bg-ambra-chiara px-3 py-2 text-sm"
+            >
+              <PackageOpen aria-hidden className="size-4 shrink-0 text-ambra" />
+              <p className="min-w-0 flex-1">
+                <span className="font-semibold">Carico non ancora fatto.</span>{" "}
+                <span className="text-muted-foreground">
+                  Indica quanti pezzi hai portato al banco per poterli vendere.
+                </span>
+              </p>
+              <Link href="/carico" className="text-sm font-medium underline">
+                Vai al carico
+              </Link>
+            </div>
+          ) : null}
           {onlineWarning ? (
             <div
               role="alert"

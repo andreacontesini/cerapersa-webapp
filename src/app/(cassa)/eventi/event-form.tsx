@@ -31,7 +31,7 @@ export function EventForm({
     (prev, formData) =>
       withProgress(
         mode === "create" ? "Salvataggio evento" : "Aggiornamento evento",
-        EXPECTED_MS.saveEvent,
+        formData.get("intent") === "activate" ? EXPECTED_MS.activateEvent : EXPECTED_MS.saveEvent,
         () => (mode === "create" ? createEvent : updateEvent)(prev, formData),
       ),
     {},

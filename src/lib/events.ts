@@ -3,6 +3,7 @@ import { openAlerts, type AlertRow } from "./alerts-repo";
 import { activeState, buildCatalog, type ActiveEventState, type PosProduct } from "./catalog";
 import type { D1Database } from "./db/d1";
 import { getDb } from "./db/server";
+import { priceToCents } from "./money";
 import { getWooEnv, type WooEnv } from "./env";
 import { getActiveEvent, getEventStock, setEventStock } from "./event-stock-repo";
 import { insertEvent } from "./events-repo";
@@ -28,6 +29,8 @@ export interface PosSnapshot {
   products: PosProduct[];
   event: ActiveEventState;
   testMode: boolean;
+  /** Prodotti pubblicati che non compaiono in cassa perché senza prezzo (per la prova generale) */
+  unpriced: string[];
 }
 
 /**
@@ -81,6 +84,15 @@ export async function loadPosSnapshot(
     products: buildCatalog(raw, { testProductId: env.WOO_TEST_PRODUCT_ID, testMode }, stock),
     event: activeState(event),
     testMode,
+    unpriced: raw
+      .filter(
+        (p) =>
+          p.status === "publish" &&
+          p.type === "simple" &&
+          p.id !== env.WOO_TEST_PRODUCT_ID &&
+          priceToCents(p.price) === null,
+      )
+      .map((p) => p.name),
   };
 }
 

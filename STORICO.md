@@ -360,6 +360,29 @@ WooCommerce **disattiva da solo** un webhook dopo alcune consegne fallite di fil
 
 ---
 
+## Step 14 – Prova generale all'attivazione del mercatino ✅
+
+Quando si attiva un evento l'app controlla da sola che tutto sia pronto, invece di accorgersene al banco.
+
+- [x] Controlli eseguiti subito dopo l'attivazione ("Crea e attiva" e "Attiva"), ~2,7 s, con il timer delle operazioni (`src/lib/preflight.ts`):
+  - [x] WooCommerce raggiungibile e tempo di risposta (lento oltre 4 s); misurato **da solo**, prima degli altri: in parallelo l'hosting serve le richieste in coda e il tempo risultava gonfiato (4,8 s invece di 1,1 s). Un solo tentativo, 8 s al massimo; se non risponde, i controlli che lo usano si saltano invece di aspettare altri timeout
+  - [x] Webhook degli ordini attivi, con la riattivazione automatica dello Step 13
+  - [x] Database D1 raggiungibile
+  - [x] Brevo: chiave valida e lista presente, in sola lettura (`GET /contacts/lists/{id}`); spento o configurato male indicato
+  - [x] Prodotti: pubblicati ma **senza prezzo** (oggi spariscono in silenzio dalla cassa), a prezzo 0 €, giacenza negativa; catalogo riletto, così la copia è già aggiornata
+  - [x] Data dell'evento diversa da oggi (avviso: futura "ripeti la prova la mattina", passata "correggila")
+- [x] Scheda "Prova generale" nella pagina Eventi sotto l'evento attivo: una riga per controllo (✓ / avviso / errore), cosa fare per sistemarlo, riepilogo "Tutto pronto" o "N cose da sistemare", ora dell'ultima prova; risultato salvato su D1 (`sync_state`)
+- [x] Deciso: **non blocca** l'attivazione (l'evento si può attivare anche giorni prima); se la prova fallisce l'evento resta attivo
+- [x] Promemoria del **carico** finché non è fatto: riga nella scheda e avviso in cassa con "Vai al carico". Carico fatto = almeno un pezzo al banco oppure vendite già registrate (a fine giornata il banco può essere vuoto)
+- [x] Pulsante "Ripeti la prova" (o "Esegui la prova" per un evento attivato prima di questo step)
+- [x] Corretto: `refreshCatalog(db, env)` non passava il database a `loadPosSnapshot`
+- [x] Test (7): tutto ok, WooCommerce irraggiungibile, webhook disattivato riattivato, Brevo con chiave non valida / spento / configurato male, prodotti senza prezzo / a 0 € / giacenza negativa, date futura e passata, regola del carico fatto
+- [x] Prova sui servizi veri in sola lettura (database in memoria): tutto ok in 2,6–2,8 s. Prova nel browser in locale (Playwright): scheda prima e dopo "Esegui la prova" (3,3 s dal clic all'esito), nessun errore in pagina
+- [x] Worker: 1,72 MiB su 3 MiB
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

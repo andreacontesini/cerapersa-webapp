@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { hasValidSession } from "@/lib/auth/server";
 import { invalidateCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
-import { EnvError } from "@/lib/env";
+import { EnvError, getBrevoEnv, getWooEnv } from "@/lib/env";
 import { makeEvent, parseEventInput, type EventInput } from "@/lib/event-input";
 import { getActiveEvent } from "@/lib/event-stock-repo";
 import {
@@ -16,6 +16,7 @@ import {
   setEventStatus,
   updateEventDetails,
 } from "@/lib/events-repo";
+import { runPreflight } from "@/lib/preflight";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
 export interface EventFormState {
@@ -33,10 +34,26 @@ function describe(e: unknown): EventFormState {
   throw e;
 }
 
-async function done(): Promise<EventFormState> {
-  await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
+async function done(opts: { catalogFresh?: boolean } = {}): Promise<EventFormState> {
+  if (!opts.catalogFresh) {
+    await invalidateCatalog().catch((e) => console.error("Aggiornamento copia catalogo", e));
+  }
   refresh();
   return { ok: true };
+}
+
+/**
+ * Prova generale subito dopo l'attivazione (non blocca: l'evento resta attivo comunque).
+ * Rilegge anche il catalogo: se ci riesce, la copia è già aggiornata.
+ */
+async function preflightAfterActivation(event: { id: string; date: string }): Promise<boolean> {
+  try {
+    const res = await runPreflight(getDb(), { woo: getWooEnv(), brevo: getBrevoEnv }, event);
+    return res.checks.find((c) => c.id === "catalog")?.status !== "error";
+  } catch (e) {
+    console.error("Prova generale non riuscita", e);
+    return false;
+  }
 }
 
 /** Si può attivare un evento solo se non ce n'è già uno attivo. */
@@ -77,6 +94,7 @@ export async function createEvent(
   } catch (e) {
     return describe(e);
   }
+  if (activate) return done({ catalogFresh: await preflightAfterActivation(event) });
   return done();
 }
 
@@ -111,10 +129,20 @@ export async function activateEvent(id: string): Promise<EventFormState> {
     const blocked = await canActivate();
     if (blocked) return { error: blocked };
     await setEventStatus(db, id, "active");
+    return done({ catalogFresh: await preflightAfterActivation(row) });
   } catch (e) {
     return describe(e);
   }
-  return done();
+}
+
+/** "Ripeti la prova" per l'evento attivo (es. la mattina del mercatino). */
+export async function rerunPreflightAction(id: string): Promise<EventFormState> {
+  if (!(await hasValidSession())) return NOT_LOGGED;
+  const active = await getActiveEvent(getDb());
+  if (!active || active.id !== id)
+    return { error: "L'evento non è più attivo: ricarica la pagina." };
+  const catalogFresh = await preflightAfterActivation(active);
+  return done({ catalogFresh });
 }
 
 export async function deleteEvent(id: string): Promise<EventFormState> {

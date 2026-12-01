@@ -14,6 +14,8 @@ export interface CatalogView {
   testMode: boolean;
   /** Quando sono stati letti da WooCommerce (ms) */
   fetchedAt: number;
+  /** Prodotti pubblicati esclusi dalla cassa perché senza prezzo (solo dopo una rilettura) */
+  unpriced?: string[];
 }
 
 const KEY = "pos";
@@ -54,7 +56,7 @@ export async function refreshCatalog(
   db: D1Database = getDb(),
   env: WooEnv = getWooEnv(),
 ): Promise<CatalogView> {
-  const snap = await loadPosSnapshot(env);
+  const snap = await loadPosSnapshot(env, db);
   const view: CatalogView = {
     products: snap.products,
     event: snap.event,
@@ -62,7 +64,7 @@ export async function refreshCatalog(
     fetchedAt: Date.now(),
   };
   await writeCache(db, view);
-  return view;
+  return { ...view, unpriced: snap.unpriced };
 }
 
 /**

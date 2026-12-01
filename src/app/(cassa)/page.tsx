@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { openAlerts } from "@/lib/alerts-repo";
 import { getDb } from "@/lib/db/server";
 import { getCatalog } from "@/lib/catalog-cache";
+import { hasEventLoad } from "@/lib/event-stock-repo";
 
 export default async function CassaPage() {
   // Sempre al momento della richiesta: dati e variabili d'ambiente esistono solo a runtime
@@ -36,8 +37,17 @@ export default async function CassaPage() {
     );
   }
 
-  const alerts = await openAlerts(getDb(), snap.event.event.id);
+  const db = getDb();
+  const [alerts, loadDone] = await Promise.all([
+    openAlerts(db, snap.event.event.id),
+    hasEventLoad(db, snap.event.event.id),
+  ]);
   return (
-    <PosScreen event={snap.event.event} initialProducts={snap.products} initialAlerts={alerts} />
+    <PosScreen
+      event={snap.event.event}
+      initialProducts={snap.products}
+      initialAlerts={alerts}
+      loadDone={loadDone}
+    />
   );
 }

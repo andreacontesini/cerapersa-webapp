@@ -54,3 +54,28 @@ export async function upsertBrevoContact(
     `Brevo ha rifiutato il contatto (${res.status}${body.message ? `: ${body.message}` : ""})`,
   );
 }
+
+/**
+ * Controllo in sola lettura per la prova generale: chiave valida e lista presente.
+ * Con una lista configurata basta leggere la lista (una chiave non valida dà 401).
+ */
+export async function checkBrevo(env: BrevoEnv): Promise<string> {
+  const path = env.BREVO_LIST_ID ? `contacts/lists/${env.BREVO_LIST_ID}` : "account";
+  let res: Response;
+  try {
+    res = await fetch(`https://api.brevo.com/v3/${path}`, {
+      headers: { "api-key": env.BREVO_API_KEY, Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    throw new BrevoError("Brevo non raggiungibile");
+  }
+  if (res.status === 401) throw new BrevoError("chiave API non valida o revocata");
+  if (res.status === 404 && env.BREVO_LIST_ID) {
+    throw new BrevoError(`la lista n. ${env.BREVO_LIST_ID} non esiste più`);
+  }
+  if (!res.ok) throw new BrevoError(`Brevo ha risposto con un errore (${res.status})`);
+  if (!env.BREVO_LIST_ID) return "chiave valida";
+  const list = (await res.json().catch(() => ({}))) as { name?: string };
+  return `chiave valida, lista "${list.name ?? env.BREVO_LIST_ID}"`;
+}

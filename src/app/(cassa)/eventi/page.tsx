@@ -4,14 +4,17 @@ import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { getWooEnv } from "@/lib/env";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
-import { formatEventDate, isoDateInRome } from "@/lib/time";
+import { formatEventDate, formatTime, isoDateInRome } from "@/lib/time";
+import { hasEventLoad } from "@/lib/event-stock-repo";
 import { getOnlineStatus } from "@/lib/online-sync";
+import { getPreflight } from "@/lib/preflight";
 import { isTestMode } from "@/lib/woo/guard";
 import { ActiveEvent } from "./active-event";
 import { ClosedEvents } from "./closed-events";
 import { EventForm } from "./event-form";
 import { OnlineOrdersStatus } from "./online-status";
 import { PlannedEvents } from "./planned-events";
+import { PreflightCard } from "./preflight-card";
 
 export const metadata: Metadata = { title: "Eventi" };
 
@@ -42,6 +45,13 @@ export default async function EventiPage() {
   ]);
   const testMode = isTestMode(getWooEnv().WOO_WRITE_ALLOWLIST);
   const active = state.status === "active" ? events.find((e) => e.id === state.event.id) : null;
+  const [preflight, loadDone] = active
+    ? await Promise.all([getPreflight(db, active.id), hasEventLoad(db, active.id)])
+    : [null, false];
+  const ranAt = preflight ? new Date(preflight.ranAt) : null;
+  const ranAtText = ranAt
+    ? `${isoDateInRome(ranAt) === isoDateInRome() ? "oggi" : formatEventDate(isoDateInRome(ranAt))} alle ${formatTime(ranAt)}`
+    : null;
   const planned = events
     .filter((e) => e.status === "planned")
     .map((e) => ({ ...e, longDate: formatEventDate(e.date) }));
@@ -71,6 +81,13 @@ export default async function EventiPage() {
             loadedPieces={loadedPieces}
           />
           <OnlineOrdersStatus status={online} />
+          <PreflightCard
+            eventId={active.id}
+            result={preflight}
+            ranAtText={ranAtText}
+            loadDone={loadDone}
+            loadedPieces={loadedPieces}
+          />
         </div>
       ) : null}
 

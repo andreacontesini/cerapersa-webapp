@@ -19,6 +19,23 @@ export async function getEventStock(db: D1Database, eventId: string): Promise<Ma
 }
 
 /**
+ * Carico fatto: almeno un prodotto con pezzi al banco, oppure vendite già registrate
+ * (a fine giornata il banco può essere vuoto, ma il carico c'era).
+ */
+export async function hasEventLoad(db: D1Database, eventId: string): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT 1 AS x FROM event_stock WHERE event_id = ? AND qty > 0
+       UNION ALL
+       SELECT 1 FROM sales WHERE event_id = ? AND status = 'completed'
+       LIMIT 1`,
+    )
+    .bind(eventId, eventId)
+    .first();
+  return row !== null;
+}
+
+/**
  * Istruzioni per scrivere i pezzi al banco (valori assoluti): null = non contato (riga tolta).
  * Restituite come statement, così si possono unire ad altre scritture in un'unica transazione.
  */

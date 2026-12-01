@@ -33,28 +33,6 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
-## Step 14 – Prova generale all'attivazione del mercatino
-
-Quando si attiva un evento l'app controlla da sola che tutto sia pronto, invece di accorgersene al banco.
-
-- [ ] Controlli eseguiti all'attivazione (in parallelo, pochi secondi, con il timer delle operazioni):
-  - [ ] WooCommerce raggiungibile e tempo di risposta
-  - [ ] Webhook degli ordini attivi (con la riattivazione automatica dello Step 13)
-  - [ ] Database D1 raggiungibile
-  - [ ] Brevo: chiave valida e lista presente (se l'invio è attivo)
-  - [ ] Catalogo: prodotti senza prezzo o con giacenza negativa
-  - [ ] Data dell'evento diversa da oggi (avviso, non errore)
-- [ ] Risultato in una scheda con una riga per controllo (✓ / avviso / errore) e cosa fare per sistemarlo
-- [ ] ⚠️ Decidere se un errore blocca l'attivazione o se basta "Attiva comunque" (proposta: non blocca, perché l'evento si può attivare anche il giorno prima)
-- [ ] Dopo l'attivazione, promemoria del **carico** finché non è fatto (il carico arriva dopo l'attivazione, quindi non si può controllare prima)
-- [ ] Pulsante "Ripeti la prova" nella pagina Eventi per l'evento attivo (es. la mattina del mercatino)
-- [ ] Test dei controlli con WooCommerce e Brevo finti (tutto ok, servizio irraggiungibile, webhook disattivato)
-- [ ] Commit e push
-
-**Fatto quando**: attivando un evento si vede subito se c'è qualcosa da sistemare, e la prova si può ripetere.
-
----
-
 ## Step 15 – Accesso con operatore e nuova pagina di accesso
 
 Deciso: **ognuno ha il suo nome utente e la sua password, scelti da lui** (Andrea, Gilda); la password in comune di oggi sparisce.

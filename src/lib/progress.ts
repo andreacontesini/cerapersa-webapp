@@ -6,7 +6,10 @@ export const EXPECTED_MS = {
   load: 2500,
   closeEvent: 4500,
   saveEvent: 3000,
-  activateEvent: 3000,
+  /** Attivazione + prova generale */
+  activateEvent: 6000,
+  deactivateEvent: 3000,
+  preflight: 3000,
   deleteEvent: 2000,
   expense: 1500,
   alert: 1500,
