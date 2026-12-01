@@ -70,12 +70,19 @@ Oggi la cassa scopre gli ordini online solo tramite i due webhook. WooCommerce *
 
 Con l'app sul telefono è normale vendere in due contemporaneamente. Oggi una vendita scrive valori **assoluti** sia per i pezzi al banco (D1) sia per la giacenza WooCommerce: due vendite dello stesso prodotto a pochi secondi di distanza possono sovrascriversi, e un pezzo risulterebbe venduto due volte o non scalato.
 
-- [ ] Pezzi al banco scalati su D1 con un'operazione relativa e controllata (`qty = qty - n WHERE qty >= n`): se nel frattempo l'altro dispositivo ha venduto gli ultimi pezzi, la vendita si ferma con un messaggio chiaro
-- [ ] Scritture della giacenza WooCommerce messe in fila per prodotto (blocco breve su D1 tra rilettura e scrittura), anche per annullamenti e ordini online
-- [ ] Test con due vendite simultanee dello stesso prodotto (SQL vero e WooCommerce finto)
+Soluzione scelta: **un'operazione alla volta**. Mentre un operatore registra una vendita (circa 3 s), l'altro non può confermare e vede un avviso.
+
+- [ ] **Blocco su D1** (tabella `locks`, migrazione): preso con una sola istruzione atomica (`INSERT … ON CONFLICT DO UPDATE … WHERE scaduto`), con operatore, dispositivo, tipo di operazione e scadenza; liberato a fine operazione, anche in caso di errore
+- [ ] **Scadenza automatica** (~30 s): se un dispositivo si blocca o perde la rete a metà, la cassa non resta ferma
+- [ ] Dopo aver preso il blocco, l'operazione **rilegge** giacenze e pezzi al banco: i valori scritti sono sempre aggiornati
+- [ ] **Avviso all'altro operatore**: "Andrea sta registrando una vendita, attendi qualche secondo…" con il timer delle operazioni già esistente; nuovo tentativo automatico appena il blocco si libera (fino a ~20 s), poi messaggio con "Riprova"; il carrello non si tocca
+- [ ] Il blocco vale solo durante la scrittura, non mentre si prepara il carrello: entrambi possono riempire il proprio carrello in parallelo
+- [ ] Stesso blocco per tutte le operazioni che scrivono giacenze: vendita, annullamento, carico, chiusura evento, ordini online (webhook e recupero dello Step 13). Un ordine online che trova il blocco occupato riprova poco dopo; in ultima istanza lo recupera il controllo periodico
+- [ ] Se nel frattempo l'altro ha venduto gli ultimi pezzi, la vendita si ferma con un messaggio chiaro (controllo già esistente sui pezzi al banco)
+- [ ] Test: due vendite simultanee dello stesso prodotto (la seconda aspetta e scrive valori corretti), blocco scaduto ripreso, blocco liberato dopo un errore
 - [ ] Commit e push
 
-**Fatto quando**: due vendite contemporanee dello stesso prodotto da due dispositivi danno sempre giacenze corrette.
+**Fatto quando**: con due dispositivi che confermano insieme, uno vende subito, l'altro vede l'avviso e vende subito dopo, con giacenze sempre corrette.
 
 ---
 
