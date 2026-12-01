@@ -34,7 +34,14 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
-## Step 16 – Vendite contemporanee da più dispositivi 🆕
+## Da verificare
+
+- [ ] **Cassa su un telefono vero** dopo il deploy dello Step 16 (provata solo con un iPhone 14 simulato): una vendita completa con una mano, tastiere giuste nei campi, nessuno zoom toccando i campi
+- [ ] **Prodotto di test eliminato da WooCommerce** (l'id in `WOO_TEST_PRODUCT_ID` risponde "ID non valido"): per provare in locale vendite e annullamenti (anche lo Step 17) serve un nuovo prodotto di test, nascosto dal catalogo, con il suo id in `WOO_TEST_PRODUCT_ID` e `WOO_WRITE_ALLOWLIST` di `.env.local`
+
+---
+
+## Step 17 – Vendite contemporanee da più dispositivi 🆕
 
 Con l'app sul telefono è normale vendere in due contemporaneamente. Oggi una vendita scrive valori **assoluti** sia per i pezzi al banco (D1) sia per la giacenza WooCommerce: due vendite dello stesso prodotto a pochi secondi di distanza possono sovrascriversi, e un pezzo risulterebbe venduto due volte o non scalato.
 
@@ -51,24 +58,6 @@ Soluzione scelta: **un'operazione alla volta**. Mentre un operatore registra una
 - [ ] Commit e push
 
 **Fatto quando**: con due dispositivi che confermano insieme, uno vende subito, l'altro vede l'avviso e vende subito dopo, con giacenze sempre corrette.
-
----
-
-## Step 17 – App ottimizzata per il telefono
-
-- [ ] ⚠️ Decidere i dispositivi da supportare (modello e sistema dei telefoni) e se il telefono serve per tutto o solo per la cassa
-- [ ] Cassa sul telefono: griglia prodotti a tutta larghezza, barra in basso con totale e numero di pezzi che apre il carrello; pagamento e conferma raggiungibili con il pollice
-- [ ] Navigazione tra le pagine (Cassa, Vendite, Carico, Eventi) con un menu adatto al telefono
-- [ ] Pagina Vendite: le tabelle diventano schede impilate; menu "⋯" usabile al tocco
-- [ ] Pagine Carico ed Eventi su una colonna, campi a tutta larghezza
-- [ ] Tastiere giuste nei campi (`inputmode="decimal"` per gli importi, `email` per l'email del cliente), niente zoom automatico di iOS (testo dei campi ≥ 16 px)
-- [ ] Aree di tocco di almeno 44 px, margini sicuri per notch e barra di sistema (`viewport-fit=cover`, `env(safe-area-inset-*)`)
-- [ ] Icona sulla schermata Home e apertura a tutto schermo: vedi Step 18 (stesso manifest)
-- [ ] Il Mac resta com'è: nessun peggioramento del layout attuale
-- [ ] Prova su telefono vero in locale (rete Wi-Fi, prodotto di test), poi online in sola lettura
-- [ ] Commit e push
-
-**Fatto quando**: una vendita completa (scelta prodotti, sconto, contanti con resto o SumUp, conferma) si fa comodamente con una mano dal telefono.
 
 ---
 

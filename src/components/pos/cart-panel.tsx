@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Minus, Percent, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Minus, Percent, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { confirmSale } from "@/app/(cassa)/actions";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,8 @@ export function CartPanel({
   stockOf,
   canSell,
   onSold,
+  onClose,
+  className,
 }: {
   eventId: string;
   /** Pezzi al banco per prodotto (null = senza limite) */
@@ -38,6 +40,9 @@ export function CartPanel({
   canSell: boolean;
   /** Dopo una vendita riuscita: aggiorna le giacenze */
   onSold: () => void;
+  /** Telefono: chiude il carrello a tutto schermo e torna ai prodotti */
+  onClose?: () => void;
+  className?: string;
 }) {
   const cart = useCart();
   const [pending, startTransition] = useTransition();
@@ -54,9 +59,27 @@ export function CartPanel({
   });
 
   return (
-    <aside aria-label="Carrello" className="flex min-h-0 flex-col border-l border-linea bg-card">
-      <div className="flex items-center justify-between border-b border-linea px-4 py-3">
-        <h2 className="text-md font-semibold">
+    <aside
+      aria-label="Carrello"
+      // Telefono: scorre tutto il carrello (righe, cliente, pagamento); sul Mac solo le righe
+      className={cn(
+        "flex min-h-0 flex-col border-l border-linea bg-card max-md:overflow-y-auto",
+        className,
+      )}
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-linea px-4 py-3 max-md:sticky max-md:top-0 max-md:z-10 max-md:bg-card">
+        {onClose ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-ml-2 size-10 md:hidden"
+            aria-label="Torna ai prodotti"
+            onClick={onClose}
+          >
+            <ChevronDown aria-hidden className="size-5" />
+          </Button>
+        ) : null}
+        <h2 className="mr-auto text-md font-semibold">
           Carrello
           {totals.pieces > 0 ? (
             <span className="ml-1.5 text-sm font-normal text-muted-foreground">
@@ -65,13 +88,18 @@ export function CartPanel({
           ) : null}
         </h2>
         {cart.lines.length > 0 ? (
-          <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={cart.clear}>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="text-muted-foreground max-md:h-10 max-md:px-3"
+            onClick={cart.clear}
+          >
             Svuota
           </Button>
         ) : null}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto max-md:flex-none max-md:overflow-visible">
         {cart.lines.length === 0 ? (
           <p className="px-4 py-10 text-center text-muted-foreground">
             Tocca un prodotto per aggiungerlo.
@@ -175,7 +203,16 @@ export function CartPanel({
           <p className="text-center text-xs text-muted-foreground">{blocker}</p>
         ) : null}
       </div>
-      {done ? <SaleDone sale={done} onNext={() => setDone(null)} /> : null}
+      {done ? (
+        <SaleDone
+          sale={done}
+          onNext={() => {
+            setDone(null);
+            // Telefono: nuova vendita = di nuovo la griglia dei prodotti
+            onClose?.();
+          }}
+        />
+      ) : null}
     </aside>
   );
 }
@@ -273,17 +310,22 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
         <Button
           variant="outline"
           size="icon-xs"
+          className="max-md:size-10"
           aria-label={`Un pezzo in meno di ${line.name}`}
           onClick={() => setQty(line.productId, line.qty - 1)}
         >
           <Minus aria-hidden />
         </Button>
-        <span className="w-7 text-center text-sm font-medium" aria-label="Quantità">
+        <span
+          className="w-7 text-center text-sm font-medium max-md:w-9 max-md:text-md"
+          aria-label="Quantità"
+        >
           {line.qty}
         </span>
         <Button
           variant="outline"
           size="icon-xs"
+          className="max-md:size-10"
           aria-label={`Un pezzo in più di ${line.name}`}
           disabled={!canAddMore}
           onClick={() => setQty(line.productId, line.qty + 1)}
@@ -293,7 +335,7 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
         <Button
           variant="ghost"
           size="xs"
-          className={cn("ml-auto", line.discount && "text-salvia-scura")}
+          className={cn("ml-auto max-md:h-10 max-md:px-3", line.discount && "text-salvia-scura")}
           onClick={() => setEditing((v) => !v)}
           aria-expanded={editing}
         >
@@ -303,6 +345,7 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
         <Button
           variant="ghost"
           size="icon-xs"
+          className="max-md:size-10"
           aria-label={`Togli ${line.name} dal carrello`}
           onClick={() => remove(line.productId)}
         >
@@ -396,7 +439,7 @@ function DiscountEditor({
           placeholder={type === "percent" ? "10" : "2,50"}
           aria-label={type === "percent" ? "Sconto in percentuale" : "Sconto in euro sulla riga"}
           aria-invalid={error ? true : undefined}
-          className="h-8 flex-1"
+          className="h-8 flex-1 max-md:h-10"
         />
         <Button type="submit" size="sm">
           Applica
@@ -441,6 +484,7 @@ function CashBox({ total }: { total: number }) {
       <Input
         id="cash-received"
         inputMode="decimal"
+        className="max-md:h-11"
         value={text}
         placeholder={centsToInput(total)}
         aria-invalid={short ? true : undefined}
@@ -450,11 +494,24 @@ function CashBox({ total }: { total: number }) {
         }}
       />
       <div className="grid grid-cols-5 gap-1">
-        <Button type="button" variant="outline" size="xs" onClick={() => pick(total)}>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          className="max-md:h-10"
+          onClick={() => pick(total)}
+        >
           Esatto
         </Button>
         {quickCashOptions(total).map((n) => (
-          <Button key={n} type="button" variant="outline" size="xs" onClick={() => pick(n)}>
+          <Button
+            key={n}
+            type="button"
+            variant="outline"
+            size="xs"
+            className="max-md:h-10"
+            onClick={() => pick(n)}
+          >
             {/* cifre tonde: senza decimali */}
             {formatEuro(n).replace(",00", "")}
           </Button>
@@ -480,12 +537,12 @@ function SumupBox({ total }: { total: number }) {
         <p className="text-xs text-muted-foreground">Batti sul telefono, nell&apos;app SumUp</p>
         <p className="text-xl font-semibold">{formatEuro(total)}</p>
       </div>
-      <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+      <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
         <input
           type="checkbox"
           checked={sumupConfirmed}
           onChange={(e) => setSumupConfirmed(e.target.checked)}
-          className="size-4 accent-antracite"
+          className="size-4 accent-antracite max-md:size-5"
         />
         Pagamento riuscito su SumUp
       </label>
@@ -511,7 +568,7 @@ function CustomerEmail() {
           autoComplete="off"
           maxLength={60}
           onChange={(e) => setCustomerName(e.target.value, customerLastName)}
-          className="h-8 text-sm"
+          className="h-8 text-sm max-md:h-10"
         />
         <Input
           value={customerLastName}
@@ -520,7 +577,7 @@ function CustomerEmail() {
           autoComplete="off"
           maxLength={60}
           onChange={(e) => setCustomerName(customerFirstName, e.target.value)}
-          className="h-8 text-sm"
+          className="h-8 text-sm max-md:h-10"
         />
       </div>
       <Input
@@ -537,7 +594,7 @@ function CustomerEmail() {
         aria-describedby="customer-email-hint"
         onChange={(e) => setCustomerEmail(e.target.value)}
         onBlur={() => setTouched(true)}
-        className="h-8 text-sm"
+        className="h-8 text-sm max-md:h-10"
       />
       <p
         id="customer-email-hint"

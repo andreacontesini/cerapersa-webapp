@@ -44,49 +44,56 @@ export function SalesList({
     );
   }
   return (
-    <div className="overflow-x-auto rounded-lg border border-linea bg-card">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-linea text-left text-xs text-muted-foreground">
-            <th scope="col" className="w-12 py-2 pl-4 font-normal">
-              N.
-            </th>
-            <th scope="col" className="w-16 py-2 font-normal">
-              Ora
-            </th>
-            <th scope="col" className="w-24 py-2 font-normal">
-              Operatore
-            </th>
-            <th scope="col" className="py-2 font-normal">
-              Prodotti
-            </th>
-            <th scope="col" className="w-28 py-2 font-normal">
-              Pagamento
-            </th>
-            <th scope="col" className="w-28 py-2 text-right font-normal">
-              Totale
-            </th>
-            <th scope="col" className="w-14 py-2 pr-2">
-              <span className="sr-only">Azioni</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-linea">
-          {sales.map((s) => (
-            <SaleRow key={s.sale.id} item={s} readOnly={readOnly} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      {/* Telefono: una scheda per vendita */}
+      <ul className="flex flex-col gap-2 md:hidden">
+        {sales.map((s) => (
+          <SaleCard key={s.sale.id} item={s} readOnly={readOnly} />
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto rounded-lg border border-linea bg-card md:block">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-linea text-left text-xs text-muted-foreground">
+              <th scope="col" className="w-12 py-2 pl-4 font-normal">
+                N.
+              </th>
+              <th scope="col" className="w-16 py-2 font-normal">
+                Ora
+              </th>
+              <th scope="col" className="w-24 py-2 font-normal">
+                Operatore
+              </th>
+              <th scope="col" className="py-2 font-normal">
+                Prodotti
+              </th>
+              <th scope="col" className="w-28 py-2 font-normal">
+                Pagamento
+              </th>
+              <th scope="col" className="w-28 py-2 text-right font-normal">
+                Totale
+              </th>
+              <th scope="col" className="w-14 py-2 pr-2">
+                <span className="sr-only">Azioni</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-linea">
+            {sales.map((s) => (
+              <SaleRow key={s.sale.id} item={s} readOnly={readOnly} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
-function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }) {
-  const { sale, lines } = item;
-  const cancelled = sale.status === "cancelled";
+/** Azioni su una vendita (cambio pagamento, annullamento), comuni a tabella e schede. */
+function useSaleActions(sale: SaleWithLines["sale"]) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
-  const other = sale.payment === "contanti" ? "sumup" : "contanti";
+  const other: "contanti" | "sumup" = sale.payment === "contanti" ? "sumup" : "contanti";
 
   const cancel = () =>
     startTransition(async () => {
@@ -110,6 +117,14 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
       else
         toast.success(`Vendita n. ${sale.number}: pagamento cambiato in ${PAYMENT_LABEL[other]}`);
     });
+
+  return { confirming, setConfirming, pending, other, cancel, switchPayment };
+}
+
+function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }) {
+  const { sale, lines } = item;
+  const cancelled = sale.status === "cancelled";
+  const { confirming, setConfirming, pending, other, cancel, switchPayment } = useSaleActions(sale);
 
   const strike = cancelled && "text-muted-foreground line-through";
 
@@ -224,5 +239,132 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
         </tr>
       ) : null}
     </>
+  );
+}
+
+function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }) {
+  const { sale, lines } = item;
+  const cancelled = sale.status === "cancelled";
+  const { confirming, setConfirming, pending, other, cancel, switchPayment } = useSaleActions(sale);
+  const strike = cancelled && "text-muted-foreground line-through";
+  const customer = [
+    [sale.customer_first_name, sale.customer_last_name].filter(Boolean).join(" "),
+    sale.customer_email,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  return (
+    <li
+      className={cn(
+        "flex flex-col gap-2 rounded-lg border border-linea bg-card p-3",
+        cancelled && "bg-muted/50",
+        pending && "opacity-60",
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <p className="text-xs text-muted-foreground">
+            N. {sale.number} · {formatTime(new Date(sale.created_at))}
+            {sale.created_by_name ? ` · ${sale.created_by_name}` : ""}
+          </p>
+          <p className={cn("text-lg font-semibold tabular-nums", strike)}>
+            {formatEuro(sale.total_cents)}
+          </p>
+        </div>
+        {cancelled ? (
+          <Badge variant="destructive">Annullata</Badge>
+        ) : (
+          <Badge variant={sale.payment === "sumup" ? "secondary" : "outline"}>
+            {PAYMENT_LABEL[sale.payment]}
+          </Badge>
+        )}
+        {cancelled || readOnly ? null : (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="-mt-1 -mr-1 size-10"
+                  aria-label={`Azioni sulla vendita n. ${sale.number}`}
+                  disabled={pending}
+                />
+              }
+            >
+              <MoreHorizontal aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-52">
+              <DropdownMenuItem className="h-11" onClick={switchPayment}>
+                Cambia in {PAYMENT_LABEL[other]}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="h-11"
+                variant="destructive"
+                onClick={() => setConfirming(true)}
+              >
+                Annulla vendita…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      <ul className={cn("flex flex-col gap-0.5 text-sm", strike)}>
+        {lines.map((l) => (
+          <li key={l.product_id}>
+            <span className="tabular-nums">{l.qty} ×</span> {l.name}
+            {discountLabel(l) ? (
+              <span className="ml-1.5 text-xs text-salvia-scura">{discountLabel(l)}</span>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      {customer ? (
+        <p className="truncate text-xs text-muted-foreground">
+          {customer}
+          {sale.brevo_status === "error" ? (
+            <span className="text-mattone"> (Brevo: da ritentare)</span>
+          ) : null}
+        </p>
+      ) : null}
+      {cancelled && sale.cancelled_by_name ? (
+        <p className="text-xs text-muted-foreground">
+          Annullata da {sale.cancelled_by_name}
+          {sale.cancelled_at ? ` alle ${formatTime(new Date(sale.cancelled_at))}` : ""}
+        </p>
+      ) : null}
+      {!cancelled && sale.payment_changed_by_name ? (
+        <p className="text-xs text-muted-foreground">
+          Pagamento cambiato da {sale.payment_changed_by_name}
+        </p>
+      ) : null}
+      {confirming ? (
+        <div className="flex flex-col gap-2 rounded-md bg-mattone-chiaro p-3 text-sm">
+          <p>
+            Annullare la vendita n. {sale.number} da {formatEuro(sale.total_cents)}? I pezzi tornano
+            in giacenza e al banco.
+          </p>
+          <div className="flex gap-2">
+            <Button
+              className="h-11 flex-1"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => setConfirming(false)}
+            >
+              No, tienila
+            </Button>
+            <Button
+              className="h-11 flex-1"
+              variant="destructive"
+              disabled={pending}
+              onClick={cancel}
+            >
+              {pending ? "Annullamento…" : "Sì, annulla"}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </li>
   );
 }

@@ -408,6 +408,26 @@ Deciso: **ognuno ha il suo nome utente e la sua password, scelti da lui** (Andre
 
 ---
 
+## Step 16 – App ottimizzata per il telefono ✅
+
+Fatto prima delle vendite contemporanee (ordine cambiato su richiesta).
+
+- [x] Dispositivi: telefoni moderni (riferimento iPhone 14, 390 px) per **tutte** le pagine; scelta fatta senza indicazioni diverse
+- [x] Cassa sul telefono: griglia a tutta larghezza (2 colonne), ricerca a tutta larghezza, categorie su una riga che scorre; barra scura in basso con pezzi, "Carrello" e totale che apre il carrello **a tutto schermo** (scorre tutto: righe, cliente, pagamento, "Conferma vendita"); freccia per tornare ai prodotti; dopo "Nuova vendita" si torna alla griglia
+- [x] Navigazione: sul telefono intestazione compatta (logo, stato della connessione, menu dell'operatore con Account, Blocca la cassa, Esci) e **barra delle sezioni in basso** con icone (Cassa, Carico, Vendite, Eventi); evento attivo in una riga sotto l'intestazione fino a 1024 px
+- [x] Pagina Vendite: sul telefono una **scheda per vendita** (numero, ora, operatore, totale, pagamento, prodotti, cliente) con menu "⋯" a voci alte 44 px e conferma di annullamento a pulsanti larghi; azioni comuni a tabella e schede
+- [x] Pagine Carico ed Eventi già su una colonna; nel Carico pulsanti −/+ e campo da 40 px, barra "Salva carico" sopra la barra delle sezioni
+- [x] Campi a **16 px** sugli schermi touch (regola CSS fuori dai layer di Tailwind): iOS non ingrandisce la pagina; tastiere `decimal` per importi e `email` per il cliente (già presenti)
+- [x] Aree di tocco di almeno 40–44 px nel carrello (−/+, sconto, cestino, contanti rapidi, contanti ricevuti, SumUp, metodo di pagamento); `viewport-fit=cover` e margini sicuri (`env(safe-area-inset-*)`) per intestazione, barra in basso e carrello; altezze delle barre in variabili CSS (`--header-h`, `--mobile-nav-h`)
+- [x] Sul Mac nulla cambia: modifiche della cassa solo sotto 768 px (verificato a 1440 px)
+- [x] Corretto durante le prove: menu dell'operatore in errore (in Base UI un'etichetta di menu deve stare in un gruppo); righe del carrello schiacciate a 0 px dal riquadro di pagamento
+- [x] Prova nel browser con iPhone 14 simulato (Playwright): nessuna pagina più larga dello schermo (prima +374 px ovunque); vendita fino alla conferma con sconto 10%, email, contanti "Esatto" (fermata dalla modalità test: il prodotto di test non esiste più, vedi "Da verificare" nel TODO), carrello intatto; menu e conferma di annullamento delle schede; Blocca dal menu e sblocco; nessun errore in pagina
+- [ ] Prova su telefono vero: spostata in "Da verificare" nel TODO
+- [x] Worker: 1,76 MiB su 3 MiB
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

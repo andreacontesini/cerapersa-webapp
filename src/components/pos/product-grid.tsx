@@ -46,7 +46,7 @@ export function ProductGrid({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full max-w-64">
+        <div className="relative w-full md:max-w-64">
           <Search
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -69,10 +69,15 @@ export function ProductGrid({
             }}
             placeholder="Cerca profumazione"
             aria-label="Cerca prodotto"
-            className="pl-9"
+            className="pl-9 max-md:h-11"
           />
         </div>
-        <div role="tablist" aria-label="Categorie" className="flex flex-wrap gap-1">
+        {/* Telefono: categorie su una riga che scorre di lato */}
+        <div
+          role="tablist"
+          aria-label="Categorie"
+          className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
+        >
           {[ALL, ...categories].map((c) => (
             <button
               key={c}
@@ -81,7 +86,7 @@ export function ProductGrid({
               aria-selected={category === c}
               onClick={() => setCategory(c)}
               className={cn(
-                "h-8 rounded-md px-3 text-sm font-medium transition-[color,background-color,box-shadow] duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                "h-8 shrink-0 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-[color,background-color,box-shadow] duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none max-md:h-10",
                 category === c
                   ? "bg-antracite text-crema shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(59_55_56/0.25)]"
                   : "text-muted-foreground hover:bg-black/[0.045] hover:text-foreground",
@@ -124,7 +129,7 @@ export function ProductGrid({
       )}
 
       {hidden > 0 && !q ? (
-        <label className="flex cursor-pointer items-center gap-2 self-start text-xs text-muted-foreground">
+        <label className="flex min-h-10 cursor-pointer items-center gap-2 self-start text-xs text-muted-foreground md:min-h-0">
           <input
             type="checkbox"
             checked={showAll}

@@ -189,8 +189,9 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
         ) : null}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-linea bg-crema/95 backdrop-blur-sm print:hidden">
-        <div className="flex items-center gap-4 px-4 py-3 sm:px-6">
+      {/* Sul telefono sta sopra la barra delle sezioni */}
+      <div className="fixed inset-x-0 bottom-[var(--mobile-nav-h)] z-20 border-t border-linea bg-crema/95 backdrop-blur-sm print:hidden">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
           <p className="text-sm">
             <span className="font-semibold">{summary.pieces} pezzi al banco</span>
             <span className="text-muted-foreground">
@@ -308,6 +309,7 @@ function LoadRow({
         <Button
           variant="outline"
           size="icon-sm"
+          className="max-md:size-10"
           aria-label={`Un pezzo in meno di ${p.name}`}
           disabled={!editable || v <= 0}
           onClick={() => onChange(v - 1)}
@@ -327,11 +329,12 @@ function LoadRow({
             onChange(e.target.value === "" ? (managed ? 0 : null) : Number(e.target.value))
           }
           onFocus={(e) => e.target.select()}
-          className="h-8 w-12 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground [&::-webkit-inner-spin-button]:appearance-none"
+          className="h-8 w-12 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground max-md:h-10 max-md:w-14 [&::-webkit-inner-spin-button]:appearance-none"
         />
         <Button
           variant="outline"
           size="icon-sm"
+          className="max-md:size-10"
           aria-label={`Un pezzo in più di ${p.name}`}
           disabled={!editable || v >= max}
           onClick={() => onChange(v + 1)}
@@ -342,7 +345,7 @@ function LoadRow({
           <Button
             variant="ghost"
             size="xs"
-            className="w-14 text-muted-foreground"
+            className="w-14 text-muted-foreground max-md:h-10"
             disabled={!editable || max === 0 || v === max}
             onClick={() => onChange(max)}
           >
@@ -352,7 +355,7 @@ function LoadRow({
           <Button
             variant="ghost"
             size="xs"
-            className="w-14 text-muted-foreground"
+            className="w-14 text-muted-foreground max-md:h-10"
             disabled={!editable || value === null}
             onClick={() => onChange(null)}
             title="Non contare: in cassa resta sempre vendibile"

@@ -1,12 +1,14 @@
 "use client";
 
-import { PackageOpen, TriangleAlert, WifiOff } from "lucide-react";
+import { ChevronUp, PackageOpen, TriangleAlert, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useCanSell } from "@/components/layout/connection-status";
-import { reconcileCart, remainingToAdd } from "@/lib/cart";
+import { cartTotals, reconcileCart, remainingToAdd } from "@/lib/cart";
+import { formatEuro } from "@/lib/money";
+import { cn } from "@/lib/utils";
 import type { CpEvent, PosProduct } from "@/lib/catalog";
 import { useCart } from "@/stores/cart";
 import { useConnection } from "@/stores/connection";
@@ -33,6 +35,8 @@ export function PosScreen({
   const [products, setProducts] = useState(initialProducts);
   const [alerts, setAlerts] = useState(initialAlerts);
   const [onlineWarning, setOnlineWarning] = useState<string | null>(null);
+  /** Sul telefono il carrello si apre a tutto schermo */
+  const [cartOpen, setCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const { online, canSell } = useCanSell();
   const setSync = useConnection((s) => s.setSync);
@@ -122,8 +126,10 @@ export function PosScreen({
     add({ id: p.id, name: p.name, priceCents: p.priceCents });
   };
 
+  const totals = cartTotals(hydrated ? lines : []);
+
   return (
-    <div className="-mx-4 -my-6 grid h-[calc(100dvh-3rem)] grid-cols-[1fr_22rem] sm:-mx-6">
+    <div className="-mx-4 -my-6 grid h-[calc(100dvh-var(--header-h)-var(--mobile-nav-h))] grid-cols-1 sm:-mx-6 md:grid-cols-[1fr_22rem]">
       <div className="flex min-h-0 flex-col overflow-y-auto">
         {!canSell ? (
           <div
@@ -176,6 +182,25 @@ export function PosScreen({
           <AlertsBanner alerts={alerts} onHandled={() => void refresh()} />
           <ProductGrid products={products} inCart={hydrated ? inCart : {}} onAdd={addProduct} />
         </div>
+        {/* Telefono: riepilogo del carrello sempre a portata di pollice */}
+        {totals.pieces > 0 ? (
+          <div className="sticky bottom-0 z-10 mt-auto bg-gradient-to-t from-crema via-crema/95 to-transparent px-4 pt-4 pb-3 md:hidden">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="flex h-14 w-full items-center gap-3 rounded-lg bg-antracite px-4 text-crema shadow-[0_6px_20px_rgb(59_55_56/0.25)] outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.99]"
+            >
+              <span className="flex size-7 items-center justify-center rounded-full bg-crema/15 text-sm font-semibold tabular-nums">
+                {totals.pieces}
+              </span>
+              <span className="font-medium">Carrello</span>
+              <span className="ml-auto text-lg font-semibold tabular-nums">
+                {formatEuro(totals.total)}
+              </span>
+              <ChevronUp aria-hidden className="size-5" />
+            </button>
+          </div>
+        ) : null}
       </div>
       {hydrated ? (
         <CartPanel
@@ -183,9 +208,14 @@ export function PosScreen({
           stockOf={(id) => stockMap.get(id) ?? null}
           canSell={canSell}
           onSold={() => void refresh()}
+          onClose={() => setCartOpen(false)}
+          className={cn(
+            "max-md:fixed max-md:inset-0 max-md:z-40 max-md:border-l-0 max-md:pt-[env(safe-area-inset-top)] max-md:pb-[env(safe-area-inset-bottom)]",
+            !cartOpen && "max-md:hidden",
+          )}
         />
       ) : (
-        <aside className="border-l border-linea bg-card" aria-busy />
+        <aside className="hidden border-l border-linea bg-card md:block" aria-busy />
       )}
     </div>
   );

@@ -148,3 +148,35 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Telefono e tablet (schermo touch): campi a 16 px, altrimenti iOS ingrandisce la pagina
+ * quando si tocca un campo. Fuori dai layer di Tailwind, così vale anche sopra text-sm.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/*
+ * Altezze delle barre (vedi AppShell): sul telefono l'intestazione ha anche la riga dell'evento
+ * e le sezioni stanno in una barra in basso; dal tablet la barra in basso non c'è, da 1024 px
+ * l'evento sta nell'intestazione.
+ */
+:root {
+  --header-h: calc(4.75rem + env(safe-area-inset-top));
+  --mobile-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 48rem) {
+  :root {
+    --mobile-nav-h: 0px;
+  }
+}
+@media (min-width: 64rem) {
+  :root {
+    --header-h: calc(3rem + env(safe-area-inset-top));
+  }
+}

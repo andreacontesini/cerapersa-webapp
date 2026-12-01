@@ -18,6 +18,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#fcfaf6",
+  // Contenuti fino ai bordi sui telefoni con notch: i margini sicuri li gestiscono le pagine
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
