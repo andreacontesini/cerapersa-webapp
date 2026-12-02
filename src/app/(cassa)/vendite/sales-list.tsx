@@ -138,7 +138,8 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
 
   return (
     <>
-      <tr className={cn("align-top", cancelled && "bg-muted/50", pending && "opacity-60")}>
+      {/* Annullata: resta nell'elenco, attenuata; non conta nei totali né blocca il carico */}
+      <tr className={cn("align-top", cancelled && "opacity-45", pending && "opacity-60")}>
         <td className="py-2.5 pl-4 text-muted-foreground tabular-nums">{sale.event_number}</td>
         <td className="py-2.5 tabular-nums">{formatTime(new Date(sale.created_at))}</td>
         <td className="py-2.5 pr-3">
@@ -266,7 +267,7 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
     <li
       className={cn(
         "flex flex-col gap-2 rounded-lg border border-linea bg-card p-3",
-        cancelled && "bg-muted/50",
+        cancelled && "opacity-45",
         pending && "opacity-60",
       )}
     >
