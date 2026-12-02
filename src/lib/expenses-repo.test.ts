@@ -3,6 +3,8 @@ import { createTestDb } from "./db/sqlite-test";
 import {
   addExpense,
   eventBalance,
+  expenseCoverage,
+  getEventGoal,
   giftsGiven,
   listExpenses,
   parseExpenseInput,
@@ -116,5 +118,41 @@ describe("omaggi nel riepilogo", () => {
     );
     expect(b.salesCount).toBe(2);
     expect(b.average).toBe(3000);
+  });
+});
+
+describe("obiettivo: coprire le spese", () => {
+  it("niente barra senza spese", () => {
+    expect(expenseCoverage(5000, 0)).toBeNull();
+  });
+  it("quanto manca, poi quanto si guadagna", () => {
+    expect(expenseCoverage(4500, 8000)).toEqual({
+      percent: 56,
+      covered: false,
+      missing: 3500,
+      profit: 0,
+    });
+    expect(expenseCoverage(8000, 8000)).toMatchObject({ percent: 100, covered: true, missing: 0 });
+    expect(expenseCoverage(9550, 8000)).toEqual({
+      percent: 100,
+      covered: true,
+      missing: 0,
+      profit: 1550,
+    });
+  });
+  it("legge incassato (senza annullate) e spese dell'evento", async () => {
+    const db = createTestDb();
+    expect(await getEventGoal(db, "e1")).toEqual({ income: 0, spent: 0 });
+    await addExpense(db, { eventId: "e1", label: "Costo evento", amountCents: 5000 });
+    await addExpense(db, { eventId: "e2", label: "Altro", amountCents: 999 });
+    const insert = db.raw.prepare(
+      `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents,
+         discount_cents, total_cents, stock_plan, status)
+       VALUES (?, ?, 'x', '2026-12-06T10:00:00Z', 'contanti', ?, 0, ?, '{}', ?)`,
+    );
+    insert.run("a", "e1", 2400, 2400, "completed");
+    insert.run("b", "e1", 1000, 1000, "cancelled");
+    insert.run("c", "e2", 700, 700, "completed");
+    expect(await getEventGoal(db, "e1")).toEqual({ income: 2400, spent: 5000 });
   });
 });

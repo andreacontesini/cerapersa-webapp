@@ -39,17 +39,6 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
-## Step 21 – Obiettivo: coprire le spese dell'evento
-
-- [ ] In cassa, barra di avanzamento dell'incassato rispetto alle spese registrate per l'evento ("Spese coperte: 45 € su 80 €")
-- [ ] Superate le spese: "Spese coperte" e quanto si sta guadagnando
-- [ ] Senza spese registrate la barra non c'è (lo spazio non sposta il resto della cassa)
-- [ ] Si aggiorna con le vendite e con le spese aggiunte durante il mercatino
-- **Fatto quando**: in cassa si vede a colpo d'occhio quanto manca a coprire le spese
-- [ ] Commit e push
-
----
-
 ## Idee da valutare
 
 Proposte non ancora decise; diventano step solo dopo il via.

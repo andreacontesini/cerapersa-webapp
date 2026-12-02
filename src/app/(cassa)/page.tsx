@@ -5,6 +5,7 @@ import { PosScreen } from "@/components/pos/pos-screen";
 import { openAlerts } from "@/lib/alerts-repo";
 import { getDb } from "@/lib/db/server";
 import { getCatalog } from "@/lib/catalog-cache";
+import { getEventGoal } from "@/lib/expenses-repo";
 import { getActiveEvent, hasEventLoad } from "@/lib/event-stock-repo";
 import { NO_EVENT_PAGE } from "@/lib/start-page";
 
@@ -31,9 +32,10 @@ export default async function CassaPage() {
   // Evento chiuso nel frattempo
   if (snap.event.status !== "active") redirect(NO_EVENT_PAGE);
 
-  const [alerts, loadDone] = await Promise.all([
+  const [alerts, loadDone, goal] = await Promise.all([
     openAlerts(db, snap.event.event.id),
     hasEventLoad(db, snap.event.event.id),
+    getEventGoal(db, snap.event.event.id),
   ]);
   return (
     <PosScreen
@@ -41,6 +43,7 @@ export default async function CassaPage() {
       initialProducts={snap.products}
       initialAlerts={alerts}
       loadDone={loadDone}
+      initialGoal={goal}
     />
   );
 }

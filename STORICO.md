@@ -490,6 +490,19 @@ Dalla pagina Vendite (evento attivo o riepilogo di un evento concluso) il pulsan
 
 ---
 
+## Step 21 – Obiettivo: coprire le spese dell'evento ✅
+
+- [x] In cassa, sopra i prodotti, barra "Coprire le spese": incassato su spese e quanto manca ("45,00 € su 80,00 € · mancano 35,00 €")
+- [x] Superate le spese: "Spese coperte" in verde con il guadagno ("guadagno +15,50 €")
+- [x] Senza spese registrate la barra non c'è
+- [x] Incassato (vendite valide) e spese con una sola query su D1 (`getEventGoal`); arrivano con la pagina e con l'aggiornamento periodico della cassa (ogni 30 s, dopo ogni vendita e al ritorno sulla finestra)
+- [x] Test su calcolo della copertura e query (annullate e altri eventi esclusi)
+- [x] Worker: 1,82 MiB su 3 MiB
+- [ ] Prova dal vivo in cassa
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

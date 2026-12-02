@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useCanSell } from "@/components/layout/connection-status";
 import { cartTotals, reconcileCart, remainingToAdd } from "@/lib/cart";
 import { formatEuro } from "@/lib/money";
+import { GoalBar } from "./goal-bar";
 import { cn } from "@/lib/utils";
 import type { CpEvent, PosProduct } from "@/lib/catalog";
 import { useCart } from "@/stores/cart";
@@ -26,16 +27,20 @@ export function PosScreen({
   initialProducts,
   initialAlerts,
   loadDone = true,
+  initialGoal = { income: 0, spent: 0 },
 }: {
   event: CpEvent;
   initialProducts: PosProduct[];
   initialAlerts: AlertRow[];
   /** Carico dei pezzi al banco già fatto per l'evento */
   loadDone?: boolean;
+  /** Incassato e spese dell'evento: obiettivo "spese coperte" */
+  initialGoal?: { income: number; spent: number };
 }) {
   const [products, setProducts] = useState(initialProducts);
   const [alerts, setAlerts] = useState(initialAlerts);
   const [onlineWarning, setOnlineWarning] = useState<string | null>(null);
+  const [goal, setGoal] = useState(initialGoal);
   /** Sul telefono il carrello si apre a tutto schermo */
   const [cartOpen, setCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -78,6 +83,7 @@ export function PosScreen({
         products: PosProduct[];
         alerts: AlertRow[];
         onlineWarning?: string | null;
+        goal?: { income: number; spent: number } | null;
         event: { status: string; event?: CpEvent };
       };
       setSync(true);
@@ -89,6 +95,7 @@ export function PosScreen({
       setProducts(data.products);
       setAlerts(data.alerts ?? []);
       setOnlineWarning(data.onlineWarning ?? null);
+      if (data.goal) setGoal(data.goal);
     } catch {
       setSync(false);
     } finally {
@@ -180,6 +187,7 @@ export function PosScreen({
               </p>
             </div>
           ) : null}
+          <GoalBar income={goal.income} spent={goal.spent} />
           <AlertsBanner alerts={alerts} onHandled={() => void refresh()} />
           <ProductGrid products={products} inCart={hydrated ? inCart : {}} onAdd={addProduct} />
         </div>

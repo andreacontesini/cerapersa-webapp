@@ -3,6 +3,7 @@ import { runInBackground } from "@/lib/background";
 import { retryBrevoSync } from "@/lib/brevo-sync";
 import { unauthorizedResponse } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/server";
+import { getEventGoal } from "@/lib/expenses-repo";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { getOnlineStatus, runOnlineChecks } from "@/lib/online-sync";
 import { getCatalog, refreshCatalog } from "@/lib/catalog-cache";
@@ -20,9 +21,13 @@ export async function GET() {
     const { products, event, testMode, fetchedAt } = await getCatalog();
     const db = getDb();
     const active = event.status === "active";
-    const [alerts, online] = active
-      ? await Promise.all([openAlerts(db, event.event.id), getOnlineStatus(db)])
-      : [[], null];
+    const [alerts, online, goal] = active
+      ? await Promise.all([
+          openAlerts(db, event.event.id),
+          getOnlineStatus(db),
+          getEventGoal(db, event.event.id),
+        ])
+      : [[], null, null];
     // Invii a Brevo non riusciti: si ritentano in background
     runInBackground("Nuovo tentativo Brevo", () => retryBrevoSync(db));
     // Rete di sicurezza degli ordini online (al massimo ogni 90 s, vedi online-sync.ts)
@@ -38,6 +43,7 @@ export async function GET() {
         event,
         alerts,
         onlineWarning: online?.warning ?? null,
+        goal,
         testMode,
         fetchedAt: new Date(fetchedAt).toISOString(),
       },

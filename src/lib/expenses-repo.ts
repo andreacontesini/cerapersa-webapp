@@ -157,3 +157,42 @@ export function giftsGiven(
   }
   return { pieces, valueCents };
 }
+
+/** Incassato (vendite valide) e spese dell'evento, per la barra "spese coperte" in cassa. */
+export async function getEventGoal(
+  db: D1Database,
+  eventId: string,
+): Promise<{ income: number; spent: number }> {
+  const row = await db
+    .prepare(
+      `SELECT
+         (SELECT COALESCE(SUM(total_cents), 0) FROM sales
+           WHERE event_id = ? AND status = 'completed') AS income,
+         (SELECT COALESCE(SUM(amount_cents), 0) FROM event_expenses WHERE event_id = ?) AS spent`,
+    )
+    .bind(eventId, eventId)
+    .first<{ income: number; spent: number }>();
+  return { income: row?.income ?? 0, spent: row?.spent ?? 0 };
+}
+
+export interface ExpenseCoverage {
+  /** Percentuale delle spese coperta dall'incassato (0–100) */
+  percent: number;
+  covered: boolean;
+  /** Quanto manca a coprire le spese (0 se coperte) */
+  missing: number;
+  /** Guadagno oltre le spese (0 se non ancora coperte) */
+  profit: number;
+}
+
+/** Obiettivo del giorno: coprire le spese. Null se non ci sono spese registrate. */
+export function expenseCoverage(income: number, spent: number): ExpenseCoverage | null {
+  if (spent <= 0) return null;
+  const covered = income >= spent;
+  return {
+    percent: covered ? 100 : Math.floor((income / spent) * 100),
+    covered,
+    missing: covered ? 0 : spent - income,
+    profit: covered ? income - spent : 0,
+  };
+}
