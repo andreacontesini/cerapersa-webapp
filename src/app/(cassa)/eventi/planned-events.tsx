@@ -138,7 +138,7 @@ function PlannedRow({
       {mode === "delete" ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-mattone-chiaro px-3 py-2 text-sm">
           <span className="flex-1">Eliminare {event.name}?</span>
-          <Button size="sm" variant="ghost" disabled={pending} onClick={back}>
+          <Button size="sm" variant="outline" disabled={pending} onClick={back}>
             No
           </Button>
           <Button size="sm" variant="destructive" disabled={pending} onClick={remove}>

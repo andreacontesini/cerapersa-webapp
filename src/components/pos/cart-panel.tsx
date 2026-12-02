@@ -503,7 +503,7 @@ function DiscountEditor({
           placeholder={type === "percent" ? "10" : "2,50"}
           aria-label={type === "percent" ? "Sconto in percentuale" : "Sconto in euro sulla riga"}
           aria-invalid={error ? true : undefined}
-          className="h-8 flex-1 max-md:h-10"
+          className="flex-1 md:h-8"
         />
         <Button type="submit" size="sm">
           Applica
@@ -708,7 +708,7 @@ function CustomerEmail({ disabled = false }: { disabled?: boolean }) {
               autoComplete="off"
               maxLength={60}
               onChange={(e) => setCustomerName(e.target.value, customerLastName)}
-              className="h-8 text-sm max-md:h-10"
+              className="md:h-8"
             />
             <Input
               value={customerLastName}
@@ -717,7 +717,7 @@ function CustomerEmail({ disabled = false }: { disabled?: boolean }) {
               autoComplete="off"
               maxLength={60}
               onChange={(e) => setCustomerName(customerFirstName, e.target.value)}
-              className="h-8 text-sm max-md:h-10"
+              className="md:h-8"
             />
           </div>
           <Input
@@ -734,7 +734,7 @@ function CustomerEmail({ disabled = false }: { disabled?: boolean }) {
             aria-describedby="customer-email-hint"
             onChange={(e) => setCustomerEmail(e.target.value)}
             onBlur={() => setTouched(true)}
-            className="h-8 text-sm max-md:h-10"
+            className="md:h-8"
           />
           <p
             id="customer-email-hint"

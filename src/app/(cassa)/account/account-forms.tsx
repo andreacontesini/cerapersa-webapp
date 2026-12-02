@@ -31,6 +31,7 @@ export function MyAccountForm({
     <form action={action} key={state.ok ?? "form"} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <AuthField
+          compact
           id="me-displayName"
           name="displayName"
           label="Nome visualizzato"
@@ -39,6 +40,7 @@ export function MyAccountForm({
           error={f.displayName}
         />
         <AuthField
+          compact
           id="me-username"
           name="username"
           label="Nome utente"
@@ -51,6 +53,7 @@ export function MyAccountForm({
           error={f.username}
         />
         <AuthField
+          compact
           id="me-password"
           name="password"
           type="password"
@@ -60,6 +63,7 @@ export function MyAccountForm({
           error={f.password}
         />
         <AuthField
+          compact
           id="me-confirm"
           name="confirm"
           type="password"
@@ -71,6 +75,7 @@ export function MyAccountForm({
       <div className="flex flex-col gap-4 border-t border-linea pt-4 sm:flex-row sm:items-end">
         <div className="flex-1">
           <AuthField
+            compact
             id="me-current"
             name="current"
             type="password"
@@ -97,6 +102,7 @@ export function AddOperatorForm() {
     <form action={action} key={state.ok ?? "form"} className="flex flex-col gap-4">
       <div className="grid gap-4 sm:grid-cols-3">
         <AuthField
+          compact
           id="op-displayName"
           name="displayName"
           label="Nome"
@@ -107,6 +113,7 @@ export function AddOperatorForm() {
           error={f.displayName}
         />
         <AuthField
+          compact
           id="op-username"
           name="username"
           label="Nome utente"
@@ -120,6 +127,7 @@ export function AddOperatorForm() {
           error={f.username}
         />
         <AuthField
+          compact
           id="op-password"
           name="password"
           type="password"

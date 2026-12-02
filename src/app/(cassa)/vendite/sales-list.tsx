@@ -234,7 +234,7 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
               </span>
               <Button
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 disabled={pending}
                 onClick={() => setConfirming(false)}
               >
@@ -357,7 +357,7 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
           <div className="flex gap-2">
             <Button
               className="h-11 flex-1"
-              variant="ghost"
+              variant="outline"
               disabled={pending}
               onClick={() => setConfirming(false)}
             >

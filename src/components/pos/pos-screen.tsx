@@ -14,7 +14,6 @@ import type { CpEvent, PosProduct } from "@/lib/catalog";
 import { useCart } from "@/stores/cart";
 import { useConnection } from "@/stores/connection";
 import type { AlertRow } from "@/lib/alerts-repo";
-import { SiteFooter } from "@/components/layout/site-footer";
 import { AlertsBanner } from "./alerts-banner";
 import { CartPanel } from "./cart-panel";
 import { ProductGrid } from "./product-grid";
@@ -191,8 +190,6 @@ export function PosScreen({
           <AlertsBanner alerts={alerts} onHandled={() => void refresh()} />
           <ProductGrid products={products} inCart={hydrated ? inCart : {}} onAdd={addProduct} />
         </div>
-        {/* Telefono: la cassa occupa tutto lo schermo, logo e link al sito in fondo ai prodotti */}
-        <SiteFooter inline className="mt-4 md:hidden" />
         {/* Telefono: riepilogo del carrello sempre a portata di pollice */}
         {totals.pieces > 0 ? (
           <div className="sticky bottom-0 z-10 mt-auto bg-gradient-to-t from-crema via-crema/95 to-transparent px-4 pt-4 pb-3 md:hidden">

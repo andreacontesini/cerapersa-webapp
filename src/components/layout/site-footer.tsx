@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Logo } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
@@ -16,27 +15,14 @@ const SITE_LINKS = [
 ];
 
 /**
- * Barra in fondo: logo e link al sito (sempre in una nuova scheda).
- * Dal tablet: una riga, link a destra. Sul telefono: logo sopra e link come pillole da toccare.
- * `inline`: versione dentro la colonna dei prodotti della cassa sul telefono, dove la pagina
- * non scorre (la cassa occupa tutto lo schermo).
+ * Barra in fondo dal tablet in su: logo e link al sito (sempre in una nuova scheda).
+ * Sul telefono non c'è: lo spazio va alle pagine (scelta dell'utente).
  */
-export function SiteFooter({
-  inline = false,
-  className,
-}: {
-  inline?: boolean;
-  className?: string;
-}) {
-  const pathname = usePathname();
-  // Cassa sul telefono: il footer sta in fondo all'elenco dei prodotti, non sotto la pagina
-  const hiddenOnPhone = !inline && pathname === "/";
+export function SiteFooter({ className }: { className?: string }) {
   return (
     <footer
       className={cn(
-        "shrink-0 border-t border-linea bg-crema print:hidden",
-        hiddenOnPhone && "max-md:hidden",
-        !inline && "md:h-(--footer-h)",
+        "shrink-0 border-t border-linea bg-crema max-md:hidden md:h-(--footer-h) print:hidden",
         className,
       )}
     >

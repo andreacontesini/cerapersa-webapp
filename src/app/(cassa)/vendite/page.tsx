@@ -45,7 +45,7 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
 
   return (
     <div className="flex max-w-6xl flex-col gap-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold">
             {shown.readOnly ? "Riepilogo di" : "Vendite di"} {shown.name}
@@ -59,6 +59,7 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
         <Button
           variant="outline"
           size="sm"
+          className="self-start max-sm:h-10"
           render={<a href={`/api/events/${encodeURIComponent(shown.id)}/export`} download />}
           nativeButton={false}
           title="Riepilogo, prodotti venduti e vendite in un file da aprire con Google Fogli o Excel"

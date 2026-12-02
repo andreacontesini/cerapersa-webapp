@@ -484,7 +484,7 @@ function LockNotice({
             pezzi al banco.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="ghost" className="max-sm:h-11" onClick={onCancel}>
+            <Button variant="outline" className="max-sm:h-11" onClick={onCancel}>
               No, lascia bloccato
             </Button>
             <Button className="max-sm:h-11" onClick={onConfirm}>

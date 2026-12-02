@@ -4,6 +4,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 /**
  * Campo dei moduli di accesso: etichetta, testo a 17 px (sul telefono iOS non ingrandisce la
@@ -15,9 +16,12 @@ export function AuthField({
   hint,
   error,
   reserveMessage = false,
+  compact = false,
   type = "text",
   ...props
 }: {
+  /** Misura dei moduli dell'app (Account); senza, quella grande delle pagine di accesso */
+  compact?: boolean;
   id: string;
   label: string;
   hint?: string;
@@ -35,7 +39,7 @@ export function AuthField({
         <Input
           id={id}
           type={isPassword && visible ? "text" : type}
-          className={isPassword ? "h-11 pr-11 text-lg" : "h-11 text-lg"}
+          className={cn(!compact && "h-11 text-lg", isPassword && "pr-11")}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           {...props}

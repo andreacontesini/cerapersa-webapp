@@ -68,7 +68,7 @@ export function ActiveEvent({
             <div className="flex items-center gap-2">
               {canDeactivate ? (
                 <Button
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   disabled={pending || confirming}
                   onClick={() => setConfirming(true)}
@@ -97,7 +97,7 @@ export function ActiveEvent({
               </span>
               <Button
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 disabled={pending}
                 onClick={() => setConfirming(false)}
               >

@@ -30,12 +30,16 @@ function Row({
   muted,
   strong,
   children,
+  actionColumn = false,
 }: {
   label: React.ReactNode;
   value: React.ReactNode;
   muted?: boolean;
   strong?: boolean;
+  /** Azione della riga (es. cestino), in fondo dopo l'importo */
   children?: React.ReactNode;
+  /** La tabella ha la colonna delle azioni: la riga la riserva anche se vuota */
+  actionColumn?: boolean;
 }) {
   return (
     <tr className="border-b border-linea last:border-0">
@@ -47,18 +51,10 @@ function Row({
           strong && "font-semibold",
         )}
       >
-        {/* Azioni (es. cestino) accanto alla voce: gli importi restano allineati a destra
-            come nelle altre schede */}
-        {children ? (
-          <span className="flex items-center gap-1">
-            <span className="min-w-0">{label}</span>
-            {children}
-          </span>
-        ) : (
-          label
-        )}
+        {label}
       </th>
       <td className={cn("py-2 text-right tabular-nums", strong && "font-semibold")}>{value}</td>
+      {actionColumn ? <td className="w-9 py-1 pl-1 text-right md:w-8">{children}</td> : null}
     </tr>
   );
 }
@@ -175,6 +171,7 @@ export function EventSummary({
                     </>
                   }
                   value={formatEuro(e.amount_cents)}
+                  actionColumn={!readOnly}
                 >
                   {readOnly ? null : (
                     <Button
@@ -183,7 +180,7 @@ export function EventSummary({
                       aria-label={`Togli la spesa ${e.label}`}
                       disabled={pending}
                       onClick={() => remove(e)}
-                      className="-my-1 text-muted-foreground hover:text-mattone max-md:size-9"
+                      className="text-muted-foreground hover:text-mattone max-md:size-9"
                     >
                       <Trash2 aria-hidden />
                     </Button>
@@ -192,7 +189,12 @@ export function EventSummary({
               ))
             )}
             {expenses.length > 0 ? (
-              <Row label="Totale spese" value={formatEuro(balance.spent)} strong />
+              <Row
+                label="Totale spese"
+                value={formatEuro(balance.spent)}
+                strong
+                actionColumn={!readOnly}
+              />
             ) : null}
           </tbody>
         </table>
@@ -204,8 +206,8 @@ export function EventSummary({
               add();
             }}
           >
-            {/* Telefono: voci rapide su una riga che scorre */}
-            <div className="-mx-4 flex [scrollbar-width:none] gap-1 overflow-x-auto px-4 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] md:mx-0 md:flex-wrap md:px-0">
+            {/* Voci rapide: vanno a capo, sempre tutte visibili */}
+            <div className="flex flex-wrap gap-1.5">
               {EXPENSE_SUGGESTIONS.map((s) => (
                 <button
                   key={s}
@@ -233,7 +235,7 @@ export function EventSummary({
                 placeholder="Descrizione"
                 aria-label="Descrizione della spesa"
                 maxLength={60}
-                className="col-span-2 h-8 flex-1 text-sm max-md:h-10"
+                className="col-span-2 flex-1 md:h-8"
               />
               <Input
                 ref={amountRef}
@@ -242,7 +244,7 @@ export function EventSummary({
                 placeholder="0,00"
                 inputMode="decimal"
                 aria-label="Importo della spesa in euro"
-                className="h-8 min-w-0 text-right text-sm max-md:h-10 md:w-24"
+                className="min-w-0 text-right md:h-8 md:w-24"
               />
               <Button
                 type="submit"

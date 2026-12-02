@@ -119,7 +119,7 @@ export function EventForm({
               {pending ? "Salvataggio…" : "Salva modifiche"}
             </Button>
             {onDone ? (
-              <Button type="button" variant="ghost" onClick={onDone} disabled={pending}>
+              <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
                 Annulla
               </Button>
             ) : null}

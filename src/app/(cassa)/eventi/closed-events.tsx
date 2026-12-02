@@ -72,7 +72,7 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
               <th scope="col" className="w-24 py-2 text-right font-normal sm:w-28">
                 Netto
               </th>
-              <th scope="col" className="w-28 py-2 pr-2 sm:w-36">
+              <th scope="col" className="w-12 py-2 pr-2 sm:w-36">
                 <span className="sr-only">Azioni</span>
               </th>
             </tr>
@@ -81,7 +81,7 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
             {visible.map((e) => (
               <Fragment key={e.id}>
                 <tr>
-                  <td className="py-2.5 pr-2 pl-4">
+                  <td className="py-2.5 pr-2 pl-4 align-top">
                     <p className="font-medium">{e.name}</p>
                     <p className="text-xs text-muted-foreground first-letter:uppercase">
                       {e.subtitle}
@@ -90,6 +90,12 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
                       {e.salesCount} {e.salesCount === 1 ? "vendita" : "vendite"} · incassato{" "}
                       {formatEuro(e.income)}
                     </p>
+                    <Link
+                      href={`/vendite?evento=${encodeURIComponent(e.id)}`}
+                      className="mt-1.5 inline-flex h-9 items-center rounded-md border border-input bg-white px-3 text-sm font-medium sm:hidden"
+                    >
+                      Riepilogo
+                    </Link>
                   </td>
                   <td className="hidden py-2.5 text-right tabular-nums sm:table-cell">
                     {e.salesCount}
@@ -109,7 +115,7 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
                     <div className="flex items-center justify-end gap-1">
                       <Link
                         href={`/vendite?evento=${encodeURIComponent(e.id)}`}
-                        className="px-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        className="hidden px-2 text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline"
                       >
                         Riepilogo
                       </Link>
@@ -149,7 +155,7 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
                         </span>
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="outline"
                           disabled={pending}
                           onClick={() => setConfirming(null)}
                         >

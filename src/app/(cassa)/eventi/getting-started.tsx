@@ -167,7 +167,7 @@ export function ActivateConfirm({
         Attivare {name} ({longDate})? Da quel momento Carico, Cassa e Vendite lavorano su questo
         evento.
       </span>
-      <Button size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
+      <Button size="sm" variant="outline" disabled={pending} onClick={onCancel}>
         No
       </Button>
       <Button size="sm" disabled={pending} onClick={onConfirm}>

@@ -109,7 +109,7 @@ export function CloseEvent({
             <Button variant="destructive" onClick={confirm} disabled={pending}>
               {pending ? "Chiusura in corso…" : `Chiudi "${eventName}"`}
             </Button>
-            <Button variant="ghost" onClick={() => setConfirming(false)} disabled={pending}>
+            <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>
               Annulla
             </Button>
           </div>
