@@ -3,6 +3,7 @@ import type { D1Database } from "./db/d1";
 import type { WooEnv } from "./env";
 import { handleOnlineOrder, type WebhookOutcome } from "./online-service";
 import { StockBusyError, withStockLock } from "./stock-lock";
+import { pruneSystemLog, systemLog } from "./system-log";
 import { claimTurn, getState, getStates, setState, setStateStatement } from "./sync-state";
 import { wooGetAll, wooRequest } from "./woo/client";
 import type { WooOrder } from "./woo/types";
@@ -97,7 +98,14 @@ export async function syncOnlineOrders(
       const outcome = await handleOnlineOrder(order, db, env);
       outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
       if (outcome === "applied" || outcome === "reverted") {
-        console.log(`Ordine online ${order.number} recuperato dal controllo periodico: ${outcome}`);
+        // Il webhook non l'aveva portato: vale la pena saperlo
+        await systemLog(db, {
+          level: "warn",
+          source: "ordini",
+          message: `Ordine online n. ${order.number} recuperato dal controllo periodico (${
+            outcome === "applied" ? "pezzi presi dal banco" : "pezzi rimessi al banco"
+          }): il webhook non era arrivato`,
+        });
       }
     }
   };
@@ -105,6 +113,13 @@ export async function syncOnlineOrders(
   if (orders.length > 0) {
     await withStockLock(db, { userName: null, operation: "online" }, processAll, {
       waitMs: 10_000,
+    });
+  }
+  if (await getState(db, K.ordersError)) {
+    await systemLog(db, {
+      level: "info",
+      source: "controlli",
+      message: "Controllo degli ordini online di nuovo funzionante",
     });
   }
   await db.batch([
@@ -168,7 +183,11 @@ export async function checkWebhooks(
     try {
       await wooRequest(`webhooks/${hook.id}`, { method: "PUT", body: { status: "active" } }, env);
       reactivated.push(req.label);
-      console.warn(`Webhook "${hook.name}" era ${hook.status}: riattivato`);
+      await systemLog(db, {
+        level: "warn",
+        source: "webhook",
+        message: `Webhook "${req.label}" era ${hook.status === "paused" ? "in pausa" : "disattivato"} su WooCommerce: riattivato in automatico`,
+      });
     } catch (e) {
       problems.push(
         `il webhook "${req.label}" è fermo e non si riattiva (${(e as Error).message})`,
@@ -184,6 +203,12 @@ export async function checkWebhooks(
       reactivated.length > 0 ? new Date(nowMs).toISOString() : (previous?.reactivatedAt ?? null),
     reactivated: reactivated.length > 0 ? reactivated : (previous?.reactivated ?? []),
   };
+  // Nel registro solo quando il problema cambia (non a ogni controllo)
+  if (status.problem && status.problem !== previous?.problem) {
+    await systemLog(db, { level: "error", source: "webhook", message: status.problem });
+  } else if (!status.problem && previous?.problem) {
+    await systemLog(db, { level: "info", source: "webhook", message: "Webhook di nuovo a posto" });
+  }
   await setState(db, K.webhooks, JSON.stringify(status));
   return status;
 }
@@ -221,7 +246,16 @@ export async function runOnlineChecks(
             console.warn("Controllo degli ordini online rinviato: giacenze occupate");
             return null;
           }
-          console.error("Controllo degli ordini online non riuscito", e);
+          // Nel registro solo il primo errore di una serie (poi si riprova ogni 90 s)
+          const previousError = await getState(db, K.ordersError);
+          if (!previousError) {
+            await systemLog(db, {
+              level: "error",
+              source: "controlli",
+              message: `Controllo degli ordini online non riuscito: ${e.message}`,
+              detail: e,
+            });
+          }
           await setState(
             db,
             K.ordersError,
@@ -230,9 +264,14 @@ export async function runOnlineChecks(
           return null;
         })
       : null,
+    webhooksTurn ? pruneSystemLog(db, nowMs).catch(() => {}) : null,
     webhooksTurn
-      ? checkWebhooks(db, env, nowMs).catch((e: Error) => {
-          console.error("Controllo dei webhook non riuscito", e);
+      ? checkWebhooks(db, env, nowMs).catch(async (e: Error) => {
+          await systemLog(db, {
+            level: "warn",
+            source: "controlli",
+            message: `Controllo dei webhook non riuscito: ${e.message}`,
+          });
           return null;
         })
       : null,

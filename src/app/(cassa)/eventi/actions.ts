@@ -17,6 +17,7 @@ import {
   updateEventDetails,
 } from "@/lib/events-repo";
 import { runPreflight } from "@/lib/preflight";
+import { systemLog } from "@/lib/system-log";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
 export interface EventFormState {
@@ -48,10 +49,25 @@ async function done(opts: { catalogFresh?: boolean } = {}): Promise<EventFormSta
  */
 async function preflightAfterActivation(event: { id: string; date: string }): Promise<boolean> {
   try {
-    const res = await runPreflight(getDb(), { woo: getWooEnv(), brevo: getBrevoEnv }, event);
+    const db = getDb();
+    const res = await runPreflight(db, { woo: getWooEnv(), brevo: getBrevoEnv }, event);
+    const issues = res.checks.filter((c) => c.status !== "ok");
+    await systemLog(db, {
+      level: issues.some((c) => c.status === "error") ? "error" : issues.length ? "warn" : "info",
+      source: "controlli",
+      message:
+        issues.length === 0
+          ? "Prova generale: tutto pronto"
+          : `Prova generale: ${issues.map((c) => `${c.label} (${c.detail})`).join("; ")}`,
+    });
     return res.checks.find((c) => c.id === "catalog")?.status !== "error";
   } catch (e) {
-    console.error("Prova generale non riuscita", e);
+    await systemLog(getDb(), {
+      level: "error",
+      source: "controlli",
+      message: "Prova generale non riuscita",
+      detail: e,
+    });
     return false;
   }
 }

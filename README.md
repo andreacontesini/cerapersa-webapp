@@ -95,6 +95,13 @@ L'app installata con Safari ha cookie propri: al primo avvio si rifà l'accesso.
 sono in `public/` (`manifest.webmanifest`, `icons/`, `apple-touch-icon.png`) e raggiungibili
 senza login.
 
+## Registro
+
+Dal menu col proprio nome (in alto a destra) → **Registro**: ordini online ricevuti o recuperati,
+webhook riattivati, invii a Brevo non riusciti, controlli periodici ed errori del server, con
+filtri per gravità e origine. Un pallino rosso sul nome segnala errori nelle ultime 24 ore. Le
+voci restano 60 giorni (tabella D1 `system_log`); le stesse righe sono anche nei log di Cloudflare.
+
 ## Struttura
 
 ```

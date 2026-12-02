@@ -7,7 +7,23 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
  * ritardava la pagina fino alla fine del lavoro.
  */
 export function runInBackground(label: string, task: () => Promise<unknown>) {
-  const promise = task().catch((e) => console.error(`${label} non riuscito`, e));
+  const promise = task().catch(async (e) => {
+    // Nel registro di sistema (import ritardato: niente database nei test che non lo usano)
+    try {
+      const [{ getDb }, { systemLog }] = await Promise.all([
+        import("./db/server"),
+        import("./system-log"),
+      ]);
+      await systemLog(getDb(), {
+        level: "error",
+        source: "server",
+        message: `${label} non riuscito: ${(e as Error)?.message ?? e}`,
+        detail: e,
+      });
+    } catch {
+      console.error(`${label} non riuscito`, e);
+    }
+  });
   try {
     const { ctx } = getCloudflareContext();
     if (ctx?.waitUntil) {

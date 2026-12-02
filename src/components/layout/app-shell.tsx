@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CircleUser, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
@@ -17,8 +17,11 @@ export function AppShell({
   eventSlot,
   userName,
   hasEvent,
+  recentErrors,
   children,
 }: {
+  /** Errori nel registro nelle ultime 24 ore (pallino rosso sul menu dell'operatore) */
+  recentErrors: number;
   /** C'è un evento attivo: senza, nel menu funziona solo Eventi */
   hasEvent: boolean;
   /** Evento attivo, mostrato in alto */
@@ -39,16 +42,7 @@ export function AppShell({
             <div className="hidden min-w-0 lg:flex">{eventSlot}</div>
             <ConnectionStatus />
             <div className="hidden items-center gap-3 md:flex">
-              <Button
-                variant="ghost"
-                size="xs"
-                className="text-muted-foreground"
-                render={<Link href="/account" />}
-                nativeButton={false}
-              >
-                <CircleUser aria-hidden />
-                {userName}
-              </Button>
+              <UserMenu userName={userName} recentErrors={recentErrors} variant="desktop" />
               <LockButton />
               <form action={logout}>
                 <Button type="submit" variant="ghost" size="xs" className="text-muted-foreground">
@@ -58,7 +52,7 @@ export function AppShell({
               </form>
             </div>
             <div className="md:hidden">
-              <UserMenu userName={userName} />
+              <UserMenu userName={userName} recentErrors={recentErrors} variant="mobile" />
             </div>
           </div>
         </div>

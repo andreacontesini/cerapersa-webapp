@@ -9,6 +9,7 @@ import { addExpense, parseExpenseInput, removeExpense } from "@/lib/expenses-rep
 import { setPayment } from "@/lib/sales-repo";
 import { cancelSale, SaleError } from "@/lib/sales-service";
 import { StockBusyError, withStockLock } from "@/lib/stock-lock";
+import { systemLog } from "@/lib/system-log";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
 type Result = { ok: true } | { ok: false; error: string; busy?: true };
@@ -39,10 +40,22 @@ export async function cancelSaleAction(saleId: string): Promise<Result> {
     if (e instanceof WooWriteBlockedError) {
       return { ok: false, error: "Modalità test: si annullano solo vendite di prodotti di test." };
     }
-    if (e instanceof SaleError || e instanceof WooError || e instanceof EnvError) {
+    if (e instanceof WooError || e instanceof EnvError) {
+      // Problemi di collegamento o configurazione: nel registro (gli errori di cassa no)
+      await systemLog(getDb(), {
+        level: "warn",
+        source: "cassa",
+        message: `Annullamento non riuscito: ${e.message}`,
+      });
       return { ok: false, error: e.message };
     }
-    console.error("Annullamento non riuscito", e);
+    if (e instanceof SaleError) return { ok: false, error: e.message };
+    await systemLog(getDb(), {
+      level: "error",
+      source: "cassa",
+      message: "Annullamento non riuscito: errore imprevisto",
+      detail: e,
+    });
     return { ok: false, error: "Errore imprevisto: la vendita non è stata annullata." };
   }
 }

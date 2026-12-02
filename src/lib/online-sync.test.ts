@@ -15,6 +15,7 @@ import {
   syncOnlineOrders,
 } from "./online-sync";
 import { claimTurn } from "./sync-state";
+import { listSystemLog } from "./system-log";
 import type { WooOrder, WooProduct } from "./woo/types";
 
 const env: WooEnv = {
@@ -145,6 +146,13 @@ describe("recupero degli ordini online", () => {
     expect(await openAlerts(t.db, "e1")).toMatchObject([
       { order_number: "2481", qty: 2, kind: "set_aside" },
     ]);
+    // nel registro: il webhook non l'aveva portato
+    expect(await listSystemLog(t.db, { source: "ordini" })).toMatchObject([
+      {
+        level: "warn",
+        message: expect.stringMatching(/n\. 2481 recuperato.*webhook non era arrivato/),
+      },
+    ]);
   });
 
   it("un ordine già arrivato col webhook non viene preso due volte", async () => {
@@ -210,6 +218,9 @@ describe("controllo dei webhook", () => {
     ]);
     expect(status).toMatchObject({ ok: true, problem: null, reactivated: ["Ordine creato"] });
     expect(fake.webhooks[0].status).toBe("active");
+    expect(await listSystemLog(t.db, { source: "webhook" })).toMatchObject([
+      { level: "warn", message: expect.stringMatching(/Ordine creato.*riattivato/) },
+    ]);
   });
 
   it("tutto attivo: nessuna scrittura", async () => {

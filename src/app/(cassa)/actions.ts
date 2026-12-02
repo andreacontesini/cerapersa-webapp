@@ -10,6 +10,7 @@ import { EnvError, getWooEnv } from "@/lib/env";
 import { saleInputSchema } from "@/lib/sale";
 import { registerSale, SaleError, type SaleResult } from "@/lib/sales-service";
 import { StockBusyError, withStockLock } from "@/lib/stock-lock";
+import { systemLog } from "@/lib/system-log";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
 export type ConfirmSaleResult =
@@ -49,10 +50,22 @@ export async function confirmSale(input: unknown): Promise<ConfirmSaleResult> {
     if (e instanceof WooWriteBlockedError) {
       return { ok: false, error: "Modalità test: si possono vendere solo i prodotti di test." };
     }
-    if (e instanceof SaleError || e instanceof WooError || e instanceof EnvError) {
+    if (e instanceof WooError || e instanceof EnvError) {
+      // Problemi di collegamento o configurazione: nel registro (gli errori di cassa no)
+      await systemLog(getDb(), {
+        level: "warn",
+        source: "cassa",
+        message: `Vendita non riuscita: ${e.message}`,
+      });
       return { ok: false, error: e.message };
     }
-    console.error("Vendita non registrata", e);
+    if (e instanceof SaleError) return { ok: false, error: e.message };
+    await systemLog(getDb(), {
+      level: "error",
+      source: "cassa",
+      message: "Vendita non registrata: errore imprevisto",
+      detail: e,
+    });
     return { ok: false, error: "Errore imprevisto: la vendita non è stata registrata." };
   }
 }

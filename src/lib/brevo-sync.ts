@@ -3,6 +3,7 @@ import { upsertBrevoContact } from "./brevo";
 import type { D1Database } from "./db/d1";
 import { getBrevoEnv, type BrevoEnv } from "./env";
 import { getSale, markBrevo, salesToSyncWithBrevo, type SaleRow } from "./sales-repo";
+import { systemLog } from "./system-log";
 
 async function syncRow(sale: SaleRow, db: D1Database, env: BrevoEnv) {
   if (!sale.customer_email) return;
@@ -17,8 +18,23 @@ async function syncRow(sale: SaleRow, db: D1Database, env: BrevoEnv) {
       env,
     );
     await markBrevo(db, sale.id, { ok: true });
+    if (sale.brevo_status === "error") {
+      await systemLog(db, {
+        level: "info",
+        source: "brevo",
+        message: `Cliente della vendita n. ${sale.number} inviato a Brevo dopo un nuovo tentativo`,
+      });
+    }
   } catch (e) {
     await markBrevo(db, sale.id, { ok: false, error: (e as Error).message });
+    // Solo il primo errore: la cassa ritenta ogni 30 s e il registro si riempirebbe
+    if (sale.brevo_status !== "error") {
+      await systemLog(db, {
+        level: "warn",
+        source: "brevo",
+        message: `Cliente della vendita n. ${sale.number} non inviato a Brevo (riprovo da solo): ${(e as Error).message}`,
+      });
+    }
   }
 }
 

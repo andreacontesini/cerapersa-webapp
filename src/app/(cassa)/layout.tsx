@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { requireUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/server";
 import { getActiveEvent } from "@/lib/event-stock-repo";
+import { recentErrorCount } from "@/lib/system-log";
 
 // Tutte le pagine della cassa al momento della richiesta: su Cloudflare le pagine statiche
 // richiederebbero una cache incrementale (non configurata) e risponderebbero con errore 500
@@ -14,11 +15,18 @@ export default async function CassaLayout({ children }: LayoutProps<"/">) {
   // cambiata altrove, non provvisoria, cassa non bloccata)
   const user = await requireUser();
   // Menu guidato: senza evento attivo si può aprire solo Eventi (lettura veloce su D1)
-  const hasEvent = (await getActiveEvent(getDb()).catch(() => null)) !== null;
+  const db = getDb();
+  const [activeEvent, recentErrors] = await Promise.all([
+    getActiveEvent(db).catch(() => null),
+    // Pallino rosso sul menu dell'operatore se nel registro ci sono errori recenti
+    recentErrorCount(db).catch(() => 0),
+  ]);
+  const hasEvent = activeEvent !== null;
   return (
     <AppShell
       userName={user.display_name}
       hasEvent={hasEvent}
+      recentErrors={recentErrors}
       eventSlot={
         <Suspense fallback={<span className="text-xs text-muted-foreground">Evento…</span>}>
           <ActiveEventLabel />
