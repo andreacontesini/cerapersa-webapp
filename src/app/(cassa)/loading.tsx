@@ -3,6 +3,7 @@ export default function Loading() {
   return (
     <div
       aria-busy="true"
+      data-boot-wait
       aria-label="Caricamento"
       className="flex max-w-3xl animate-pulse flex-col gap-4"
     >

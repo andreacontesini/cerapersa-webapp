@@ -63,7 +63,7 @@ export function AppShell({
           </div>
         ) : null}
       </header>
-      <main className="flex flex-1 flex-col px-4 py-6 sm:px-6">{children}</main>
+      <main data-app-page className="flex flex-1 flex-col px-4 py-6 sm:px-6">{children}</main>
       <SiteFooter />
       <MobileNav hasEvent={hasEvent} />
     </div>

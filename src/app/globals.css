@@ -185,3 +185,38 @@
     --header-h: calc(3rem + 1px + env(safe-area-inset-top));
   }
 }
+
+/*
+ * Schermata di avvio (components/boot/boot-splash.tsx). La percentuale è un contatore CSS,
+ * così avanza già prima che parta il JavaScript; poi la guida lo script.
+ */
+@property --boot-p {
+  syntax: "<integer>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes boot-progress {
+  from {
+    --boot-p: 0;
+  }
+  to {
+    --boot-p: 70;
+  }
+}
+
+.boot-splash {
+  animation: boot-progress 4s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+.boot-splash-pct {
+  counter-reset: boot var(--boot-p);
+}
+
+.boot-splash-pct::after {
+  content: counter(boot) "%";
+}
+
+.boot-splash-bar {
+  transform: scaleX(calc(var(--boot-p) / 100));
+}
