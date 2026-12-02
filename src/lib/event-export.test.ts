@@ -46,6 +46,7 @@ const sale = (
 ): SaleWithLines => ({
   sale: {
     number,
+    event_number: number,
     id: `s${number}`,
     event_id: "e1",
     event_name: "Beauty Garden",

@@ -106,7 +106,7 @@ export function eventExportSheets(
           .filter(Boolean)
           .join(" ");
         return [
-          sale.number,
+          sale.event_number,
           formatDate(at),
           formatTime(at),
           sale.created_by_name ?? "",

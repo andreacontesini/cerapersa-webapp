@@ -22,7 +22,7 @@ async function syncRow(sale: SaleRow, db: D1Database, env: BrevoEnv) {
       await systemLog(db, {
         level: "info",
         source: "brevo",
-        message: `Cliente della vendita n. ${sale.number} inviato a Brevo dopo un nuovo tentativo`,
+        message: `Cliente della vendita n. ${sale.event_number} di ${sale.event_name} inviato a Brevo dopo un nuovo tentativo`,
       });
     }
   } catch (e) {
@@ -32,7 +32,7 @@ async function syncRow(sale: SaleRow, db: D1Database, env: BrevoEnv) {
       await systemLog(db, {
         level: "warn",
         source: "brevo",
-        message: `Cliente della vendita n. ${sale.number} non inviato a Brevo (riprovo da solo): ${(e as Error).message}`,
+        message: `Cliente della vendita n. ${sale.event_number} di ${sale.event_name} non inviato a Brevo (riprovo da solo): ${(e as Error).message}`,
       });
     }
   }

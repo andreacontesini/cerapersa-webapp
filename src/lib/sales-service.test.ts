@@ -107,6 +107,40 @@ const sale = (over: Partial<SaleInput> = {}): SaleInput => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("registrazione della vendita (senza ordine WooCommerce)", () => {
+  it("numerazione per mercatino: ogni evento riparte da 1", async () => {
+    fakeWoo();
+    const db = await seededDb();
+    const ids = [
+      "6f1c2a52-6a3f-4c41-9d0f-2b8f5b3c9a11",
+      "6f1c2a52-6a3f-4c41-9d0f-2b8f5b3c9a12",
+      "6f1c2a52-6a3f-4c41-9d0f-2b8f5b3c9a13",
+    ];
+    const one = (saleId: string) =>
+      sale({
+        saleId,
+        cashReceivedCents: null,
+        expectedTotalCents: 2400,
+        lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null }],
+      });
+    // Due vendite di un mercatino precedente occupano i numeri 1 e 2 del contatore unico
+    db.raw.exec(
+      `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents,
+         discount_cents, total_cents, stock_plan)
+       VALUES ('old1', 'old', 'Vecchio', '2026-11-01T10:00:00Z', 'contanti', 100, 0, 100, '{}'),
+              ('old2', 'old', 'Vecchio', '2026-11-01T11:00:00Z', 'contanti', 100, 0, 100, '{}')`,
+    );
+    expect((await registerSale(one(ids[0]), db, env)).saleNumber).toBe(1);
+    expect((await registerSale(one(ids[1]), db, env)).saleNumber).toBe(2);
+    // Stessa vendita inviata di nuovo: stesso numero
+    expect((await registerSale(one(ids[1]), db, env)).saleNumber).toBe(2);
+    const list = await listSales(db, EVENT.id);
+    expect(list.map((s) => [s.sale.number, s.sale.event_number])).toEqual([
+      [4, 2],
+      [3, 1],
+    ]);
+    expect((await listSales(db, "old")).map((s) => s.sale.event_number)).toEqual([2, 1]);
+  });
+
   it("omaggio: vendita da 0 € che scala comunque giacenza e pezzi al banco", async () => {
     const woo = fakeWoo();
     const db = await seededDb();

@@ -1,8 +1,19 @@
 import type { D1Database } from "./db/d1";
 import type { PlannedLine, StockPlan } from "./sale";
 
+/**
+ * Numero della vendita nel suo mercatino (1, 2, 3… per evento), calcolato: `number` resta il
+ * contatore unico dell'app. Le vendite di un evento si eliminano solo con l'evento intero,
+ * quindi il numero non cambia.
+ */
+const EVENT_NUMBER = `(SELECT COUNT(*) FROM sales x
+  WHERE x.event_id = s.event_id AND x.number <= s.number) AS event_number`;
+
 export interface SaleRow {
+  /** Contatore unico dell'app (interno) */
   number: number;
+  /** Numero mostrato: progressivo nel mercatino */
+  event_number: number;
   id: string;
   event_id: string;
   event_name: string;
@@ -71,7 +82,10 @@ export interface NewSale {
 }
 
 export async function getSale(db: D1Database, id: string) {
-  const sale = await db.prepare("SELECT * FROM sales WHERE id = ?").bind(id).first<SaleRow>();
+  const sale = await db
+    .prepare(`SELECT s.*, ${EVENT_NUMBER} FROM sales s WHERE s.id = ?`)
+    .bind(id)
+    .first<SaleRow>();
   if (!sale) return null;
   const { results: lines } = await db
     .prepare("SELECT * FROM sale_lines WHERE sale_id = ? ORDER BY rowid")
@@ -144,7 +158,7 @@ export async function listSales(db: D1Database, eventId: string): Promise<SaleWi
   const [{ results: sales }, { results: lines }] = await Promise.all([
     db
       .prepare(
-        `SELECT s.*, c.display_name AS created_by_name, x.display_name AS cancelled_by_name,
+        `SELECT s.*, ${EVENT_NUMBER}, c.display_name AS created_by_name, x.display_name AS cancelled_by_name,
            p.display_name AS payment_changed_by_name
          FROM sales s
          LEFT JOIN users c ON c.id = s.created_by
@@ -221,9 +235,10 @@ export async function markBrevo(
 export async function salesToSyncWithBrevo(db: D1Database, olderThan: string, limit = 5) {
   const { results } = await db
     .prepare(
-      `SELECT * FROM sales WHERE customer_email IS NOT NULL AND status = 'completed'
-       AND (brevo_status IS NULL OR brevo_status = 'error') AND created_at < ?
-       ORDER BY created_at LIMIT ?`,
+      `SELECT s.*, ${EVENT_NUMBER} FROM sales s
+       WHERE s.customer_email IS NOT NULL AND s.status = 'completed'
+         AND (s.brevo_status IS NULL OR s.brevo_status = 'error') AND s.created_at < ?
+       ORDER BY s.created_at LIMIT ?`,
     )
     .bind(olderThan, limit)
     .all<SaleRow>();

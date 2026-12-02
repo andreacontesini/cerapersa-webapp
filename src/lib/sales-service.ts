@@ -123,7 +123,7 @@ export async function registerSale(
   );
   const saved = await getSale(db, input.saleId);
   return {
-    saleNumber: saved!.sale.number,
+    saleNumber: saved!.sale.event_number,
     totalCents: plan.totalCents,
     resumed: false,
     stockPlan: plan.stockPlan,
@@ -141,7 +141,7 @@ async function resume(
   const same = lines.length === want.size && lines.every((l) => want.get(l.product_id) === l.qty);
   if (!same) {
     throw new SaleError(
-      `Per questa vendita esiste già la vendita n. ${sale.number} con prodotti diversi dal carrello. Svuota il carrello e ricomincia.`,
+      `Per questa vendita esiste già la vendita n. ${sale.event_number} con prodotti diversi dal carrello. Svuota il carrello e ricomincia.`,
     );
   }
   const plan = JSON.parse(sale.stock_plan) as StockPlan;
@@ -154,7 +154,12 @@ async function resume(
       db.prepare("UPDATE sales SET stock_applied = 1 WHERE id = ?").bind(sale.id),
     );
   }
-  return { saleNumber: sale.number, totalCents: sale.total_cents, resumed: true, stockPlan: plan };
+  return {
+    saleNumber: sale.event_number,
+    totalCents: sale.total_cents,
+    resumed: true,
+    stockPlan: plan,
+  };
 }
 
 /**
@@ -176,7 +181,7 @@ export async function cancelSale(
   if (!found) throw new SaleError("Vendita non trovata.");
   const { sale, lines } = found;
   if (sale.status === "cancelled")
-    throw new SaleError(`La vendita n. ${sale.number} è già annullata.`);
+    throw new SaleError(`La vendita n. ${sale.event_number} è già annullata.`);
   if (sale.event_id !== activeEventId) {
     throw new SaleError("Si possono annullare solo le vendite dell'evento attivo.");
   }

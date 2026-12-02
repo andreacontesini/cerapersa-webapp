@@ -109,7 +109,9 @@ function useSaleActions(sale: SaleWithLines["sale"]) {
         return;
       }
       setConfirming(false);
-      toast.success(`Vendita n. ${sale.number} annullata: pezzi rimessi in giacenza e al banco`);
+      toast.success(
+        `Vendita n. ${sale.event_number} annullata: pezzi rimessi in giacenza e al banco`,
+      );
     });
 
   const switchPayment = () =>
@@ -119,7 +121,9 @@ function useSaleActions(sale: SaleWithLines["sale"]) {
       );
       if (!res.ok) toast.error(res.error);
       else
-        toast.success(`Vendita n. ${sale.number}: pagamento cambiato in ${PAYMENT_LABEL[other]}`);
+        toast.success(
+          `Vendita n. ${sale.event_number}: pagamento cambiato in ${PAYMENT_LABEL[other]}`,
+        );
     });
 
   return { confirming, setConfirming, pending, other, cancel, switchPayment };
@@ -135,7 +139,7 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
   return (
     <>
       <tr className={cn("align-top", cancelled && "bg-muted/50", pending && "opacity-60")}>
-        <td className="py-2.5 pl-4 text-muted-foreground tabular-nums">{sale.number}</td>
+        <td className="py-2.5 pl-4 text-muted-foreground tabular-nums">{sale.event_number}</td>
         <td className="py-2.5 tabular-nums">{formatTime(new Date(sale.created_at))}</td>
         <td className="py-2.5 pr-3">
           <span className={cn("block truncate", !sale.created_by_name && "text-muted-foreground")}>
@@ -199,7 +203,7 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Azioni sulla vendita n. ${sale.number}`}
+                    aria-label={`Azioni sulla vendita n. ${sale.event_number}`}
                     disabled={pending}
                   />
                 }
@@ -224,8 +228,8 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
           <td colSpan={7} className="px-4 py-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex-1">
-                Annullare la vendita n. {sale.number} da {formatEuro(sale.total_cents)}? I pezzi
-                tornano in giacenza e al banco.
+                Annullare la vendita n. {sale.event_number} da {formatEuro(sale.total_cents)}? I
+                pezzi tornano in giacenza e al banco.
               </span>
               <Button
                 size="sm"
@@ -269,7 +273,7 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="text-xs text-muted-foreground">
-            N. {sale.number} · {formatTime(new Date(sale.created_at))}
+            N. {sale.event_number} · {formatTime(new Date(sale.created_at))}
             {sale.created_by_name ? ` · ${sale.created_by_name}` : ""}
           </p>
           <p className={cn("text-lg font-semibold tabular-nums", strike)}>
@@ -291,7 +295,7 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
                   variant="ghost"
                   size="icon"
                   className="-mt-1 -mr-1 size-10"
-                  aria-label={`Azioni sulla vendita n. ${sale.number}`}
+                  aria-label={`Azioni sulla vendita n. ${sale.event_number}`}
                   disabled={pending}
                 />
               }
@@ -346,8 +350,8 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
       {confirming ? (
         <div className="flex flex-col gap-2 rounded-md bg-mattone-chiaro p-3 text-sm">
           <p>
-            Annullare la vendita n. {sale.number} da {formatEuro(sale.total_cents)}? I pezzi tornano
-            in giacenza e al banco.
+            Annullare la vendita n. {sale.event_number} da {formatEuro(sale.total_cents)}? I pezzi
+            tornano in giacenza e al banco.
           </p>
           <div className="flex gap-2">
             <Button

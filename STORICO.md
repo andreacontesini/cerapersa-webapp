@@ -503,6 +503,18 @@ Dalla pagina Vendite (evento attivo o riepilogo di un evento concluso) il pulsan
 
 ---
 
+## Step 22 – Numeri delle vendite per mercatino ✅
+
+Prima il numero mostrato era il contatore unico dell'app: in un mercatino nuovo la prima vendita poteva essere la n. 4 (numeri usati da altri eventi o da eventi eliminati).
+
+- [x] Numero mostrato progressivo **per evento** (1, 2, 3…), calcolato nelle query (`event_number` in `sales-repo.ts`): niente migrazione, il contatore unico `number` resta interno (ordinamento e protezione dai doppioni)
+- [x] Usato in conferma della vendita in cassa, pagina Vendite (elenco, annullamento, cambio pagamento), Excel, messaggi d'errore e registro di sistema (Brevo: "vendita n. 2 di <evento>")
+- [x] Le vendite annullate tengono il loro numero; il numero non cambia perché le vendite si eliminano solo con l'intero evento
+- [x] Test: due mercatini, ciascuno riparte da 1; vendita ripetuta con lo stesso numero
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
