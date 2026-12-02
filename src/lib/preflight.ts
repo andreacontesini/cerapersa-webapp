@@ -210,13 +210,13 @@ function checkDate(eventDate: string, nowMs: number): PreflightCheck {
     return { id: "date", label, status: "ok", detail: "L'evento è oggi" };
   }
   const when = formatEventDate(eventDate);
+  // Attivarlo qualche giorno prima per preparare il carico è normale: non è un problema
   return eventDate > today
     ? {
         id: "date",
         label,
-        status: "warn",
-        detail: `L'evento è ${when}, non oggi`,
-        fix: "Va bene se lo prepari in anticipo: ripeti la prova la mattina del mercatino.",
+        status: "ok",
+        detail: `L'evento è ${when}: ripeti la prova la mattina del mercatino`,
       }
     : {
         id: "date",

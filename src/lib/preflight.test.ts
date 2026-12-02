@@ -169,12 +169,12 @@ describe("prova generale", () => {
     expect(c.catalog.detail).toContain("giacenza negativa: Fico");
   });
 
-  it("data dell'evento: futura o passata è un avviso, non un errore", async () => {
+  it("data dell'evento: futura va bene (preparazione), passata è un avviso", async () => {
     const future = await setup({}, "2099-12-06");
     const c = byId(
       (await runPreflight(future.db, { woo, brevo: () => brevo }, future.event)).checks,
     );
-    expect(c.date).toMatchObject({ status: "warn", fix: expect.stringMatching(/mattina/) });
+    expect(c.date).toMatchObject({ status: "ok", detail: expect.stringMatching(/mattina/) });
 
     const past = await setup({}, "2020-12-06");
     const c2 = byId((await runPreflight(past.db, { woo, brevo: () => brevo }, past.event)).checks);
