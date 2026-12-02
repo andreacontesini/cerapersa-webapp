@@ -1,17 +1,17 @@
-import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { logout } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
-import { Logo } from "@/components/brand/logo";
 import { ConnectionStatus } from "./connection-status";
 import { LockButton } from "./lock-button";
 import { MainNav, MobileNav } from "./main-nav";
+import { SiteFooter } from "./site-footer";
 import { UserMenu } from "./user-menu";
 
 /**
  * Struttura comune delle pagine della cassa.
- * Dal tablet in su: tutto nell'intestazione. Sul telefono: intestazione compatta (logo, stato,
- * menu dell'operatore) e sezioni in una barra in basso.
+ * Dal tablet in su: sezioni e operatore nell'intestazione. Sul telefono: intestazione compatta
+ * (evento, stato, menu dell'operatore) e sezioni in una barra in basso.
+ * Logo e link al sito nel footer.
  */
 export function AppShell({
   eventSlot,
@@ -31,14 +31,14 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-full flex-1 flex-col">
+    // In fondo, sul telefono, lo spazio della barra delle sezioni (fissa)
+    <div className="flex min-h-full flex-1 flex-col pb-(--mobile-nav-h)">
       <header className="sticky top-0 z-30 border-b border-linea bg-crema/95 pt-[env(safe-area-inset-top)] backdrop-blur-sm print:hidden">
         <div className="flex h-12 items-center gap-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] sm:px-6 md:gap-6">
-          <Link href="/" aria-label="Cassa" className="shrink-0 text-antracite">
-            <Logo className="h-4" />
-          </Link>
+          {/* Telefono: al posto del logo, l'evento attivo */}
+          <div className="flex min-w-0 flex-1 md:hidden">{eventSlot}</div>
           <MainNav hasEvent={hasEvent} />
-          <div className="ml-auto flex min-w-0 items-center gap-1 md:gap-3">
+          <div className="flex min-w-0 items-center gap-1 md:ml-auto md:gap-3">
             <div className="hidden min-w-0 lg:flex">{eventSlot}</div>
             <ConnectionStatus />
             <div className="hidden items-center gap-3 md:flex">
@@ -56,16 +56,15 @@ export function AppShell({
             </div>
           </div>
         </div>
-        {/* Evento attivo sotto l'intestazione, finché non c'è spazio accanto */}
+        {/* Tablet: l'evento non sta accanto alle sezioni, va in una riga sotto */}
         {eventSlot ? (
-          <div className="flex h-7 items-center border-t border-linea/60 px-4 text-xs sm:px-6 lg:hidden">
+          <div className="hidden h-7 items-center border-t border-linea/60 px-6 text-xs md:flex lg:hidden">
             {eventSlot}
           </div>
         ) : null}
       </header>
-      <main className="flex flex-1 flex-col px-4 pt-6 pb-[calc(var(--mobile-nav-h)+1.5rem)] sm:px-6 md:pb-6">
-        {children}
-      </main>
+      <main className="flex flex-1 flex-col px-4 py-6 sm:px-6">{children}</main>
+      <SiteFooter />
       <MobileNav hasEvent={hasEvent} />
     </div>
   );

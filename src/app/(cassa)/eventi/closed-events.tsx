@@ -62,16 +62,17 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
               <th scope="col" className="py-2 pl-4 font-normal">
                 Evento
               </th>
-              <th scope="col" className="w-20 py-2 text-right font-normal">
+              {/* Telefono: Vendite e Incassato vanno sotto il nome (le colonne non ci stanno) */}
+              <th scope="col" className="hidden w-20 py-2 text-right font-normal sm:table-cell">
                 Vendite
               </th>
-              <th scope="col" className="w-28 py-2 text-right font-normal">
+              <th scope="col" className="hidden w-28 py-2 text-right font-normal sm:table-cell">
                 Incassato
               </th>
-              <th scope="col" className="w-28 py-2 text-right font-normal">
+              <th scope="col" className="w-24 py-2 text-right font-normal sm:w-28">
                 Netto
               </th>
-              <th scope="col" className="w-36 py-2 pr-2">
+              <th scope="col" className="w-28 py-2 pr-2 sm:w-36">
                 <span className="sr-only">Azioni</span>
               </th>
             </tr>
@@ -80,14 +81,22 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
             {visible.map((e) => (
               <Fragment key={e.id}>
                 <tr>
-                  <td className="py-2.5 pl-4">
+                  <td className="py-2.5 pr-2 pl-4">
                     <p className="font-medium">{e.name}</p>
                     <p className="text-xs text-muted-foreground first-letter:uppercase">
                       {e.subtitle}
                     </p>
+                    <p className="text-xs text-muted-foreground tabular-nums sm:hidden">
+                      {e.salesCount} {e.salesCount === 1 ? "vendita" : "vendite"} · incassato{" "}
+                      {formatEuro(e.income)}
+                    </p>
                   </td>
-                  <td className="py-2.5 text-right tabular-nums">{e.salesCount}</td>
-                  <td className="py-2.5 text-right tabular-nums">{formatEuro(e.income)}</td>
+                  <td className="hidden py-2.5 text-right tabular-nums sm:table-cell">
+                    {e.salesCount}
+                  </td>
+                  <td className="hidden py-2.5 text-right tabular-nums sm:table-cell">
+                    {formatEuro(e.income)}
+                  </td>
                   <td
                     className={cn(
                       "py-2.5 text-right font-medium tabular-nums",

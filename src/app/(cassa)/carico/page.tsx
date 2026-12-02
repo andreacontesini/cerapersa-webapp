@@ -49,7 +49,7 @@ export default async function CaricoPage() {
   }));
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6 pb-28 print:pb-0">
+    <div className="flex max-w-4xl flex-col gap-6">
       <header className="flex flex-col gap-1 print:hidden">
         <h1 className="text-xl font-semibold">Carico per {event.name}</h1>
         <p className="max-w-prose text-sm text-muted-foreground">

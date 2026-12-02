@@ -192,9 +192,11 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
         ) : null}
       </div>
 
-      {/* Sul telefono sta sopra la barra delle sezioni */}
-      <div className="fixed inset-x-0 bottom-[var(--mobile-nav-h)] z-20 border-t border-linea bg-crema/95 backdrop-blur-sm print:hidden">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+      {/* Appiccicata in fondo allo schermo mentre si scorre l'elenco (sul telefono sopra la
+          barra delle sezioni, sul Mac come pannello); finito l'elenco si ferma, senza coprire
+          il footer */}
+      <div className="sticky bottom-(--mobile-nav-h) z-20 -mx-4 border-t border-linea bg-crema/95 backdrop-blur-sm sm:bottom-3 sm:mx-0 sm:rounded-lg sm:border sm:shadow-[0_6px_20px_rgb(59_55_56/0.12)] print:hidden">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <p className="text-sm">
             <span className="font-semibold">{summary.pieces} pezzi al banco</span>
             <span className="text-muted-foreground">
