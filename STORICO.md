@@ -463,6 +463,20 @@ La webapp si installa come un'app vera e propria: icona nel Dock e nel Launchpad
 
 ---
 
+## Step 19 – Esportazione Excel del mercatino (per Google Drive) ✅
+
+Dalla pagina Vendite (evento attivo o riepilogo di un evento concluso) il pulsante **Scarica Excel** scarica un file `.xlsx` da trascinare su Drive: si apre come Google Fogli. Scelta dell'utente: file da scaricare, niente collegamento diretto all'account Google.
+
+- [x] Tre fogli: **Riepilogo** (evento, data, luogo, stato, vendite valide e annullate, pezzi, incassato con contanti e SumUp, sconti, scontrino medio, spese, netto, data di esportazione), **Prodotti venduti** (pezzi e incasso, dal più venduto, con totale), **Vendite** (una riga per vendita dalla prima: data, ora italiana, operatore, pagamento, articoli, pezzi, subtotale, sconto, totale, valida/annullata, cliente, email). Le spese una per una non sono nel file (scelta dell'utente)
+- [x] Stessi conti della pagina Vendite (`eventBalance`, `productsSold`); importi come numeri con formato euro, così si possono sommare nel foglio
+- [x] File generato senza dipendenze (`src/lib/xlsx.ts`: XML + zip non compresso): Worker 1,79 MiB su 3 MiB
+- [x] Route `GET /api/events/[id]/export` solo con sessione valida; nome file "Cerapersa - <evento> - <data>.xlsx"
+- [x] Verifica: test sul contenuto e sullo zip (CRC); file di prova letto senza avvisi da openpyxl e `unzip -t`
+- [ ] Prova del download vero dal browser e apertura in Google Fogli
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

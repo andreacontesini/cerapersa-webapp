@@ -1,6 +1,8 @@
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { Button } from "@/components/ui/button";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { eventBalance, listExpenses, productsSold } from "@/lib/expenses-repo";
@@ -43,14 +45,27 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
 
   return (
     <div className="flex max-w-6xl flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">
-          {shown.readOnly ? "Riepilogo di" : "Vendite di"} {shown.name}
-        </h1>
-        <p className="text-sm text-muted-foreground first-letter:uppercase">
-          {formatEventDate(shown.date)}
-          {shown.readOnly ? ", evento concluso" : ""}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-semibold">
+            {shown.readOnly ? "Riepilogo di" : "Vendite di"} {shown.name}
+          </h1>
+          <p className="text-sm text-muted-foreground first-letter:uppercase">
+            {formatEventDate(shown.date)}
+            {shown.readOnly ? ", evento concluso" : ""}
+          </p>
+        </div>
+        {/* File Excel da salvare su Drive: si apre come Google Fogli */}
+        <Button
+          variant="outline"
+          size="sm"
+          render={<a href={`/api/events/${encodeURIComponent(shown.id)}/export`} download />}
+          nativeButton={false}
+          title="Riepilogo, prodotti venduti e vendite in un file da aprire con Google Fogli o Excel"
+        >
+          <Download aria-hidden />
+          Scarica Excel
+        </Button>
       </header>
 
       <EventSummary balance={balance} expenses={expenses} readOnly={shown.readOnly} />

@@ -43,4 +43,10 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 Proposte non ancora decise; diventano step solo dopo il via.
 
-- Nessuna per ora.
+- **Fondo cassa e conta di fine giornata**: fondo all'attivazione, conta dei contanti alla chiusura, differenza con l'atteso
+- **"Ultimi pezzi" in cassa**: tessera segnalata quando restano 1–2 pezzi al banco
+- **Carico suggerito** dal mercatino precedente (carico o venduto)
+- **Duplica evento** ricorrente (stesso nome e luogo, nuova data)
+- **Confronto tra mercatini**: incasso, netto, scontrino medio, prodotti più venduti nel tempo, vendite per ora
+- **Copia di sicurezza di D1** periodica, con procedura di ripristino
+- **Ricevuta di cortesia via email** (non fiscale), solo se utile
