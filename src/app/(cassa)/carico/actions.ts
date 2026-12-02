@@ -7,6 +7,7 @@ import { invalidateCatalog, patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { setEventStock } from "@/lib/event-stock-repo";
+import { validSalesCount } from "@/lib/sales-repo";
 import { loadPosSnapshot, pendingOnlineAlerts, writableFor } from "@/lib/events";
 import { setEventStatus } from "@/lib/events-repo";
 import { planLoad, type LoadConflict } from "@/lib/load";
@@ -43,21 +44,27 @@ function describe(e: unknown): LoadResult {
 }
 
 /** Salva i pezzi portati al banco: solo su D1, WooCommerce non viene toccato. */
-export async function saveLoad(input: unknown): Promise<LoadResult> {
+export async function saveLoad(
+  input: unknown,
+  opts: { unlocked?: boolean } = {},
+): Promise<LoadResult> {
   const me = await currentUser();
   if (!me) return NOT_LOGGED;
   const parsed = entriesSchema.safeParse(input);
   if (!parsed.success) return { error: "Dati del carico non validi: ricarica la pagina." };
   try {
     return await withStockLock(getDb(), { userName: me.display_name, operation: "load" }, () =>
-      saveLoadLocked(parsed.data),
+      saveLoadLocked(parsed.data, opts.unlocked === true),
     );
   } catch (e) {
     return describe(e);
   }
 }
 
-async function saveLoadLocked(entries: z.infer<typeof entriesSchema>): Promise<LoadResult> {
+async function saveLoadLocked(
+  entries: z.infer<typeof entriesSchema>,
+  unlocked: boolean,
+): Promise<LoadResult> {
   try {
     const env = getWooEnv();
     const db = getDb();
@@ -65,6 +72,12 @@ async function saveLoadLocked(entries: z.infer<typeof entriesSchema>): Promise<L
     const snap = await loadPosSnapshot(env, db);
     if (snap.event.status !== "active") {
       return { error: "Nessun evento attivo: crea l'evento prima di caricare i pezzi." };
+    }
+    // Dalla prima vendita il carico è bloccato: si modifica solo dopo lo sblocco confermato
+    if (!unlocked && (await validSalesCount(db, snap.event.event.id)) > 0) {
+      return {
+        error: "Il carico è bloccato perché ci sono già vendite: sbloccalo per modificarlo.",
+      };
     }
     const plan = planLoad(entries, snap.products, writableFor(env));
     if (plan.errors.length > 0) return { error: plan.errors.join(" ") };

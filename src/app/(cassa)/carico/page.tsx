@@ -72,6 +72,7 @@ export default async function CaricoPage() {
         writableIds={writableIds}
         eventName={event.name}
         eventDate={formatEventDate(event.date)}
+        salesCount={summary.salesCount}
       />
 
       <CloseEvent eventName={event.name} remaining={remaining} summary={summary} />

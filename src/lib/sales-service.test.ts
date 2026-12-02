@@ -5,7 +5,7 @@ import { insertEvent } from "./events-repo";
 import type { WooEnv } from "./env";
 import type { SaleInput } from "./sale";
 import { createFirstUser, createUser } from "./auth/users-repo";
-import { listSales, setPayment } from "./sales-repo";
+import { listSales, setPayment, validSalesCount } from "./sales-repo";
 import { cancelSale, registerSale } from "./sales-service";
 import { StockBusyError, tryAcquire, withStockLock } from "./stock-lock";
 import type { WooProduct } from "./woo/types";
@@ -396,5 +396,15 @@ describe("elenco vendite e correzione del pagamento", () => {
     ).rejects.toBeInstanceOf(StockBusyError);
     expect(db.raw.prepare("SELECT COUNT(*) AS n FROM sales").get()).toEqual({ n: 0 });
     expect(eventStockOf(db)).toBe("3");
+  });
+
+  it("carico bloccato dalla prima vendita valida (le annullate non contano)", async () => {
+    fakeWoo();
+    const db = await seededDb();
+    expect(await validSalesCount(db, "e1")).toBe(0);
+    await registerSale(sale(), db, env);
+    expect(await validSalesCount(db, "e1")).toBe(1);
+    await cancelSale(sale().saleId, "e1", db, env);
+    expect(await validSalesCount(db, "e1")).toBe(0);
   });
 });

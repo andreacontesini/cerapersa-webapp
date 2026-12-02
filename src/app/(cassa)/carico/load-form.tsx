@@ -1,7 +1,7 @@
 "use client";
 
 import { retryWhileBusy } from "@/components/busy-retry";
-import { Minus, Plus, Printer } from "lucide-react";
+import { Lock, LockOpen, Minus, Plus, Printer } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,13 +17,15 @@ interface Props {
   writableIds: number[] | null;
   eventName: string;
   eventDate: string;
+  /** Vendite valide dell'evento: dalla prima vendita il carico è bloccato */
+  salesCount: number;
 }
 
 type Values = Record<number, number | null>;
 
 const categoryOf = (p: PosProduct) => p.categories[0]?.name ?? "Altri prodotti";
 
-export function LoadForm({ products, writableIds, eventName, eventDate }: Props) {
+export function LoadForm({ products, writableIds, eventName, eventDate, salesCount }: Props) {
   // Il componente viene ricreato (key) a ogni salvataggio: i valori iniziali restano stabili
   const [initial] = useState<Values>(() =>
     Object.fromEntries(
@@ -38,8 +40,14 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
   const [conflicts, setConflicts] = useState<LoadConflict[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Dalla prima vendita il carico si blocca: i pezzi al banco scendono da soli con le vendite.
+  // Si sblocca con conferma; il modulo viene ricreato a ogni salvataggio e a ogni nuova vendita,
+  // quindi poi torna bloccato da solo.
+  const [unlocked, setUnlocked] = useState(false);
+  const [confirmingUnlock, setConfirmingUnlock] = useState(false);
+  const locked = salesCount > 0 && !unlocked;
 
-  const canEdit = (id: number) => writableIds === null || writableIds.includes(id);
+  const canEdit = (id: number) => !locked && (writableIds === null || writableIds.includes(id));
   const dirty = products.some((p) => values[p.id] !== initial[p.id]);
   const summary = loadSummary(values);
 
@@ -76,6 +84,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
               eventStock: values[p.id] ?? (p.manageStock ? 0 : null),
               expectedTotal: totals[p.id] ?? null,
             })),
+            { unlocked },
           ),
         ),
       );
@@ -108,15 +117,39 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
   return (
     <>
       <div className="flex flex-col gap-6 print:hidden">
+        {salesCount > 0 ? (
+          <LockNotice
+            salesCount={salesCount}
+            unlocked={unlocked}
+            confirming={confirmingUnlock}
+            onAsk={() => setConfirmingUnlock(true)}
+            onCancel={() => setConfirmingUnlock(false)}
+            onConfirm={() => {
+              setUnlocked(true);
+              setConfirmingUnlock(false);
+            }}
+            onRelock={() => {
+              setValues(initial);
+              setUnlocked(false);
+            }}
+          />
+        ) : null}
+
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
+            disabled={locked}
             onClick={() => setAllManaged((p) => totals[p.id] ?? 0)}
           >
             Porta tutto
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setAllManaged(() => 0)}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={locked}
+            onClick={() => setAllManaged(() => 0)}
+          >
             Azzera
           </Button>
           <Button
@@ -385,5 +418,81 @@ function LoadRow({
         )}
       </span>
     </li>
+  );
+}
+
+/** Avviso del carico bloccato (dalla prima vendita), con sblocco confermato. */
+function LockNotice({
+  salesCount,
+  unlocked,
+  confirming,
+  onAsk,
+  onCancel,
+  onConfirm,
+  onRelock,
+}: {
+  salesCount: number;
+  unlocked: boolean;
+  confirming: boolean;
+  onAsk: () => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+  onRelock: () => void;
+}) {
+  const sales = `${salesCount} ${salesCount === 1 ? "vendita" : "vendite"}`;
+  if (unlocked) {
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-ambra/40 bg-ambra-chiara px-4 py-3">
+        <LockOpen aria-hidden className="size-4 shrink-0 text-ambra" />
+        <p className="min-w-0 flex-1 text-sm">
+          <span className="font-semibold">Carico sbloccato.</span>{" "}
+          <span className="text-muted-foreground">
+            Modifica e salva: dopo il salvataggio si blocca di nuovo.
+          </span>
+        </p>
+        <Button variant="ghost" size="sm" onClick={onRelock}>
+          Blocca senza salvare
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-linea bg-card px-4 py-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Lock aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <p className="min-w-0 flex-1 text-sm">
+          <span className="font-semibold">Carico bloccato: ci sono già {sales}.</span>{" "}
+          <span className="text-muted-foreground">
+            Ora i pezzi al banco scendono da soli con le vendite.
+          </span>
+        </p>
+        {confirming ? null : (
+          <Button variant="outline" size="sm" className="max-sm:h-10" onClick={onAsk}>
+            Sblocca carico
+          </Button>
+        )}
+      </div>
+      {confirming ? (
+        <div
+          role="alertdialog"
+          aria-label="Conferma sblocco del carico"
+          className="flex flex-col gap-3 rounded-md bg-ambra-chiara p-3 text-sm"
+        >
+          <p>
+            Sbloccare il carico? Le modifiche cambiano i pezzi al banco durante l&apos;evento, anche
+            quelli già scesi con le {sales}. Fallo solo per correggere un errore o se porti altri
+            pezzi al banco.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button variant="ghost" className="max-sm:h-11" onClick={onCancel}>
+              No, lascia bloccato
+            </Button>
+            <Button className="max-sm:h-11" onClick={onConfirm}>
+              Sì, sblocca
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </div>
   );
 }

@@ -34,6 +34,7 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 - **Menu guidato**: ordine Eventi → Carico → Cassa → Vendite; senza evento attivo funziona solo Eventi (le altre voci sono spente e le pagine rimandano a Eventi, tranne il riepilogo di un evento concluso in Vendite).
 - **Registro di sistema** (`/registro`, dal menu dell'operatore): ogni nuovo evento dietro le quinte o errore va scritto con `systemLog()` (`src/lib/system-log.ts`), mai in modo ripetitivo (solo al primo errore di una serie e al ritorno alla normalità). Tenuto 60 giorni.
 - **Niente spostamenti di layout ai clic**: ciò che compare dopo un'azione (errori, resto, sconti, pulsanti secondari) ha il suo spazio già riservato o sta sovrapposto nella stessa cella; testi dei pulsanti che cambiano non ne cambiano la larghezza.
+- **Carico bloccato dalla prima vendita valida**: si modifica solo dopo "Sblocca carico" con conferma (controllo anche sul server); dopo il salvataggio torna bloccato.
 - **Nessun ordine di prova sul negozio** (compaiono nell'app WooCommerce con notifica): la logica degli ordini online si prova con notifiche firmate simulate.
 
 ---

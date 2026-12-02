@@ -229,3 +229,12 @@ export async function salesToSyncWithBrevo(db: D1Database, olderThan: string, li
     .all<SaleRow>();
   return results;
 }
+
+/** Vendite valide (non annullate) dell'evento: dalla prima il carico si blocca. */
+export async function validSalesCount(db: D1Database, eventId: string): Promise<number> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM sales WHERE event_id = ? AND status = 'completed'")
+    .bind(eventId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
