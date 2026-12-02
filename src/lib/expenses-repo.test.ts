@@ -4,10 +4,14 @@ import {
   addExpense,
   eventBalance,
   expenseCoverage,
+  FUEL_CENTS_PER_KM,
+  fuelCostCents,
+  fuelExpenseLabel,
   getEventGoal,
   giftsGiven,
   listExpenses,
   parseExpenseInput,
+  parseKm,
   removeExpense,
   productsSold,
 } from "./expenses-repo";
@@ -154,5 +158,28 @@ describe("obiettivo: coprire le spese", () => {
     insert.run("b", "e1", 1000, 1000, "cancelled");
     insert.run("c", "e2", 700, 700, "completed");
     expect(await getEventGoal(db, "e1")).toEqual({ income: 2400, spent: 5000 });
+  });
+});
+
+describe("benzina dai km", () => {
+  it("legge i km scritti a mano", () => {
+    expect(parseKm("120")).toBe(120);
+    expect(parseKm(" 85,5 ")).toBe(86);
+    expect(parseKm("0")).toBeNull();
+    expect(parseKm("")).toBeNull();
+    expect(parseKm("abc")).toBeNull();
+    expect(parseKm("-10")).toBeNull();
+  });
+
+  it("stima la benzina all'euro con la media ACI", () => {
+    expect(FUEL_CENTS_PER_KM).toBe(11);
+    expect(fuelCostCents(120)).toBe(1300); // 13,20 € → 13 €
+    expect(fuelCostCents(250)).toBe(2800); // 27,50 € → 28 €
+    expect(fuelCostCents(3)).toBe(100); // mai sotto 1 €
+  });
+
+  it("scrive i km nella descrizione", () => {
+    expect(fuelExpenseLabel(120)).toBe("Benzina (120 km)");
+    expect(parseExpenseInput({ label: fuelExpenseLabel(120), amount: "13,00" }).ok).toBe(true);
   });
 });

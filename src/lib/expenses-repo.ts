@@ -16,6 +16,32 @@ export interface ExpenseRow {
 /** Voci proposte nel modulo delle spese. */
 export const EXPENSE_SUGGESTIONS = ["Costo evento", "Benzina", "Parcheggio", "Pranzo"];
 
+/** Voce che si calcola dai km percorsi. */
+export const FUEL_LABEL = "Benzina";
+
+/**
+ * Costo indicativo della benzina per km, in centesimi: media tra VW Taigo 1.0 TSI e
+ * Peugeot 2008 1.2 PureTech (circa 6 l/100 km reali) con benzina a circa 1,80 €/l,
+ * la sola quota carburante delle tabelle ACI. Basta una stima, non il dato esatto.
+ */
+export const FUEL_CENTS_PER_KM = 11;
+
+/** Km scritti a mano ("120", "85,5") → numero intero positivo, o null. */
+export function parseKm(input: string): number | null {
+  const t = input.trim().replace(",", ".");
+  if (!/^\d{1,5}(\.\d+)?$/.test(t)) return null;
+  const km = Math.round(Number(t));
+  return km > 0 ? km : null;
+}
+
+/** Benzina per i km di andata e ritorno, in centesimi arrotondati all'euro (è una stima). */
+export function fuelCostCents(km: number): number {
+  return Math.max(100, Math.round((km * FUEL_CENTS_PER_KM) / 100) * 100);
+}
+
+/** "Benzina (120 km)" */
+export const fuelExpenseLabel = (km: number) => `${FUEL_LABEL} (${km} km)`;
+
 const expenseSchema = z.object({
   label: z
     .string()

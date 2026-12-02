@@ -515,6 +515,19 @@ Prima il numero mostrato era il contatore unico dell'app: in un mercatino nuovo 
 
 ---
 
+## Step 23 – Benzina calcolata dai km ✅
+
+La spesa "Benzina" si inserisce scrivendo i km del mercatino, andata e ritorno in un solo numero. L'app propone l'importo.
+
+- [x] Tariffa indicativa **0,11 €/km** (`FUEL_CENTS_PER_KM` in `expenses-repo.ts`): media tra VW Taigo 1.0 TSI e Peugeot 2008 1.2 PureTech, circa 6 l/100 km reali con benzina a circa 1,80 €/l. È la sola quota carburante: le tabelle ACI complete includono anche ammortamento, assicurazione e manutenzione. Basta una stima, non il dato esatto
+- [x] Toccando "Benzina", al posto della descrizione compare il campo **Km andata e ritorno**. L'importo si compila da solo, arrotondato all'euro e mai sotto 1 €, e resta modificabile. Un secondo tocco su "Benzina" torna alla descrizione libera
+- [x] La spesa si salva come "Benzina (120 km)", così i km restano anche nell'Excel
+- [x] Nessuno spostamento di layout: il campo km prende il posto della descrizione e la stima sta nella riga riservata agli errori (verificato a 390 px e 1440 px)
+- [x] Test: lettura dei km, stima e descrizione
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

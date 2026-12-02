@@ -1,11 +1,19 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { EXPENSE_SUGGESTIONS, type ExpenseRow } from "@/lib/expenses-repo";
+import {
+  EXPENSE_SUGGESTIONS,
+  FUEL_CENTS_PER_KM,
+  FUEL_LABEL,
+  fuelCostCents,
+  fuelExpenseLabel,
+  parseKm,
+  type ExpenseRow,
+} from "@/lib/expenses-repo";
 import { formatEuro } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { addExpenseAction, removeExpenseAction } from "./actions";
@@ -74,15 +82,23 @@ export function EventSummary({
 }) {
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
+  // Benzina: si scrivono i km di andata e ritorno, l'importo è la stima ACI (modificabile)
+  const [km, setKm] = useState("");
+  const [fuel, setFuel] = useState(false);
+  const kmValue = fuel ? parseKm(km) : null;
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const amountRef = useRef<HTMLInputElement>(null);
+  const kmRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (fuel) kmRef.current?.focus();
+  }, [fuel]);
 
   const add = () =>
     startTransition(async () => {
       setError(null);
       const res = await withProgress("Aggiunta spesa", EXPECTED_MS.expense, () =>
-        addExpenseAction({ label, amount }),
+        addExpenseAction({ label: kmValue ? fuelExpenseLabel(kmValue) : label, amount }),
       );
       if (!res.ok) {
         setError(res.error);
@@ -90,6 +106,8 @@ export function EventSummary({
       }
       setLabel("");
       setAmount("");
+      setKm("");
+      setFuel(false);
     });
 
   const remove = (e: ExpenseRow) =>
@@ -212,9 +230,17 @@ export function EventSummary({
                 <button
                   key={s}
                   type="button"
+                  aria-pressed={label === s}
                   onClick={() => {
+                    // Un secondo clic su Benzina torna alla descrizione libera
+                    if (fuel && s === FUEL_LABEL) {
+                      setFuel(false);
+                      setLabel("");
+                      return;
+                    }
                     setLabel(s);
-                    amountRef.current?.focus();
+                    setFuel(s === FUEL_LABEL);
+                    if (s !== FUEL_LABEL) amountRef.current?.focus();
                   }}
                   className={cn(
                     "shrink-0 rounded-sm border px-2 py-0.5 text-xs whitespace-nowrap transition-colors max-md:px-3 max-md:py-2",
@@ -229,14 +255,40 @@ export function EventSummary({
             </div>
             {/* Telefono: descrizione a tutta larghezza, sotto importo e "Aggiungi" */}
             <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 md:flex">
-              <Input
-                value={label}
-                onChange={(e) => setLabel(e.target.value)}
-                placeholder="Descrizione"
-                aria-label="Descrizione della spesa"
-                maxLength={60}
-                className="col-span-2 flex-1 md:h-8"
-              />
+              {/* Benzina: al posto della descrizione, i km (stesso spazio, niente salti) */}
+              {fuel ? (
+                <div className="relative col-span-2 flex-1">
+                  <Input
+                    ref={kmRef}
+                    value={km}
+                    onChange={(e) => {
+                      setKm(e.target.value);
+                      const v = parseKm(e.target.value);
+                      setAmount(v ? (fuelCostCents(v) / 100).toFixed(2).replace(".", ",") : "");
+                    }}
+                    placeholder="Km andata e ritorno"
+                    inputMode="numeric"
+                    aria-label="Km percorsi, andata e ritorno"
+                    aria-describedby="stima-benzina"
+                    className="pr-10 md:h-8"
+                  />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground"
+                  >
+                    km
+                  </span>
+                </div>
+              ) : (
+                <Input
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                  placeholder="Descrizione"
+                  aria-label="Descrizione della spesa"
+                  maxLength={60}
+                  className="col-span-2 flex-1 md:h-8"
+                />
+              )}
               <Input
                 ref={amountRef}
                 value={amount}
@@ -257,7 +309,13 @@ export function EventSummary({
               </Button>
             </div>
             {/* Riga riservata: l'errore compare senza allungare la scheda */}
-            <p className="min-h-4 text-xs text-mattone">{error ?? ""}</p>
+            <p
+              id="stima-benzina"
+              className={cn("min-h-4 text-xs", error ? "text-mattone" : "text-muted-foreground")}
+            >
+              {error ??
+                (fuel ? `Stima ACI ${formatEuro(FUEL_CENTS_PER_KM)}/km, importo modificabile` : "")}
+            </p>
           </form>
         )}
       </div>
