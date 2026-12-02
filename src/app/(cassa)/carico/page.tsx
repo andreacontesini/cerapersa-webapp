@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { getWooEnv } from "@/lib/env";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
+import { getActiveEvent } from "@/lib/event-stock-repo";
+import { NO_EVENT_PAGE } from "@/lib/start-page";
 import { eventBalance, listExpenses } from "@/lib/expenses-repo";
 import { listSales } from "@/lib/sales-repo";
 import { remainingAtEvent } from "@/lib/load";
@@ -17,6 +19,9 @@ export default async function CaricoPage() {
   // Sempre al momento della richiesta: dati e variabili d'ambiente esistono solo a runtime
   await connection();
   const env = getWooEnv();
+  const db = getDb();
+  // Senza evento attivo il carico non ha senso: si parte dalla pagina Eventi
+  if (!(await getActiveEvent(db))) redirect(NO_EVENT_PAGE);
   let snap;
   try {
     snap = await getCatalog();
@@ -28,12 +33,11 @@ export default async function CaricoPage() {
     );
   }
 
-  // Senza evento attivo il carico non ha senso: si parte dalla pagina Eventi
-  if (snap.event.status !== "active") redirect("/eventi");
+  // Evento chiuso nel frattempo
+  if (snap.event.status !== "active") redirect(NO_EVENT_PAGE);
 
   const { event } = snap.event;
   const writableIds = snap.testMode ? env.WOO_WRITE_ALLOWLIST : null;
-  const db = getDb();
   const [sales, expenses] = await Promise.all([
     listSales(db, event.id),
     listExpenses(db, event.id),

@@ -8,6 +8,7 @@ import { clientIp, recordFailure, recordSuccess, throttleAttempt } from "@/lib/a
 import { getUserByUsername, hasUsers, touchLogin } from "@/lib/auth/users-repo";
 import { getDb } from "@/lib/db/server";
 import { getAuthEnv } from "@/lib/env";
+import { entryPath } from "@/lib/start-page";
 
 export interface LoginState {
   error?: string;
@@ -36,7 +37,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
   recordSuccess(keys);
   await setUserSession(user);
   await touchLogin(db, user.id);
-  redirect(user.must_change_password ? "/primo-accesso" : next);
+  redirect(user.must_change_password ? "/primo-accesso" : await entryPath(db, next));
 }
 
 /**
