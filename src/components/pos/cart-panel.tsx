@@ -517,11 +517,11 @@ function DiscountEditor({
       {error ? <p className="text-sm text-mattone">{error}</p> : null}
       <div className="flex gap-2">
         {line.discount ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => onApply(null)}>
+          <Button type="button" variant="outline" size="sm" onClick={() => onApply(null)}>
             Togli sconto
           </Button>
         ) : null}
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+        <Button type="button" variant="outline" size="sm" onClick={onCancel}>
           Annulla
         </Button>
       </div>
@@ -553,56 +553,77 @@ function CashBox({ total }: { total: number }) {
     setText(centsToInput(cents));
   };
 
-  // Due righe fisse: importo ricevuto e resto, poi le cifre rapide su una riga
+  const options = compactCashOptions(total);
+
+  // Altezza fissa: due colonne (ricevuti | resto), poi i tagli rapidi su una griglia 3×2
+  // con le righe sempre riservate, anche quando i tagli sono meno di sei
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-muted p-2.5">
-      <div className="flex items-center gap-2">
-        <label htmlFor="cash-received" className="shrink-0 text-xs font-medium">
-          Ricevuti
-        </label>
-        <Input
-          id="cash-received"
-          inputMode="decimal"
-          className="h-8 w-24 text-right max-md:h-10 max-md:w-28"
-          value={text}
-          placeholder={centsToInput(total)}
-          aria-invalid={short ? true : undefined}
-          aria-describedby="cash-change"
-          onChange={(e) => {
-            setText(e.target.value);
-            setCashReceived(parseEuroInput(e.target.value));
-          }}
-        />
-        <p id="cash-change" className="ml-auto flex flex-col items-end leading-tight">
-          <span className={cn("text-xs", short ? "text-mattone" : "text-muted-foreground")}>
-            {short ? "Mancano" : "Resto"}
+    <div className="flex flex-col gap-3 rounded-md bg-muted p-3">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="cash-received" className="text-xs font-medium text-muted-foreground">
+            Ricevuti
+          </label>
+          <Input
+            id="cash-received"
+            inputMode="decimal"
+            className="h-11 bg-white text-right text-lg font-semibold tabular-nums"
+            value={text}
+            placeholder={centsToInput(total)}
+            aria-invalid={short ? true : undefined}
+            aria-describedby="cash-change"
+            onChange={(e) => {
+              setText(e.target.value);
+              setCashReceived(parseEuroInput(e.target.value));
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span
+            className={cn("text-xs font-medium", short ? "text-mattone" : "text-muted-foreground")}
+          >
+            {short ? "Mancano" : "Resto da dare"}
           </span>
-          <span className={cn("text-md font-semibold tabular-nums", short && "text-mattone")}>
+          <p
+            id="cash-change"
+            aria-live="polite"
+            className={cn(
+              "flex h-11 items-center justify-end rounded-md border px-3 text-lg font-semibold tabular-nums",
+              short
+                ? "border-mattone/40 bg-mattone-chiaro text-mattone"
+                : change !== null
+                  ? "border-salvia/60 bg-salvia-chiara text-salvia-scura"
+                  : "border-linea bg-white text-muted-foreground",
+            )}
+          >
             {change !== null
               ? formatEuro(change)
               : short
                 ? formatEuro(total - cashReceivedCents!)
                 : "—"}
-          </span>
-        </p>
+          </p>
+        </div>
       </div>
-      <div className="grid grid-cols-6 gap-1">
+      <div className="grid grid-cols-3 grid-rows-[repeat(2,2.25rem)] gap-1.5 max-md:grid-rows-[repeat(2,2.75rem)]">
         <Button
           type="button"
           variant="outline"
-          size="xs"
-          className="px-1 max-md:h-10"
+          size="sm"
+          className="h-full px-1"
           onClick={() => pick(total)}
         >
           Esatto
         </Button>
-        {compactCashOptions(total).map((n) => (
+        {options.map((n) => (
           <Button
             key={n}
             type="button"
             variant="outline"
-            size="xs"
-            className="px-1 max-md:h-10"
+            size="sm"
+            className={cn(
+              "h-full px-1 tabular-nums",
+              cashReceivedCents === n && "border-salvia bg-salvia-chiara",
+            )}
             onClick={() => pick(n)}
           >
             {/* cifre tonde: senza decimali */}
