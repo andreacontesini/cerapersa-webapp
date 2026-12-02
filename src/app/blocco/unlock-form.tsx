@@ -20,6 +20,7 @@ export function UnlockForm({ next, username }: { next?: string; username: string
         autoComplete="current-password"
         autoFocus
         required
+        reserveMessage
         error={state.error}
       />
       <Button type="submit" size="xl" disabled={pending} className="mt-1 w-full">

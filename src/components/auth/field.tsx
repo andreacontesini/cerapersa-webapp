@@ -14,6 +14,7 @@ export function AuthField({
   label,
   hint,
   error,
+  reserveMessage = false,
   type = "text",
   ...props
 }: {
@@ -21,6 +22,8 @@ export function AuthField({
   label: string;
   hint?: string;
   error?: string;
+  /** Riga sempre riservata sotto il campo: l'errore compare senza spostare il pulsante */
+  reserveMessage?: boolean;
 } & Omit<React.ComponentProps<"input">, "id">) {
   const [visible, setVisible] = useState(false);
   const isPassword = type === "password";
@@ -60,6 +63,8 @@ export function AuthField({
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
         </p>
+      ) : reserveMessage ? (
+        <p aria-hidden className="h-5" />
       ) : null}
     </div>
   );

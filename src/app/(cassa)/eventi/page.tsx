@@ -94,12 +94,15 @@ export default async function EventiPage() {
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-3">
+      <section id="prossimi-eventi" className="flex scroll-mt-28 flex-col gap-3">
         <h2 className="text-sm font-semibold">Prossimi eventi</h2>
         <PlannedEvents events={planned} activeExists={state.status !== "none"} />
       </section>
 
-      <section className="flex flex-col gap-3 rounded-lg border border-linea bg-card p-5">
+      <section
+        id="nuovo-evento"
+        className="flex scroll-mt-28 flex-col gap-3 rounded-lg border border-linea bg-card p-5"
+      >
         <h2 className="text-sm font-semibold">Nuovo evento</h2>
         <EventForm
           mode="create"

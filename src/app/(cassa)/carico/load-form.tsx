@@ -201,21 +201,26 @@ export function LoadForm({ products, writableIds, eventName, eventDate }: Props)
               {" "}
               in {summary.products} {summary.products === 1 ? "prodotto" : "prodotti"}
             </span>
-            {dirty ? <span className="ml-3 text-ambra">Modifiche non salvate</span> : null}
+            {/* Testo e "Annulla modifiche" sempre al loro posto (invisibili senza modifiche):
+                la barra non cambia forma mentre si caricano i pezzi */}
+            <span className={cn("ml-3 text-ambra", !dirty && "invisible")} aria-hidden={!dirty}>
+              Modifiche non salvate
+            </span>
           </p>
           <div className="ml-auto flex gap-2">
-            {dirty ? (
-              <Button
-                variant="ghost"
-                size="default"
-                onClick={() => setValues(initial)}
-                disabled={pending}
-              >
-                Annulla modifiche
-              </Button>
-            ) : null}
-            <Button onClick={save} disabled={pending || !dirty}>
-              {pending ? "Salvataggio su WooCommerce…" : "Salva carico"}
+            <Button
+              variant="ghost"
+              size="default"
+              className={cn(!dirty && "invisible")}
+              tabIndex={dirty ? undefined : -1}
+              aria-hidden={dirty ? undefined : true}
+              onClick={() => setValues(initial)}
+              disabled={pending || !dirty}
+            >
+              Annulla modifiche
+            </Button>
+            <Button className="min-w-32" onClick={save} disabled={pending || !dirty}>
+              {pending ? "Salvataggio…" : "Salva carico"}
             </Button>
           </div>
         </div>
@@ -283,15 +288,19 @@ function LoadRow({
       ? "Non contato: in cassa sempre vendibile"
       : !managed
         ? "Giacenza non gestita su WooCommerce"
-        : changed
-          ? "Modificato"
-          : null;
+        : null;
 
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-4 py-2.5 max-sm:py-3 sm:grid-cols-[1fr_5rem_5rem_13rem]">
       <span className="flex min-w-0 flex-col">
         <span className={cn("font-medium", managed && max === 0 && "text-muted-foreground")}>
           {p.name}
+          {/* "modificato" sulla stessa riga del nome: la riga non cambia altezza */}
+          {changed && editable && managed ? (
+            <span className="ml-2 rounded-sm bg-salvia-chiara px-1.5 py-px align-middle text-xs font-normal text-salvia-scura">
+              modificato
+            </span>
+          ) : null}
         </span>
         {note ? (
           <span

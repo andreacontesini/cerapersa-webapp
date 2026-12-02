@@ -84,16 +84,20 @@ export function CartPanel({
             </span>
           ) : null}
         </h2>
-        {cart.lines.length > 0 ? (
-          <Button
-            variant="ghost"
-            size="xs"
-            className="text-muted-foreground max-md:h-10 max-md:px-3"
-            onClick={cart.clear}
-          >
-            Svuota
-          </Button>
-        ) : null}
+        {/* Sempre al suo posto (invisibile a carrello vuoto): l'intestazione non cambia altezza */}
+        <Button
+          variant="ghost"
+          size="xs"
+          className={cn(
+            "text-muted-foreground max-md:h-10 max-md:px-3",
+            cart.lines.length === 0 && "invisible",
+          )}
+          onClick={cart.clear}
+          tabIndex={cart.lines.length === 0 ? -1 : undefined}
+          aria-hidden={cart.lines.length === 0 ? true : undefined}
+        >
+          Svuota
+        </Button>
       </div>
 
       {/* Telefono: scorrono righe, totale, cliente e pagamento; "Conferma vendita" resta in fondo.
@@ -114,24 +118,21 @@ export function CartPanel({
         </div>
 
         <div className="flex flex-col gap-3 border-t border-linea px-4 pt-4 pb-3 md:pb-0">
-          {totals.discount > 0 ? (
-            <dl className="flex flex-col gap-0.5 text-xs">
-              <div className="flex justify-between text-muted-foreground">
-                <dt>Subtotale</dt>
-                <dd>{formatEuro(totals.subtotal)}</dd>
-              </div>
-              <div className="flex justify-between text-salvia-scura">
-                <dt>Sconti</dt>
-                <dd>−{formatEuro(totals.discount)}</dd>
-              </div>
-            </dl>
-          ) : null}
-          <div className="flex items-baseline justify-between">
-            <span className="text-sm text-muted-foreground">Totale</span>
-            <span className="text-2xl font-semibold">{formatEuro(totals.total)}</span>
+          <div className="flex flex-col">
+            <div className="flex items-baseline justify-between">
+              <span className="text-sm text-muted-foreground">Totale</span>
+              <span className="text-2xl font-semibold">{formatEuro(totals.total)}</span>
+            </div>
+            {/* Riga degli sconti sempre riservata: applicare uno sconto non sposta niente */}
+            <p className="h-4 text-right text-xs text-salvia-scura tabular-nums">
+              {totals.discount > 0
+                ? `Sconti −${formatEuro(totals.discount)} su ${formatEuro(totals.subtotal)}`
+                : ""}
+            </p>
           </div>
 
-          {cart.lines.length > 0 ? <CustomerEmail /> : null}
+          {/* Sempre visibile (spento a carrello vuoto): la prima aggiunta non sposta il blocco */}
+          <CustomerEmail disabled={cart.lines.length === 0} />
 
           <Segmented
             label="Metodo di pagamento"
@@ -144,12 +145,23 @@ export function CartPanel({
             ]}
           />
 
-          {cart.payment === "contanti" && cart.lines.length > 0 ? (
-            <CashBox total={totals.total} />
-          ) : null}
-          {cart.payment === "sumup" && cart.lines.length > 0 ? (
-            <SumupBox total={totals.total} />
-          ) : null}
+          {/* Contanti e SumUp nella stessa cella, sovrapposti: lo spazio è sempre quello del
+              riquadro più alto, quindi scegliere o cambiare metodo non sposta niente */}
+          <div className="grid [&>*]:[grid-area:1/1]">
+            <PaymentPanel visible={cart.payment === "contanti" && cart.lines.length > 0}>
+              <CashBox total={totals.total} />
+            </PaymentPanel>
+            <PaymentPanel visible={cart.payment === "sumup" && cart.lines.length > 0}>
+              <SumupBox total={totals.total} />
+            </PaymentPanel>
+            {cart.payment === null || cart.lines.length === 0 ? (
+              <p className="flex items-center justify-center rounded-md border border-dashed border-linea px-4 text-center text-sm text-muted-foreground">
+                {cart.lines.length === 0
+                  ? "Qui scegli il resto o confermi SumUp."
+                  : "Scegli Contanti o SumUp."}
+              </p>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -216,9 +228,10 @@ export function CartPanel({
             {saleError} Il carrello è intatto: puoi riprovare.
           </p>
         ) : null}
-        {blocker && cart.lines.length > 0 ? (
-          <p className="text-center text-xs text-muted-foreground">{blocker}</p>
-        ) : null}
+        {/* Riga sempre riservata: il motivo del blocco compare senza spostare il pulsante */}
+        <p className="h-4 text-center text-xs text-muted-foreground">
+          {blocker && cart.lines.length > 0 ? blocker : ""}
+        </p>
       </div>
       {done ? (
         <SaleDone
@@ -482,6 +495,19 @@ function DiscountEditor({
   );
 }
 
+/** Riquadro di pagamento sovrapposto: nascosto resta al suo posto ma non si tocca. */
+function PaymentPanel({ visible, children }: { visible: boolean; children: React.ReactNode }) {
+  return (
+    <div
+      className={cn("flex flex-col [&>*]:flex-1", !visible && "invisible")}
+      inert={!visible}
+      aria-hidden={!visible}
+    >
+      {children}
+    </div>
+  );
+}
+
 function CashBox({ total }: { total: number }) {
   const { cashReceivedCents, setCashReceived } = useCart();
   const [text, setText] = useState(cashReceivedCents ? centsToInput(cashReceivedCents) : "");
@@ -510,7 +536,8 @@ function CashBox({ total }: { total: number }) {
           setCashReceived(parseEuroInput(e.target.value));
         }}
       />
-      <div className="grid grid-cols-5 gap-1">
+      {/* Sempre due righe (fino a 10 tagli): cambiando il totale la griglia non cambia altezza */}
+      <div className="grid grid-cols-5 grid-rows-2 gap-1">
         <Button
           type="button"
           variant="outline"
@@ -534,14 +561,19 @@ function CashBox({ total }: { total: number }) {
           </Button>
         ))}
       </div>
-      {change !== null ? (
-        <p className="flex items-baseline justify-between pt-1">
-          <span className="text-sm">Resto da dare</span>
-          <span className="text-lg font-semibold">{formatEuro(change)}</span>
-        </p>
-      ) : short ? (
-        <p className="text-xs text-mattone">Mancano {formatEuro(total - cashReceivedCents!)}.</p>
-      ) : null}
+      {/* Riga fissa: resto, importo mancante o trattino, senza comparire e sparire */}
+      <p className="flex h-7 items-baseline justify-between pt-1">
+        <span className={cn("text-sm", short && "text-mattone")}>
+          {short ? "Mancano" : "Resto da dare"}
+        </span>
+        <span className={cn("text-lg font-semibold tabular-nums", short && "text-mattone")}>
+          {change !== null
+            ? formatEuro(change)
+            : short
+              ? formatEuro(total - cashReceivedCents!)
+              : "—"}
+        </span>
+      </p>
     </div>
   );
 }
@@ -549,7 +581,7 @@ function CashBox({ total }: { total: number }) {
 function SumupBox({ total }: { total: number }) {
   const { sumupConfirmed, setSumupConfirmed } = useCart();
   return (
-    <div className="flex flex-col gap-3 rounded-md bg-muted p-3">
+    <div className="flex flex-col justify-between gap-3 rounded-md bg-muted p-3">
       <div>
         <p className="text-xs text-muted-foreground">Batti sul telefono, nell&apos;app SumUp</p>
         <p className="text-xl font-semibold">{formatEuro(total)}</p>
@@ -567,7 +599,7 @@ function SumupBox({ total }: { total: number }) {
   );
 }
 
-function CustomerEmail() {
+function CustomerEmail({ disabled = false }: { disabled?: boolean }) {
   const { customerEmail, customerFirstName, customerLastName, setCustomerEmail, setCustomerName } =
     useCart();
   const [touched, setTouched] = useState(false);
@@ -580,6 +612,7 @@ function CustomerEmail() {
       <div className="grid grid-cols-2 gap-1.5">
         <Input
           value={customerFirstName}
+          disabled={disabled}
           placeholder="Nome"
           aria-label="Nome del cliente"
           autoComplete="off"
@@ -589,6 +622,7 @@ function CustomerEmail() {
         />
         <Input
           value={customerLastName}
+          disabled={disabled}
           placeholder="Cognome"
           aria-label="Cognome del cliente"
           autoComplete="off"
@@ -605,6 +639,7 @@ function CustomerEmail() {
         autoCapitalize="none"
         spellCheck={false}
         value={customerEmail}
+        disabled={disabled}
         placeholder="Email"
         aria-label="Email cliente"
         aria-invalid={invalid && touched ? true : undefined}

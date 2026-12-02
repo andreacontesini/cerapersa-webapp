@@ -33,6 +33,7 @@ export function LoginForm({ next, lastUser }: { next?: string; lastUser?: string
         autoComplete="current-password"
         autoFocus={Boolean(username)}
         required
+        reserveMessage
         error={state.error}
       />
       <Button type="submit" size="xl" disabled={pending} className="mt-1 w-full">

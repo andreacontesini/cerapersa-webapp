@@ -240,7 +240,8 @@ export function EventSummary({
                 Aggiungi
               </Button>
             </div>
-            {error ? <p className="text-xs text-mattone">{error}</p> : null}
+            {/* Riga riservata: l'errore compare senza allungare la scheda */}
+            <p className="min-h-4 text-xs text-mattone">{error ?? ""}</p>
           </form>
         )}
       </div>
