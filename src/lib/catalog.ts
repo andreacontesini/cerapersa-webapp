@@ -25,6 +25,8 @@ export interface PosProduct {
   regularPriceCents: number;
   onSale: boolean;
   imageUrl: string | null;
+  /** Pagina del prodotto sul sito (si apre dalla cassa in una nuova scheda) */
+  productUrl?: string | null;
   /** false = giacenza non gestita in WooCommerce: nessun totale, carico facoltativo */
   manageStock: boolean;
   /** Giacenza totale WooCommerce (casa + evento); null se non gestita */
@@ -68,6 +70,8 @@ export function toPosProduct(
     regularPriceCents,
     onSale: p.on_sale && priceCents < regularPriceCents,
     imageUrl: p.images[0]?.src ?? null,
+    // Solo indirizzi web veri: il link si apre dalla cassa
+    productUrl: p.permalink && /^https?:\/\//.test(p.permalink) ? p.permalink : null,
     isTestProduct: p.id === testProductId,
   };
   if (!p.manage_stock) {

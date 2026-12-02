@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import { formatEuro } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +14,8 @@ export interface ProductTileProps {
   /** Pezzi già nel carrello (si sottraggono a quelli disponibili) */
   inCart?: number;
   onSelect?: () => void;
+  /** Pagina del prodotto sul sito: iconcina nell'angolo che la apre in una nuova scheda */
+  productUrl?: string | null;
 }
 
 /** Pezzi al banco: un segmento per pezzo, così si vede subito cosa sta finendo. */
@@ -41,6 +44,7 @@ export function ProductTile({
   eventStock,
   inCart = 0,
   onSelect,
+  productUrl,
 }: ProductTileProps) {
   const available = eventStock === null ? null : Math.max(0, eventStock - inCart);
   const soldOut = available === 0;
@@ -53,7 +57,7 @@ export function ProductTile({
           : "Tutti nel carrello"
         : `${available} al banco`;
 
-  return (
+  const tile = (
     <button
       type="button"
       onClick={onSelect}
@@ -68,6 +72,7 @@ export function ProductTile({
         <span
           className={cn(
             "text-md leading-snug font-medium",
+            productUrl && "pr-7",
             soldOut ? "text-muted-foreground" : "text-foreground",
           )}
         >
@@ -105,5 +110,24 @@ export function ProductTile({
         </span>
       </span>
     </button>
+  );
+
+  if (!productUrl) return tile;
+  // Link separato dal pulsante (non annidato): toccarlo apre il sito e non aggiunge al carrello
+  return (
+    // flex: il pulsante si allunga come le altre schede della riga
+    <div className="relative flex">
+      {tile}
+      <a
+        href={productUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Vedi ${name} sul sito (si apre in una nuova scheda)`}
+        title="Vedi sul sito"
+        className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-md text-muted-foreground/70 transition-colors outline-none hover:bg-black/[0.05] hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/40"
+      >
+        <ArrowUpRight aria-hidden className="size-4" />
+      </a>
+    </div>
   );
 }

@@ -143,6 +143,7 @@ export const PRODUCT_FIELDS = [
   "categories",
   "images",
   "meta_data",
+  "permalink",
 ].join(",");
 
 export function fetchProducts(env: WooEnv = getWooEnv()): Promise<WooProduct[]> {

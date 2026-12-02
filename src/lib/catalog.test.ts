@@ -137,3 +137,12 @@ describe("vecchio formato nei metadati (solo per l'importazione)", () => {
     expect(readLegacyEventStock([])).toBeNull();
   });
 });
+
+describe("pagina del prodotto sul sito", () => {
+  it("si usa solo se è un indirizzo web (icona nell'angolo del pulsante)", () => {
+    const url = "https://www.cera-persa.it/prodotto/ambra/";
+    expect(toPosProduct(product({ permalink: url }), null).productUrl).toBe(url);
+    expect(toPosProduct(product({ permalink: "javascript:alert(1)" }), null).productUrl).toBeNull();
+    expect(toPosProduct(product(), null).productUrl).toBeNull();
+  });
+});

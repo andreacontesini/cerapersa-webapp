@@ -121,6 +121,7 @@ export function ProductGrid({
                   eventStock={p.eventStock}
                   inCart={inCart[p.id] ?? 0}
                   onSelect={() => onAdd(p)}
+                  productUrl={p.productUrl}
                 />
               ))}
             </div>

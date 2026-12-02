@@ -36,6 +36,8 @@ export interface WooProduct {
   categories: WooCategoryRef[];
   images: WooImage[];
   meta_data: WooMetaData[];
+  /** Pagina del prodotto sul sito */
+  permalink?: string;
 }
 
 export interface WooLineItem {
