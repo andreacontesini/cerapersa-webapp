@@ -111,7 +111,7 @@ export function BootSplash() {
         </div>
         <p
           key={message}
-          className="h-5 text-sm text-muted-foreground animate-in fade-in duration-300"
+          className="h-5 animate-in text-sm text-muted-foreground duration-300 fade-in"
         >
           {BOOT_MESSAGES[message]}
         </p>

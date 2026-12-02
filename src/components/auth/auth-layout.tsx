@@ -16,7 +16,10 @@ export function AuthLayout({
   footer?: React.ReactNode;
 }) {
   return (
-    <main data-app-page className="flex flex-1 flex-col items-center justify-center px-5 py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+    <main
+      data-app-page
+      className="flex flex-1 flex-col items-center justify-center px-5 py-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]"
+    >
       <div className="flex w-full max-w-sm flex-col gap-7">
         <div className="flex flex-col items-center gap-5 text-center">
           <Logo variant="stacked" className="h-16 text-antracite" />
