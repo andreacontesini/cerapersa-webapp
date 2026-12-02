@@ -107,6 +107,33 @@ const sale = (over: Partial<SaleInput> = {}): SaleInput => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe("registrazione della vendita (senza ordine WooCommerce)", () => {
+  it("omaggio: vendita da 0 € che scala comunque giacenza e pezzi al banco", async () => {
+    const woo = fakeWoo();
+    const db = await seededDb();
+    const res = await registerSale(
+      sale({
+        cashReceivedCents: null,
+        expectedTotalCents: 0,
+        lines: [
+          {
+            productId: 1,
+            name: "Ambra",
+            unitPriceCents: 2400,
+            qty: 1,
+            discount: { type: "percent", percent: 100 },
+          },
+        ],
+      }),
+      db,
+      env,
+    );
+    expect(res).toMatchObject({ saleNumber: 1, totalCents: 0 });
+    expect(woo.stock()).toBe(4);
+    expect(eventStockOf(db)).toBe("2");
+    const [line] = (await listSales(db, EVENT.id))[0].lines;
+    expect(line).toMatchObject({ discount_type: "percent", discount_value: 100, total_cents: 0 });
+  });
+
   it("salva la vendita su D1 e scala giacenza e pezzi al banco con un solo batch", async () => {
     const woo = fakeWoo();
     const db = await seededDb();

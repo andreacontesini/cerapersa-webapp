@@ -3,6 +3,8 @@ import {
   cartTotals,
   changeDue,
   checkoutBlocker,
+  GIFT,
+  isGift,
   isValidEmail,
   normalizeEmail,
   lineDiscountCents,
@@ -195,5 +197,27 @@ describe("email del cliente", () => {
     expect(checkoutBlocker({ ...base, customerEmail: "   " })).toBeNull();
     expect(checkoutBlocker({ ...base, customerEmail: "giulia@gmail.com" })).toBeNull();
     expect(checkoutBlocker({ ...base, customerEmail: "giulia@" })).toMatch(/email/);
+  });
+});
+
+describe("omaggio", () => {
+  it("è uno sconto del 100%: la riga costa 0 €", () => {
+    const gift = line({ qty: 2, discount: GIFT });
+    expect(isGift(gift.discount)).toBe(true);
+    expect(isGift({ type: "percent", percent: 99 })).toBe(false);
+    expect(isGift(null)).toBe(false);
+    expect(lineTotal(gift)).toBe(0);
+  });
+  it("con soli omaggi non serve il metodo di pagamento", () => {
+    const base = { payment: null, cashReceivedCents: null, sumupConfirmed: false, online: true };
+    expect(checkoutBlocker({ ...base, lines: [line({ discount: GIFT })] })).toBeNull();
+    // senza connessione resta bloccata (la giacenza va comunque scalata)
+    expect(checkoutBlocker({ ...base, online: false, lines: [line({ discount: GIFT })] })).toMatch(
+      /connessione/,
+    );
+    // un omaggio insieme a un prodotto pagato: il pagamento serve
+    expect(
+      checkoutBlocker({ ...base, lines: [line({ discount: GIFT }), line({ productId: 2 })] }),
+    ).toMatch(/metodo/);
   });
 });

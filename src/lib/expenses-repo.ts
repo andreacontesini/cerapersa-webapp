@@ -82,12 +82,15 @@ export function eventBalance(
   const income = cash + sumup;
   const spent = expenses.reduce((a, e) => a + e.amount_cents, 0);
   const discounts = valid.reduce((a, s) => a + (s.discount_cents ?? 0), 0);
+  // Le vendite di soli omaggi (0 €) non abbassano lo scontrino medio
+  const paid = valid.filter((s) => s.total_cents > 0).length;
   return {
     salesCount: valid.length,
     cancelledCount: sales.length - valid.length,
+    /** Sconti concessi, omaggi compresi (vedi giftsGiven per toglierli) */
     discounts,
-    /** Scontrino medio in centesimi (0 se nessuna vendita) */
-    average: valid.length > 0 ? Math.round(income / valid.length) : 0,
+    /** Scontrino medio in centesimi delle vendite con incasso (0 se nessuna) */
+    average: paid > 0 ? Math.round(income / paid) : 0,
     cash,
     sumup,
     income,
@@ -128,4 +131,29 @@ export function productsSold(
   return [...byId.values()].sort(
     (a, b) => b.qty - a.qty || b.totalCents - a.totalCents || a.name.localeCompare(b.name, "it"),
   );
+}
+
+/** Omaggi delle vendite valide: pezzi regalati e loro valore a prezzo pieno. */
+export function giftsGiven(
+  sales: {
+    sale: { status: string };
+    lines: {
+      qty: number;
+      discount_type: string | null;
+      discount_value: number | null;
+      discount_cents: number;
+    }[];
+  }[],
+): { pieces: number; valueCents: number } {
+  let pieces = 0;
+  let valueCents = 0;
+  for (const { sale, lines } of sales) {
+    if (sale.status !== "completed") continue;
+    for (const l of lines) {
+      if (l.discount_type !== "percent" || l.discount_value !== 100) continue;
+      pieces += l.qty;
+      valueCents += l.discount_cents;
+    }
+  }
+  return { pieces, valueCents };
 }

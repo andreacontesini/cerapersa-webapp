@@ -1,4 +1,4 @@
-import { eventBalance, productsSold } from "./expenses-repo";
+import { eventBalance, giftsGiven, productsSold } from "./expenses-repo";
 import type { EventRow } from "./events-repo";
 import type { SaleWithLines } from "./sales-repo";
 import { formatDate, formatDateTime, formatEventDate, formatTime } from "./time";
@@ -29,6 +29,7 @@ export function eventExportSheets(
     expenses,
   );
   const sold = productsSold(sales);
+  const gifts = giftsGiven(sales);
   const pieces = sold.reduce((a, p) => a + p.qty, 0);
   const date = formatEventDate(event.date);
 
@@ -48,7 +49,9 @@ export function eventExportSheets(
       [bold("Incassato"), euro(balance.income, true)],
       ["Contanti", euro(balance.cash)],
       ["SumUp", euro(balance.sumup)],
-      ["Sconti concessi", euro(balance.discounts)],
+      ["Sconti concessi", euro(balance.discounts - gifts.valueCents)],
+      ["Omaggi (pezzi)", gifts.pieces],
+      ["Omaggi (valore)", euro(gifts.valueCents)],
       ["Scontrino medio", euro(balance.average)],
       ["Spese", euro(balance.spent)],
       [bold("Netto"), euro(balance.net, true)],
@@ -108,7 +111,12 @@ export function eventExportSheets(
           formatTime(at),
           sale.created_by_name ?? "",
           sale.payment === "sumup" ? "SumUp" : "Contanti",
-          lines.map((l) => `${l.qty}× ${l.name}`).join("; "),
+          lines
+            .map(
+              (l) =>
+                `${l.qty}× ${l.name}${l.discount_type === "percent" && l.discount_value === 100 ? " (omaggio)" : ""}`,
+            )
+            .join("; "),
           lines.reduce((a, l) => a + l.qty, 0),
           euro(sale.subtotal_cents),
           euro(sale.discount_cents),

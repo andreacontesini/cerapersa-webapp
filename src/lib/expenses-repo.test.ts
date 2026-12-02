@@ -3,6 +3,7 @@ import { createTestDb } from "./db/sqlite-test";
 import {
   addExpense,
   eventBalance,
+  giftsGiven,
   listExpenses,
   parseExpenseInput,
   removeExpense,
@@ -79,5 +80,41 @@ describe("pezzi venduti per prodotto", () => {
       { productId: 1, name: "Ambra", qty: 3, totalCents: 6720 },
       { productId: 964, name: "Palo Santo", qty: 1, totalCents: 500 },
     ]);
+  });
+});
+
+describe("omaggi nel riepilogo", () => {
+  const gl = (
+    qty: number,
+    value: number | null,
+    cents: number,
+    type: string | null = "percent",
+  ) => ({
+    qty,
+    discount_type: type,
+    discount_value: value,
+    discount_cents: cents,
+  });
+  it("conta pezzi e valore degli omaggi delle sole vendite valide", () => {
+    expect(
+      giftsGiven([
+        {
+          sale: { status: "completed" },
+          lines: [gl(2, 100, 2400), gl(1, 10, 120), gl(1, null, 0, null)],
+        },
+        { sale: { status: "cancelled" }, lines: [gl(5, 100, 5000)] },
+      ]),
+    ).toEqual({ pieces: 2, valueCents: 2400 });
+  });
+  it("le vendite di soli omaggi non abbassano lo scontrino medio", () => {
+    const b = eventBalance(
+      [
+        { status: "completed", payment: "contanti", total_cents: 3000, discount_cents: 0 },
+        { status: "completed", payment: "contanti", total_cents: 0, discount_cents: 1200 },
+      ],
+      [],
+    );
+    expect(b.salesCount).toBe(2);
+    expect(b.average).toBe(3000);
   });
 });

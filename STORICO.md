@@ -477,6 +477,19 @@ Dalla pagina Vendite (evento attivo o riepilogo di un evento concluso) il pulsan
 
 ---
 
+## Step 20 – Omaggio nel carrello ✅
+
+- [x] Pulsante **Omaggio** (icona regalo) accanto a "Sconto" in ogni riga del carrello: rende la riga gratuita (sconto 100%), di nuovo per toglierlo; testo fisso, lo stato si vede dal colore (niente spostamenti)
+- [x] La giacenza WooCommerce e i pezzi al banco scendono come per una vendita normale (test: vendita da 0 € che scala entrambe)
+- [x] Carrello di soli omaggi: metodo di pagamento non richiesto ("Solo omaggi: niente da incassare"), conferma "Omaggio, niente da incassare"; la vendita si registra come contanti a 0 €
+- [x] "omaggio" al posto di "−100%" in carrello, in Vendite e nell'Excel ("(omaggio)" accanto all'articolo)
+- [x] Riepilogo (pagina Vendite ed Excel): riga "Omaggi" con pezzi e valore, esclusi da "Sconti concessi"; le vendite di soli omaggi non abbassano lo scontrino medio
+- [x] Worker: 1,79 MiB su 3 MiB
+- [ ] Prova dal vivo in cassa
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

@@ -25,6 +25,7 @@ const PAYMENT_LABEL = { contanti: "Contanti", sumup: "SumUp" } as const;
 
 function discountLabel(l: SaleWithLines["lines"][number]) {
   if (!l.discount_type || l.discount_cents === 0) return null;
+  if (l.discount_type === "percent" && l.discount_value === 100) return "omaggio";
   return l.discount_type === "percent"
     ? `−${l.discount_value}%`
     : `−${formatEuro(l.discount_cents)}`;

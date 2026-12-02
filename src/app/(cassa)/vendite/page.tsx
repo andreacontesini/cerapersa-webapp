@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
-import { eventBalance, listExpenses, productsSold } from "@/lib/expenses-repo";
+import { eventBalance, giftsGiven, listExpenses, productsSold } from "@/lib/expenses-repo";
 import { formatEuro } from "@/lib/money";
 import { getEvent } from "@/lib/events-repo";
 import { listSales } from "@/lib/sales-repo";
@@ -68,7 +68,12 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
         </Button>
       </header>
 
-      <EventSummary balance={balance} expenses={expenses} readOnly={shown.readOnly} />
+      <EventSummary
+        balance={balance}
+        gifts={giftsGiven(sales)}
+        expenses={expenses}
+        readOnly={shown.readOnly}
+      />
 
       {sold.length > 0 ? (
         <section aria-labelledby="prodotti-venduti" className="flex flex-col gap-2">

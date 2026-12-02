@@ -39,14 +39,19 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
+## Step 21 – Obiettivo: coprire le spese dell'evento
+
+- [ ] In cassa, barra di avanzamento dell'incassato rispetto alle spese registrate per l'evento ("Spese coperte: 45 € su 80 €")
+- [ ] Superate le spese: "Spese coperte" e quanto si sta guadagnando
+- [ ] Senza spese registrate la barra non c'è (lo spazio non sposta il resto della cassa)
+- [ ] Si aggiorna con le vendite e con le spese aggiunte durante il mercatino
+- **Fatto quando**: in cassa si vede a colpo d'occhio quanto manca a coprire le spese
+- [ ] Commit e push
+
+---
+
 ## Idee da valutare
 
 Proposte non ancora decise; diventano step solo dopo il via.
 
-- **Fondo cassa e conta di fine giornata**: fondo all'attivazione, conta dei contanti alla chiusura, differenza con l'atteso
-- **"Ultimi pezzi" in cassa**: tessera segnalata quando restano 1–2 pezzi al banco
-- **Carico suggerito** dal mercatino precedente (carico o venduto)
-- **Duplica evento** ricorrente (stesso nome e luogo, nuova data)
-- **Confronto tra mercatini**: incasso, netto, scontrino medio, prodotti più venduti nel tempo, vendite per ora
-- **Copia di sicurezza di D1** periodica, con procedura di ripristino
-- **Ricevuta di cortesia via email** (non fiscale), solo se utile
+- Nessuna per ora.

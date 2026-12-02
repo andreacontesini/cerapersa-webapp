@@ -1,7 +1,7 @@
 "use client";
 
 import { retryWhileBusy } from "@/components/busy-retry";
-import { Check, ChevronDown, ChevronRight, Minus, Percent, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Gift, Minus, Percent, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { confirmSale } from "@/app/(cassa)/actions";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,8 @@ import {
   changeDue,
   checkoutBlocker,
   compactCashOptions,
+  GIFT,
+  isGift,
   lineDiscountCents,
   lineSubtotal,
   lineTotal,
@@ -50,6 +52,9 @@ export function CartPanel({
   const [saleError, setSaleError] = useState<string | null>(null);
   const [done, setDone] = useState<CompletedSale | null>(null);
   const totals = cartTotals(cart.lines);
+  // Solo omaggi: niente da incassare, il metodo di pagamento non serve
+  const free = cart.lines.length > 0 && totals.total === 0;
+  const payment = free ? (cart.payment ?? "contanti") : cart.payment;
   const blocker = checkoutBlocker({
     lines: cart.lines,
     payment: cart.payment,
@@ -138,7 +143,7 @@ export function CartPanel({
             label="Metodo di pagamento"
             value={cart.payment}
             onChange={cart.setPayment}
-            disabled={cart.lines.length === 0}
+            disabled={cart.lines.length === 0 || free}
             options={[
               { value: "contanti", label: "Contanti" },
               { value: "sumup", label: "SumUp" },
@@ -148,17 +153,19 @@ export function CartPanel({
           {/* Contanti e SumUp nella stessa cella, sovrapposti: lo spazio è sempre quello del
               riquadro più alto, quindi scegliere o cambiare metodo non sposta niente */}
           <div className="grid [&>*]:[grid-area:1/1]">
-            <PaymentPanel visible={cart.payment === "contanti" && cart.lines.length > 0}>
+            <PaymentPanel visible={cart.payment === "contanti" && cart.lines.length > 0 && !free}>
               <CashBox total={totals.total} />
             </PaymentPanel>
-            <PaymentPanel visible={cart.payment === "sumup" && cart.lines.length > 0}>
+            <PaymentPanel visible={cart.payment === "sumup" && cart.lines.length > 0 && !free}>
               <SumupBox total={totals.total} />
             </PaymentPanel>
-            {cart.payment === null || cart.lines.length === 0 ? (
+            {cart.payment === null || cart.lines.length === 0 || free ? (
               <p className="flex items-center justify-center rounded-md border border-dashed border-linea px-4 text-center text-sm text-muted-foreground">
                 {cart.lines.length === 0
                   ? "Qui il resto o la conferma di SumUp."
-                  : "Scegli Contanti o SumUp."}
+                  : free
+                    ? "Solo omaggi: niente da incassare."
+                    : "Scegli Contanti o SumUp."}
               </p>
             ) : null}
           </div>
@@ -176,9 +183,9 @@ export function CartPanel({
             const snapshot: CompletedSale = {
               saleNumber: 0,
               totalCents: totals.total,
-              payment: cart.payment!,
+              payment: payment!,
               changeCents:
-                cart.payment === "contanti"
+                !free && cart.payment === "contanti"
                   ? changeDue(totals.total, cart.cashReceivedCents)
                   : null,
               email: cart.customerEmail.trim() || null,
@@ -189,11 +196,12 @@ export function CartPanel({
                   confirmSale({
                     saleId,
                     eventId,
-                    payment: cart.payment,
+                    payment,
                     customerEmail: cart.customerEmail,
                     customerFirstName: cart.customerFirstName,
                     customerLastName: cart.customerLastName,
-                    cashReceivedCents: cart.payment === "contanti" ? cart.cashReceivedCents : null,
+                    cashReceivedCents:
+                      !free && cart.payment === "contanti" ? cart.cashReceivedCents : null,
                     expectedTotalCents: totals.total,
                     lines: cart.lines,
                   }),
@@ -279,7 +287,11 @@ function SaleDone({ sale, onNext }: { sale: CompletedSale; onNext: () => void })
         <dl className="flex flex-col gap-2">
           <div className="flex items-baseline justify-between">
             <dt className="text-sm text-muted-foreground">
-              {sale.payment === "contanti" ? "Incassato in contanti" : "Incassato con SumUp"}
+              {sale.totalCents === 0
+                ? "Omaggio, niente da incassare"
+                : sale.payment === "contanti"
+                  ? "Incassato in contanti"
+                  : "Incassato con SumUp"}
             </dt>
             <dd className="text-xl font-semibold">{formatEuro(sale.totalCents)}</dd>
           </div>
@@ -309,6 +321,7 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
   const [editing, setEditing] = useState(false);
   const canAddMore = remainingToAdd(stock, line.qty) !== 0;
   const discount = lineDiscountCents(line);
+  const gift = isGift(line.discount);
 
   return (
     <li className="flex flex-col gap-2 px-4 py-3">
@@ -317,7 +330,9 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
           <p className="truncate font-medium">{line.name}</p>
           <p className="text-xs text-muted-foreground">
             {formatEuro(line.unitPriceCents)} cad.
-            {line.discount ? (
+            {gift ? (
+              <span className="text-salvia-scura">, omaggio</span>
+            ) : line.discount ? (
               <span className="text-salvia-scura">
                 , sconto{" "}
                 {line.discount.type === "percent"
@@ -362,15 +377,34 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
         >
           <Plus aria-hidden />
         </Button>
+        {/* Testo fisso (stato col colore e aria-pressed): la larghezza non cambia */}
         <Button
           variant="ghost"
           size="xs"
-          className={cn("ml-auto max-md:h-10 max-md:px-3", line.discount && "text-salvia-scura")}
+          className={cn(
+            "ml-auto max-md:h-10 max-md:px-3",
+            gift && "bg-salvia-chiara text-salvia-scura",
+          )}
+          aria-pressed={gift}
+          aria-label={gift ? `Togli l'omaggio di ${line.name}` : `Regala ${line.name}`}
+          title={gift ? "Togli l'omaggio" : "Rendi gratuito (omaggio)"}
+          onClick={() => {
+            setDiscount(line.productId, gift ? null : GIFT);
+            setEditing(false);
+          }}
+        >
+          <Gift aria-hidden />
+          <span className="max-sm:sr-only">Omaggio</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="xs"
+          className={cn("max-md:h-10 max-md:px-3", line.discount && !gift && "text-salvia-scura")}
           onClick={() => setEditing((v) => !v)}
           aria-expanded={editing}
         >
           <Percent aria-hidden />
-          {line.discount ? "Modifica sconto" : "Sconto"}
+          {line.discount && !gift ? "Modifica sconto" : "Sconto"}
         </Button>
         <Button
           variant="ghost"

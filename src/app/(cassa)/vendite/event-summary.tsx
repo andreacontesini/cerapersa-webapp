@@ -66,10 +66,13 @@ function Row({
 /** Riepilogo dell'evento: incassi, spese (modificabili) e bilancio. */
 export function EventSummary({
   balance,
+  gifts,
   expenses,
   readOnly = false,
 }: {
   balance: Balance;
+  /** Omaggi: pezzi e valore a prezzo pieno (esclusi dagli sconti) */
+  gifts: { pieces: number; valueCents: number };
   expenses: ExpenseRow[];
   readOnly?: boolean;
 }) {
@@ -132,7 +135,18 @@ export function EventSummary({
               muted
             />
             <Row label="Scontrino medio" value={formatEuro(balance.average)} muted />
-            <Row label="Sconti concessi" value={formatEuro(balance.discounts)} muted />
+            <Row
+              label="Sconti concessi"
+              value={formatEuro(balance.discounts - gifts.valueCents)}
+              muted
+            />
+            {gifts.pieces > 0 ? (
+              <Row
+                label={`Omaggi (${gifts.pieces} ${gifts.pieces === 1 ? "pezzo" : "pezzi"})`}
+                value={formatEuro(gifts.valueCents)}
+                muted
+              />
+            ) : null}
             <Row label="Totale incassato" value={formatEuro(balance.income)} strong />
           </tbody>
         </table>

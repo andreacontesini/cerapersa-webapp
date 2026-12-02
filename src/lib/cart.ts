@@ -15,6 +15,12 @@ export interface CartLine {
 
 export type PaymentMethod = "contanti" | "sumup";
 
+/** Omaggio: la riga regalata è uno sconto del 100% (scala comunque giacenza e carico). */
+export const GIFT: Discount = { type: "percent", percent: 100 };
+
+export const isGift = (d: Discount | null | undefined): boolean =>
+  d?.type === "percent" && d.percent === 100;
+
 /** Totale riga prima dello sconto. */
 export const lineSubtotal = (l: Pick<CartLine, "unitPriceCents" | "qty">): number =>
   l.unitPriceCents * l.qty;
@@ -164,6 +170,8 @@ export function checkoutBlocker(opts: {
   if (opts.customerEmail && opts.customerEmail.trim() && !isValidEmail(opts.customerEmail)) {
     return "L'email del cliente non è valida: correggila o lasciala vuota.";
   }
+  // Solo omaggi: niente da incassare, il metodo di pagamento non serve
+  if (total === 0) return null;
   if (!opts.payment) return "Scegli il metodo di pagamento.";
   if (
     opts.payment === "contanti" &&
