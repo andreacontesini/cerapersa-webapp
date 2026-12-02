@@ -168,7 +168,7 @@
  */
 :root {
   --header-h: calc(4.75rem + env(safe-area-inset-top));
-  --mobile-nav-h: calc(3.5rem + env(safe-area-inset-bottom));
+  --mobile-nav-h: calc(4rem + env(safe-area-inset-bottom));
 }
 @media (min-width: 48rem) {
   :root {

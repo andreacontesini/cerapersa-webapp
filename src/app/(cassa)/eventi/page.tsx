@@ -12,6 +12,7 @@ import { isTestMode } from "@/lib/woo/guard";
 import { ActiveEvent } from "./active-event";
 import { ClosedEvents } from "./closed-events";
 import { EventForm } from "./event-form";
+import { GettingStarted } from "./getting-started";
 import { OnlineOrdersStatus } from "./online-status";
 import { PlannedEvents } from "./planned-events";
 import { PreflightCard } from "./preflight-card";
@@ -65,6 +66,8 @@ export default async function EventiPage() {
           Prepara i prossimi mercatini e scegli quale attivare. Un solo evento attivo alla volta.
         </p>
       </header>
+
+      {state.status === "none" ? <GettingStarted hasPlanned={planned.length > 0} /> : null}
 
       {testMode ? (
         <p className="rounded-md border border-linea bg-muted px-3 py-2 text-xs">

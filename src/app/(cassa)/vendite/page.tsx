@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Button } from "@/components/ui/button";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { eventBalance, listExpenses, productsSold } from "@/lib/expenses-repo";
@@ -29,22 +28,8 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
         ? { ...active.event, readOnly: false }
         : null;
 
-  if (!shown) {
-    return (
-      <div className="flex max-w-xl flex-col gap-3">
-        <h1 className="text-xl font-semibold">Vendite</h1>
-        <p className="text-sm text-muted-foreground">
-          Le vendite si vedono durante un evento attivo. Quelle degli eventi conclusi sono nella
-          pagina Eventi.
-        </p>
-        <div className="pt-2">
-          <Button render={<Link href="/eventi" />} nativeButton={false}>
-            Vai agli eventi
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  // Né evento attivo né riepilogo di un evento concluso: si parte dalla pagina Eventi
+  if (!shown) redirect("/eventi");
 
   const [sales, expenses] = await Promise.all([
     listSales(db, shown.id),

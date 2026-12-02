@@ -3,37 +3,75 @@
 import { CalendarDays, PackageOpen, ReceiptText, ShoppingBasket } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 
+/**
+ * Sezioni nell'ordine in cui si usano a un mercatino: prima l'evento, poi il carico dei pezzi,
+ * la cassa e infine le vendite. Senza un evento attivo funziona solo Eventi: le altre voci
+ * restano visibili ma spente (una specie di percorso guidato).
+ */
 const LINKS = [
-  { href: "/", label: "Cassa", icon: ShoppingBasket },
-  { href: "/carico", label: "Carico", icon: PackageOpen },
-  { href: "/vendite", label: "Vendite", icon: ReceiptText },
-  { href: "/eventi", label: "Eventi", icon: CalendarDays },
+  { href: "/eventi", label: "Eventi", icon: CalendarDays, needsEvent: false },
+  { href: "/carico", label: "Carico", icon: PackageOpen, needsEvent: true },
+  { href: "/", label: "Cassa", icon: ShoppingBasket, needsEvent: true },
+  { href: "/vendite", label: "Vendite", icon: ReceiptText, needsEvent: true },
 ] as const;
+
+const DISABLED_HINT = "Attiva prima un evento dalla pagina Eventi";
 
 const isActive = (href: string, pathname: string) =>
   href === "/" ? pathname === "/" : pathname.startsWith(href);
 
-/** Sezioni nell'intestazione (dal tablet in su). */
-export function MainNav() {
+/**
+ * Voce attiva: quella toccata si accende subito, senza aspettare che la nuova pagina sia
+ * caricata (con WooCommerce lento può volerci un secondo e sembrerebbe un tocco a vuoto).
+ */
+function useActiveHref() {
   const pathname = usePathname();
+  const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
+  // finché la pagina non cambia vale la voce toccata, poi di nuovo il percorso attuale
+  const target = pending && pending.from === pathname ? pending.href : null;
+  return {
+    isActive: (href: string) => (target ? href === target : isActive(href, pathname)),
+    onNavigate: (href: string) => setPending({ href, from: pathname }),
+  };
+}
+
+/** Sezioni nell'intestazione (dal tablet in su). */
+export function MainNav({ hasEvent }: { hasEvent: boolean }) {
+  const nav = useActiveHref();
   return (
-    <nav aria-label="Sezioni" className="hidden h-full items-stretch gap-1 md:flex">
-      {LINKS.map(({ href, label }) => {
-        const active = isActive(href, pathname);
-        return (
+    <nav aria-label="Sezioni" className="hidden items-center gap-1 md:flex">
+      {LINKS.map(({ href, label, icon: Icon, needsEvent }) => {
+        const active = nav.isActive(href);
+        const disabled = needsEvent && !hasEvent;
+        const className = cn(
+          "flex h-9 items-center gap-2 rounded-md px-3 text-base font-medium transition-[color,background-color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          active
+            ? "bg-antracite text-crema shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(59_55_56/0.25)]"
+            : "text-foreground/80 hover:bg-black/[0.05] hover:text-foreground",
+          disabled && "pointer-events-none text-muted-foreground/50",
+        );
+        const content = (
+          <>
+            <Icon aria-hidden className="size-4" strokeWidth={active ? 2.25 : 2} />
+            {label}
+          </>
+        );
+        return disabled ? (
+          <span key={href} aria-disabled="true" title={DISABLED_HINT} className={className}>
+            {content}
+          </span>
+        ) : (
           <Link
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative flex items-center rounded-md px-3 text-base font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-              active &&
-                "text-foreground after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:rounded-full after:bg-salvia-scura",
-            )}
+            onClick={() => nav.onNavigate(href)}
+            className={className}
           >
-            {label}
+            {content}
           </Link>
         );
       })}
@@ -42,33 +80,52 @@ export function MainNav() {
 }
 
 /** Sul telefono: barra in basso, raggiungibile con il pollice. */
-export function MobileNav() {
-  const pathname = usePathname();
+export function MobileNav({ hasEvent }: { hasEvent: boolean }) {
+  const nav = useActiveHref();
   return (
     <nav
       aria-label="Sezioni"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-crema/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden print:hidden"
     >
-      <ul className="grid h-14 grid-cols-4">
-        {LINKS.map(({ href, label, icon: Icon }) => {
-          const active = isActive(href, pathname);
-          return (
-            <li key={href} className="flex">
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
+      <ul className="grid h-16 grid-cols-4 px-1">
+        {LINKS.map(({ href, label, icon: Icon, needsEvent }) => {
+          const active = nav.isActive(href);
+          const disabled = needsEvent && !hasEvent;
+          const className = cn(
+            "flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium outline-none",
+            active ? "text-foreground" : "text-foreground/70",
+            disabled && "text-muted-foreground/45",
+          );
+          const content = (
+            <>
+              {/* Voce attiva: pillola scura dietro l'icona, come le categorie della cassa */}
+              <span
                 className={cn(
-                  "flex flex-1 flex-col items-center justify-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors outline-none focus-visible:bg-black/[0.045]",
-                  active && "text-foreground",
+                  "flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-150",
+                  active && "bg-antracite text-crema",
                 )}
               >
-                <Icon
-                  aria-hidden
-                  className={cn("size-5", active && "text-salvia-scura")}
-                  strokeWidth={active ? 2.25 : 1.75}
-                />
-                {label}
-              </Link>
+                <Icon aria-hidden className="size-5" strokeWidth={active ? 2.25 : 1.9} />
+              </span>
+              {label}
+            </>
+          );
+          return (
+            <li key={href} className="flex">
+              {disabled ? (
+                <span aria-disabled="true" title={DISABLED_HINT} className={className}>
+                  {content}
+                </span>
+              ) : (
+                <Link
+                  href={href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => nav.onNavigate(href)}
+                  className={cn(className, "focus-visible:bg-black/[0.045]")}
+                >
+                  {content}
+                </Link>
+              )}
             </li>
           );
         })}

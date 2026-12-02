@@ -1,7 +1,6 @@
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { getWooEnv } from "@/lib/env";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
@@ -29,21 +28,8 @@ export default async function CaricoPage() {
     );
   }
 
-  if (snap.event.status !== "active") {
-    return (
-      <div className="flex max-w-xl flex-col gap-3">
-        <h1 className="text-xl font-semibold">Carico</h1>
-        <p className="text-muted-foreground">
-          {"Per indicare i pezzi che porti al mercatino serve un evento attivo."}
-        </p>
-        <div className="pt-2">
-          <Button size="lg" render={<Link href="/eventi" />} nativeButton={false}>
-            {"Vai agli eventi"}
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  // Senza evento attivo il carico non ha senso: si parte dalla pagina Eventi
+  if (snap.event.status !== "active") redirect("/eventi");
 
   const { event } = snap.event;
   const writableIds = snap.testMode ? env.WOO_WRITE_ALLOWLIST : null;
