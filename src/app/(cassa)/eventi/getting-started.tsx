@@ -1,8 +1,13 @@
 "use client";
 
 import { CalendarDays, PackageOpen, ShoppingBasket } from "lucide-react";
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { withProgress } from "@/components/progress-toast";
 import { Button } from "@/components/ui/button";
+import { EXPECTED_MS } from "@/lib/progress";
 import { cn } from "@/lib/utils";
+import { activateEvent } from "./actions";
 
 const STEPS = [
   {
@@ -33,7 +38,28 @@ function goToNewEvent() {
  * Percorso guidato quando non c'è un evento attivo: tre tappe collegate da una linea
  * (orizzontale dal tablet in su, verticale sul telefono). La prima è quella da fare adesso.
  */
-export function GettingStarted({ hasPlanned }: { hasPlanned: boolean }) {
+export function GettingStarted({
+  nextPlanned,
+}: {
+  /** Il primo evento in programma: si attiva da qui con un clic */
+  nextPlanned: { id: string; name: string; shortDate: string; longDate: string } | null;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const activateNext = () =>
+    nextPlanned &&
+    startTransition(async () => {
+      const res = await withProgress("Attivazione evento", EXPECTED_MS.activateEvent, () =>
+        activateEvent(nextPlanned.id),
+      );
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      setConfirming(false);
+      toast.success(`${nextPlanned.name} è ora l'evento attivo`);
+    });
+
   return (
     <section
       aria-labelledby="per-iniziare"
@@ -96,18 +122,57 @@ export function GettingStarted({ hasPlanned }: { hasPlanned: boolean }) {
         <Button size="lg" className="max-sm:h-11" onClick={goToNewEvent}>
           Crea un evento
         </Button>
-        {hasPlanned ? (
+        {nextPlanned ? (
           <Button
             size="lg"
             variant="outline"
             className="max-sm:h-11"
-            render={<a href="#prossimi-eventi" />}
-            nativeButton={false}
+            disabled={pending || confirming}
+            onClick={() => setConfirming(true)}
           >
-            Attiva un evento in programma
+            Attiva {nextPlanned.name} ({nextPlanned.shortDate})
           </Button>
         ) : null}
       </div>
+      {nextPlanned && confirming ? (
+        <ActivateConfirm
+          name={nextPlanned.name}
+          longDate={nextPlanned.longDate}
+          pending={pending}
+          onCancel={() => setConfirming(false)}
+          onConfirm={activateNext}
+        />
+      ) : null}
     </section>
+  );
+}
+
+/** Conferma prima di attivare un evento in programma (anche dall'elenco Prossimi eventi). */
+export function ActivateConfirm({
+  name,
+  longDate,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  name: string;
+  longDate: string;
+  pending: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-md bg-salvia-chiara px-4 py-2 text-sm">
+      <span className="flex-1">
+        Attivare {name} ({longDate})? Da quel momento Carico, Cassa e Vendite lavorano su questo
+        evento.
+      </span>
+      <Button size="sm" variant="ghost" disabled={pending} onClick={onCancel}>
+        No
+      </Button>
+      <Button size="sm" disabled={pending} onClick={onConfirm}>
+        {pending ? "Attivazione…" : "Sì, attiva"}
+      </Button>
+    </div>
   );
 }

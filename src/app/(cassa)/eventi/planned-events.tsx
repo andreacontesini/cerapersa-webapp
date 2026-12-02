@@ -15,6 +15,7 @@ import type { EventRow } from "@/lib/events-repo";
 import { cn } from "@/lib/utils";
 import { activateEvent, deleteEvent } from "./actions";
 import { EventForm } from "./event-form";
+import { ActivateConfirm } from "./getting-started";
 import { withProgress } from "@/components/progress-toast";
 import { EXPECTED_MS } from "@/lib/progress";
 
@@ -44,7 +45,7 @@ function PlannedRow({
   event: EventRow & { longDate: string };
   activeExists: boolean;
 }) {
-  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "delete" | "activate">("view");
   const [pending, startTransition] = useTransition();
   const back = useCallback(() => setMode("view"), []);
 
@@ -53,8 +54,12 @@ function PlannedRow({
       const res = await withProgress("Attivazione evento", EXPECTED_MS.activateEvent, () =>
         activateEvent(event.id),
       );
-      if (res.error) toast.error(res.error);
-      else toast.success(`${event.name} è ora l'evento attivo`);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      setMode("view");
+      toast.success(`${event.name} è ora l'evento attivo`);
     });
   const remove = () =>
     startTransition(async () => {
@@ -93,9 +98,9 @@ function PlannedRow({
         <Button
           size="sm"
           variant="outline"
-          disabled={pending || activeExists}
+          disabled={pending || activeExists || mode === "activate"}
           title={activeExists ? "Chiudi prima l'evento attivo" : undefined}
-          onClick={activate}
+          onClick={() => setMode("activate")}
         >
           Attiva
         </Button>
@@ -121,6 +126,15 @@ function PlannedRow({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {mode === "activate" ? (
+        <ActivateConfirm
+          name={event.name}
+          longDate={event.longDate}
+          pending={pending}
+          onCancel={back}
+          onConfirm={activate}
+        />
+      ) : null}
       {mode === "delete" ? (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-mattone-chiaro px-3 py-2 text-sm">
           <span className="flex-1">Eliminare {event.name}?</span>

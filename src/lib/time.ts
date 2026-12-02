@@ -47,3 +47,13 @@ const longDateFmt = new Intl.DateTimeFormat(LOCALE, {
 /** Data ISO di un evento ("2026-12-08") → "martedì 8 dicembre 2026" (senza spostamenti di fuso). */
 export const formatEventDate = (isoDate: string): string =>
   longDateFmt.format(new Date(`${isoDate}T12:00:00Z`));
+
+const shortEventDateFmt = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+});
+
+/** Data ISO di un evento ("2026-12-08") → "8 dic" (per i pulsanti). */
+export const formatEventDateShort = (isoDate: string): string =>
+  shortEventDateFmt.format(new Date(`${isoDate}T12:00:00Z`));

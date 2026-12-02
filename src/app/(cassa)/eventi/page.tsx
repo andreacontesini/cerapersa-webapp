@@ -4,7 +4,7 @@ import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { getWooEnv } from "@/lib/env";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
-import { formatEventDate, formatTime, isoDateInRome } from "@/lib/time";
+import { formatEventDate, formatEventDateShort, formatTime, isoDateInRome } from "@/lib/time";
 import { hasEventLoad } from "@/lib/event-stock-repo";
 import { getOnlineStatus } from "@/lib/online-sync";
 import { getPreflight } from "@/lib/preflight";
@@ -67,7 +67,20 @@ export default async function EventiPage() {
         </p>
       </header>
 
-      {state.status === "none" ? <GettingStarted hasPlanned={planned.length > 0} /> : null}
+      {state.status === "none" ? (
+        <GettingStarted
+          nextPlanned={
+            planned[0]
+              ? {
+                  id: planned[0].id,
+                  name: planned[0].name,
+                  shortDate: formatEventDateShort(planned[0].date),
+                  longDate: planned[0].longDate,
+                }
+              : null
+          }
+        />
+      ) : null}
 
       {testMode ? (
         <p className="rounded-md border border-linea bg-muted px-3 py-2 text-xs">
