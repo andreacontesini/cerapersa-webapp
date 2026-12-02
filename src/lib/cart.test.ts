@@ -7,6 +7,7 @@ import {
   normalizeEmail,
   lineDiscountCents,
   lineTotal,
+  compactCashOptions,
   quickCashOptions,
   reconcileCart,
   remainingToAdd,
@@ -95,6 +96,11 @@ describe("contanti e resto", () => {
   it("propone i tagli interi da 20 a 100 € maggiori del totale", () => {
     expect(quickCashOptions(3740)).toEqual([4000, 5000, 6000, 7000, 8000, 9000, 10000]);
     expect(quickCashOptions(8100)).toEqual([9000, 10000]);
+    // una sola riga: le tre più vicine più 50 e 100 €
+    expect(compactCashOptions(900)).toEqual([2000, 3000, 4000, 5000, 10000]);
+    expect(compactCashOptions(4500)).toEqual([5000, 6000, 7000, 8000, 10000]);
+    expect(compactCashOptions(8100)).toEqual([9000, 10000]);
+    expect(compactCashOptions(12000)).toEqual([]);
     expect(quickCashOptions(2000)).toEqual([3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]);
     expect(quickCashOptions(500)).toEqual([2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000]);
   });

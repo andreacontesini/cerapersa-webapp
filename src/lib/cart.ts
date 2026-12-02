@@ -93,6 +93,19 @@ export function quickCashOptions(totalCents: number): number[] {
 }
 
 /**
+ * Versione compatta per una sola riga: al massimo `max` cifre, le tre più vicine al totale
+ * più 50 e 100 € (le banconote che i clienti danno più spesso), in ordine crescente.
+ */
+export function compactCashOptions(totalCents: number, max = 5): number[] {
+  const all = quickCashOptions(totalCents);
+  if (all.length <= max) return all;
+  const pick = all.slice(0, 3);
+  for (const note of [5000, 10000]) if (all.includes(note) && !pick.includes(note)) pick.push(note);
+  for (const c of all) if (pick.length < max && !pick.includes(c)) pick.push(c);
+  return pick.slice(0, max).sort((a, b) => a - b);
+}
+
+/**
  * Quanti pezzi si possono ancora aggiungere: null = senza limite (prodotto sempre disponibile).
  */
 export function remainingToAdd(eventStock: number | null, inCart: number): number | null {

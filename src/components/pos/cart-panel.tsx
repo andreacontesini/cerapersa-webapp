@@ -1,7 +1,7 @@
 "use client";
 
 import { retryWhileBusy } from "@/components/busy-retry";
-import { Check, ChevronDown, Minus, Percent, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Minus, Percent, Plus, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { confirmSale } from "@/app/(cassa)/actions";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,10 @@ import {
   cartTotals,
   changeDue,
   checkoutBlocker,
+  compactCashOptions,
   lineDiscountCents,
   lineSubtotal,
   lineTotal,
-  quickCashOptions,
   remainingToAdd,
   isValidEmail,
   validateDiscount,
@@ -118,21 +118,21 @@ export function CartPanel({
         </div>
 
         <div className="flex flex-col gap-3 border-t border-linea px-4 pt-4 pb-3 md:pb-0">
-          <div className="flex flex-col">
-            <div className="flex items-baseline justify-between">
-              <span className="text-sm text-muted-foreground">Totale</span>
-              <span className="text-2xl font-semibold">{formatEuro(totals.total)}</span>
-            </div>
-            {/* Riga degli sconti sempre riservata: applicare uno sconto non sposta niente */}
-            <p className="h-4 text-right text-xs text-salvia-scura tabular-nums">
-              {totals.discount > 0
-                ? `Sconti −${formatEuro(totals.discount)} su ${formatEuro(totals.subtotal)}`
-                : ""}
-            </p>
+          {/* Sconti sulla stessa riga del totale: nessuna riga in più, niente spostamenti */}
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm text-muted-foreground">Totale</span>
+            <span className="min-w-0 flex-1 truncate text-xs text-salvia-scura tabular-nums">
+              {totals.discount > 0 ? `sconti −${formatEuro(totals.discount)}` : ""}
+            </span>
+            <span className="text-xl font-semibold tabular-nums">{formatEuro(totals.total)}</span>
           </div>
 
-          {/* Sempre visibile (spento a carrello vuoto): la prima aggiunta non sposta il blocco */}
-          <CustomerEmail disabled={cart.lines.length === 0} />
+          {/* Una riga che si apre a richiesta (spenta a carrello vuoto); a ogni nuovo carrello
+              riparte chiusa, se non ci sono già dati */}
+          <CustomerEmail
+            key={cart.lines.length === 0 ? "vuoto" : "pieno"}
+            disabled={cart.lines.length === 0}
+          />
 
           <Segmented
             label="Metodo di pagamento"
@@ -157,7 +157,7 @@ export function CartPanel({
             {cart.payment === null || cart.lines.length === 0 ? (
               <p className="flex items-center justify-center rounded-md border border-dashed border-linea px-4 text-center text-sm text-muted-foreground">
                 {cart.lines.length === 0
-                  ? "Qui scegli il resto o confermi SumUp."
+                  ? "Qui il resto o la conferma di SumUp."
                   : "Scegli Contanti o SumUp."}
               </p>
             ) : null}
@@ -519,41 +519,56 @@ function CashBox({ total }: { total: number }) {
     setText(centsToInput(cents));
   };
 
+  // Due righe fisse: importo ricevuto e resto, poi le cifre rapide su una riga
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-muted p-3">
-      <label htmlFor="cash-received" className="text-xs font-medium">
-        Contanti ricevuti <span className="font-normal text-muted-foreground">(facoltativo)</span>
-      </label>
-      <Input
-        id="cash-received"
-        inputMode="decimal"
-        className="max-md:h-11"
-        value={text}
-        placeholder={centsToInput(total)}
-        aria-invalid={short ? true : undefined}
-        onChange={(e) => {
-          setText(e.target.value);
-          setCashReceived(parseEuroInput(e.target.value));
-        }}
-      />
-      {/* Sempre due righe (fino a 10 tagli): cambiando il totale la griglia non cambia altezza */}
-      <div className="grid grid-cols-5 grid-rows-2 gap-1">
+    <div className="flex flex-col gap-2 rounded-md bg-muted p-2.5">
+      <div className="flex items-center gap-2">
+        <label htmlFor="cash-received" className="shrink-0 text-xs font-medium">
+          Ricevuti
+        </label>
+        <Input
+          id="cash-received"
+          inputMode="decimal"
+          className="h-8 w-24 text-right max-md:h-10 max-md:w-28"
+          value={text}
+          placeholder={centsToInput(total)}
+          aria-invalid={short ? true : undefined}
+          aria-describedby="cash-change"
+          onChange={(e) => {
+            setText(e.target.value);
+            setCashReceived(parseEuroInput(e.target.value));
+          }}
+        />
+        <p id="cash-change" className="ml-auto flex flex-col items-end leading-tight">
+          <span className={cn("text-xs", short ? "text-mattone" : "text-muted-foreground")}>
+            {short ? "Mancano" : "Resto"}
+          </span>
+          <span className={cn("text-md font-semibold tabular-nums", short && "text-mattone")}>
+            {change !== null
+              ? formatEuro(change)
+              : short
+                ? formatEuro(total - cashReceivedCents!)
+                : "—"}
+          </span>
+        </p>
+      </div>
+      <div className="grid grid-cols-6 gap-1">
         <Button
           type="button"
           variant="outline"
           size="xs"
-          className="max-md:h-10"
+          className="px-1 max-md:h-10"
           onClick={() => pick(total)}
         >
           Esatto
         </Button>
-        {quickCashOptions(total).map((n) => (
+        {compactCashOptions(total).map((n) => (
           <Button
             key={n}
             type="button"
             variant="outline"
             size="xs"
-            className="max-md:h-10"
+            className="px-1 max-md:h-10"
             onClick={() => pick(n)}
           >
             {/* cifre tonde: senza decimali */}
@@ -561,19 +576,6 @@ function CashBox({ total }: { total: number }) {
           </Button>
         ))}
       </div>
-      {/* Riga fissa: resto, importo mancante o trattino, senza comparire e sparire */}
-      <p className="flex h-7 items-baseline justify-between pt-1">
-        <span className={cn("text-sm", short && "text-mattone")}>
-          {short ? "Mancano" : "Resto da dare"}
-        </span>
-        <span className={cn("text-lg font-semibold tabular-nums", short && "text-mattone")}>
-          {change !== null
-            ? formatEuro(change)
-            : short
-              ? formatEuro(total - cashReceivedCents!)
-              : "—"}
-        </span>
-      </p>
     </div>
   );
 }
@@ -581,12 +583,14 @@ function CashBox({ total }: { total: number }) {
 function SumupBox({ total }: { total: number }) {
   const { sumupConfirmed, setSumupConfirmed } = useCart();
   return (
-    <div className="flex flex-col justify-between gap-3 rounded-md bg-muted p-3">
-      <div>
-        <p className="text-xs text-muted-foreground">Batti sul telefono, nell&apos;app SumUp</p>
-        <p className="text-xl font-semibold">{formatEuro(total)}</p>
-      </div>
-      <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium">
+    <div className="flex flex-col justify-between gap-2 rounded-md bg-muted p-2.5">
+      <p className="flex items-baseline justify-between gap-2">
+        <span className="text-xs text-muted-foreground">
+          Batti sul telefono, nell&apos;app SumUp
+        </span>
+        <span className="text-md font-semibold tabular-nums">{formatEuro(total)}</span>
+      </p>
+      <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium max-md:min-h-10">
         <input
           type="checkbox"
           checked={sumupConfirmed}
@@ -602,60 +606,91 @@ function SumupBox({ total }: { total: number }) {
 function CustomerEmail({ disabled = false }: { disabled?: boolean }) {
   const { customerEmail, customerFirstName, customerLastName, setCustomerEmail, setCustomerName } =
     useCart();
+  const name = [customerFirstName, customerLastName]
+    .map((v) => v.trim())
+    .filter(Boolean)
+    .join(" ");
+  const email = customerEmail.trim();
+  const filled = Boolean(name || email);
+  // Parte chiusa: si apre solo quando serve (o se ci sono già dati)
+  const [open, setOpen] = useState(filled);
   const [touched, setTouched] = useState(false);
-  const invalid = customerEmail.trim() !== "" && !isValidEmail(customerEmail);
+  const invalid = email !== "" && !isValidEmail(customerEmail);
+  const isOpen = open && !disabled;
+
   return (
-    <fieldset className="flex flex-col gap-1.5">
-      <legend className="pb-1.5 text-xs font-medium">
-        Cliente <span className="font-normal text-muted-foreground">(facoltativo)</span>
-      </legend>
-      <div className="grid grid-cols-2 gap-1.5">
-        <Input
-          value={customerFirstName}
-          disabled={disabled}
-          placeholder="Nome"
-          aria-label="Nome del cliente"
-          autoComplete="off"
-          maxLength={60}
-          onChange={(e) => setCustomerName(e.target.value, customerLastName)}
-          className="h-8 text-sm max-md:h-10"
-        />
-        <Input
-          value={customerLastName}
-          disabled={disabled}
-          placeholder="Cognome"
-          aria-label="Cognome del cliente"
-          autoComplete="off"
-          maxLength={60}
-          onChange={(e) => setCustomerName(customerFirstName, e.target.value)}
-          className="h-8 text-sm max-md:h-10"
-        />
-      </div>
-      <Input
-        id="customer-email"
-        type="email"
-        inputMode="email"
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        value={customerEmail}
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
         disabled={disabled}
-        placeholder="Email"
-        aria-label="Email cliente"
-        aria-invalid={invalid && touched ? true : undefined}
-        aria-describedby="customer-email-hint"
-        onChange={(e) => setCustomerEmail(e.target.value)}
-        onBlur={() => setTouched(true)}
-        className="h-8 text-sm max-md:h-10"
-      />
-      <p
-        id="customer-email-hint"
-        className={cn("text-xs", invalid && touched ? "text-mattone" : "text-muted-foreground")}
+        aria-expanded={isOpen}
+        aria-controls="customer-fields"
+        onClick={() => setOpen((o) => !o)}
+        className="-mx-1 flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1 text-left text-xs outline-none hover:bg-black/[0.04] focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-60 max-md:h-10"
       >
-        {invalid && touched
-          ? "Indirizzo non valido: correggilo o lascialo vuoto."
-          : "Con l'email il cliente viene aggiunto a Brevo."}
-      </p>
-    </fieldset>
+        <ChevronRight
+          aria-hidden
+          className={cn("size-3.5 shrink-0 transition-transform", isOpen && "rotate-90")}
+        />
+        <span className="shrink-0 font-medium">Cliente</span>
+        <span
+          className={cn("min-w-0 truncate", invalid ? "text-mattone" : "text-muted-foreground")}
+        >
+          {invalid
+            ? "email da correggere"
+            : filled
+              ? [name, email].filter(Boolean).join(", ")
+              : "facoltativo, per Brevo"}
+        </span>
+      </button>
+      {isOpen ? (
+        <div id="customer-fields" className="flex flex-col gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
+            <Input
+              value={customerFirstName}
+              placeholder="Nome"
+              aria-label="Nome del cliente"
+              autoComplete="off"
+              maxLength={60}
+              onChange={(e) => setCustomerName(e.target.value, customerLastName)}
+              className="h-8 text-sm max-md:h-10"
+            />
+            <Input
+              value={customerLastName}
+              placeholder="Cognome"
+              aria-label="Cognome del cliente"
+              autoComplete="off"
+              maxLength={60}
+              onChange={(e) => setCustomerName(customerFirstName, e.target.value)}
+              className="h-8 text-sm max-md:h-10"
+            />
+          </div>
+          <Input
+            id="customer-email"
+            type="email"
+            inputMode="email"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={customerEmail}
+            placeholder="Email"
+            aria-label="Email cliente"
+            aria-invalid={invalid && touched ? true : undefined}
+            aria-describedby="customer-email-hint"
+            onChange={(e) => setCustomerEmail(e.target.value)}
+            onBlur={() => setTouched(true)}
+            className="h-8 text-sm max-md:h-10"
+          />
+          <p
+            id="customer-email-hint"
+            className={cn("text-xs", invalid && touched ? "text-mattone" : "text-muted-foreground")}
+          >
+            {invalid && touched
+              ? "Indirizzo non valido: correggilo o lascialo vuoto."
+              : "Con l'email il cliente viene aggiunto a Brevo."}
+          </p>
+        </div>
+      ) : null}
+    </div>
   );
 }
