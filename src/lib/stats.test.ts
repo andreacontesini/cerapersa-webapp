@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
 import type { EventRow, EventTotals } from "./events-repo";
-import {
-  buildStats,
-  deleteArchiveYear,
-  listArchive,
-  parseArchiveInput,
-  saveArchiveYear,
-} from "./stats";
+import { buildStats, listArchive } from "./stats";
 
 const ev = (id: string, date: string, status: EventRow["status"] = "closed"): EventRow => ({
   id,
@@ -94,48 +88,16 @@ describe("statistiche dei mercatini", () => {
       archiveGross: 270000,
     });
   });
+});
 
-  it("valida l'archivio", () => {
-    expect(parseArchiveInput({ year: "2024", amount: "1500", note: "" })).toEqual({
-      ok: true,
-      value: { year: 2024, grossCents: 150000, note: null, eventsCount: null },
-    });
-    expect(parseArchiveInput({ year: "2024", amount: "1500", note: "", events: " 7 " })).toEqual({
-      ok: true,
-      value: { year: 2024, grossCents: 150000, note: null, eventsCount: 7 },
-    });
-    expect(parseArchiveInput({ year: "2024", amount: "1", note: "", events: "-1" }).ok).toBe(false);
-    expect(parseArchiveInput({ year: "2024", amount: "1", note: "", events: "tre" }).ok).toBe(
-      false,
-    );
-    expect(parseArchiveInput({ year: " 2026 ", amount: "1200,50", note: " fino a oggi " })).toEqual(
-      {
-        ok: true,
-        value: { year: 2026, grossCents: 120050, note: "fino a oggi", eventsCount: null },
-      },
-    );
-    expect(parseArchiveInput({ year: "24", amount: "1", note: "" }).ok).toBe(false);
-    expect(parseArchiveInput({ year: "1999", amount: "1", note: "" }).ok).toBe(false);
-    expect(parseArchiveInput({ year: "2024", amount: "0", note: "" }).ok).toBe(false);
-    expect(parseArchiveInput({ year: "2024", amount: "1.500", note: "" }).ok).toBe(false);
-  });
-
-  it("un valore per anno: salvare di nuovo lo corregge", async () => {
-    const db = createTestDb();
-    await saveArchiveYear(db, { year: 2024, grossCents: 100, note: null, eventsCount: null });
-    await saveArchiveYear(db, { year: 2025, grossCents: 200, note: "x", eventsCount: 2 });
-    await saveArchiveYear(
-      db,
-      { year: 2024, grossCents: 150000, note: "corretto", eventsCount: 5 },
-      1,
-    );
-    expect(
-      (await listArchive(db)).map((r) => [r.year, r.gross_cents, r.note, r.events_count]),
-    ).toEqual([
-      [2025, 200, "x", 2],
-      [2024, 150000, "corretto", 5],
-    ]);
-    await deleteArchiveYear(db, 2025);
-    expect((await listArchive(db)).map((r) => r.year)).toEqual([2024]);
-  });
+it("l'archivio si legge dal più recente, con il numero di mercatini", async () => {
+  const db = createTestDb();
+  db.raw.exec(
+    `INSERT INTO archive_totals (year, gross_cents, note, events_count, updated_at)
+     VALUES (2024, 100, NULL, 5, '2026-12-03'), (2025, 200, 'x', NULL, '2026-12-03')`,
+  );
+  expect((await listArchive(db)).map((r) => [r.year, r.gross_cents, r.events_count])).toEqual([
+    [2025, 200, null],
+    [2024, 100, 5],
+  ]);
 });

@@ -7,7 +7,6 @@ import { formatEuro } from "@/lib/money";
 import { buildStats, listArchive, type StatsYear } from "@/lib/stats";
 import { formatEventDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { ArchiveEditor } from "./archive-editor";
 
 export const metadata: Metadata = { title: "Statistiche" };
 
@@ -71,15 +70,6 @@ export default async function StatistichePage() {
       ) : (
         stats.years.map((y) => <YearSection key={y.year} y={y} />)
       )}
-
-      <ArchiveEditor
-        rows={archive.map((a) => ({
-          year: a.year,
-          grossCents: a.gross_cents,
-          note: a.note,
-          eventsCount: a.events_count,
-        }))}
-      />
     </div>
   );
 }

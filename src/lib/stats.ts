@@ -1,12 +1,11 @@
-import { z } from "zod";
 import type { D1Database } from "./db/d1";
 import type { EventRow, EventTotals } from "./events-repo";
-import { parseEuroInput } from "./money";
 
 /**
  * Statistiche dei mercatini: totale complessivo e totali per anno, con i singoli mercatini.
  * Stesse definizioni del riepilogo evento: lordo = vendite valide dopo gli sconti (annullate
- * escluse), netto = lordo − spese. L'archivio di prima dell'app ha solo il lordo.
+ * escluse), netto = lordo − spese. L'archivio di prima dell'app ha solo il lordo e si
+ * inserisce direttamente su D1 (tabella archive_totals): nella pagina non c'è un modulo.
  */
 
 export interface ArchiveRow {
@@ -120,89 +119,9 @@ export function buildStats(
   };
 }
 
-const archiveSchema = z.object({
-  year: z
-    .string()
-    .trim()
-    .regex(/^\d{4}$/, "Anno non valido: per esempio 2024.")
-    .transform(Number)
-    .refine((y) => y >= 2000 && y <= 2100, "Anno non valido: per esempio 2024."),
-  amount: z.string(),
-  note: z.string().trim().max(60, "Nota troppo lunga"),
-  events: z
-    .string()
-    .trim()
-    .regex(/^\d{0,3}$/, "Numero di mercatini non valido: per esempio 7."),
-});
-
-export interface ArchiveInput {
-  year: number;
-  grossCents: number;
-  note: string | null;
-  /** Mercatini fatti nell'anno; null = non indicato */
-  eventsCount: number | null;
-}
-
-export function parseArchiveInput(data: {
-  year?: unknown;
-  amount?: unknown;
-  note?: unknown;
-  events?: unknown;
-}): { ok: true; value: ArchiveInput } | { ok: false; error: string } {
-  const r = archiveSchema.safeParse({
-    year: String(data.year ?? ""),
-    amount: String(data.amount ?? ""),
-    note: String(data.note ?? ""),
-    events: String(data.events ?? ""),
-  });
-  if (!r.success) return { ok: false, error: r.error.issues[0].message };
-  const cents = parseEuroInput(r.data.amount);
-  if (cents === null || cents <= 0) {
-    return { ok: false, error: "Importo non valido: usa per esempio 1500 o 1500,50." };
-  }
-  return {
-    ok: true,
-    value: {
-      year: r.data.year,
-      grossCents: cents,
-      note: r.data.note || null,
-      eventsCount: r.data.events === "" ? null : Number(r.data.events),
-    },
-  };
-}
-
 export async function listArchive(db: D1Database): Promise<ArchiveRow[]> {
   const { results } = await db
     .prepare("SELECT * FROM archive_totals ORDER BY year DESC")
     .all<ArchiveRow>();
   return results;
-}
-
-/** Inserisce o sostituisce il lordo d'archivio di un anno. */
-export async function saveArchiveYear(
-  db: D1Database,
-  input: ArchiveInput,
-  userId: number | null = null,
-) {
-  await db
-    .prepare(
-      `INSERT INTO archive_totals (year, gross_cents, note, events_count, updated_at, updated_by)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(year) DO UPDATE SET gross_cents = excluded.gross_cents, note = excluded.note,
-         events_count = excluded.events_count, updated_at = excluded.updated_at,
-         updated_by = excluded.updated_by`,
-    )
-    .bind(
-      input.year,
-      input.grossCents,
-      input.note,
-      input.eventsCount,
-      new Date().toISOString(),
-      userId,
-    )
-    .run();
-}
-
-export async function deleteArchiveYear(db: D1Database, year: number) {
-  await db.prepare("DELETE FROM archive_totals WHERE year = ?").bind(year).run();
 }
