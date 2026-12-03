@@ -125,7 +125,7 @@ function YearSection({ y }: { y: StatsYear }) {
                     {formatEventDateShort(e.date)} · {e.salesCount}{" "}
                     {e.salesCount === 1 ? "vendita" : "vendite"}
                     {e.active ? (
-                      <span className="ml-2 rounded-sm bg-salvia-chiara px-1.5 py-px text-salvia-scura">
+                      <span className="ml-2 inline-block rounded-sm bg-salvia-chiara px-1.5 py-px whitespace-nowrap text-salvia-scura">
                         in corso
                       </span>
                     ) : null}

@@ -44,16 +44,19 @@ function useActiveHref() {
 export function MainNav({ hasEvent }: { hasEvent: boolean }) {
   const nav = useActiveHref();
   return (
-    <nav aria-label="Sezioni" className="hidden items-center gap-1 md:flex">
+    <nav aria-label="Sezioni" className="hidden self-stretch md:flex md:gap-1 lg:gap-2">
       {LINKS.map(({ href, label, icon: Icon, needsEvent }) => {
         const active = nav.isActive(href);
         const disabled = needsEvent && !hasEvent;
+        // Scheda: testo scuro e linea sottile sul bordo dell'intestazione, niente riempimento.
+        // Stesso peso del carattere per tutte le voci: niente spostamenti al cambio di pagina.
         const className = cn(
-          "flex h-9 items-center gap-2 rounded-md px-3 text-base font-medium transition-[color,background-color,box-shadow] duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "relative flex items-center gap-2 px-2.5 text-base font-medium transition-colors duration-150 outline-none focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+          "after:absolute after:inset-x-2.5 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors after:duration-150",
           active
-            ? "bg-antracite text-crema shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(59_55_56/0.25)]"
-            : "text-foreground/80 hover:bg-black/[0.05] hover:text-foreground",
-          disabled && "pointer-events-none text-muted-foreground/50",
+            ? "text-foreground after:bg-antracite"
+            : "text-foreground/60 after:bg-transparent hover:text-foreground hover:after:bg-linea",
+          disabled && "pointer-events-none text-muted-foreground/45",
         );
         const content = (
           <>
@@ -93,22 +96,16 @@ export function MobileNav({ hasEvent }: { hasEvent: boolean }) {
         {LINKS.map(({ href, label, icon: Icon, needsEvent }) => {
           const active = nav.isActive(href);
           const disabled = needsEvent && !hasEvent;
+          // Voce attiva: icona e testo scuri e una breve linea sul bordo superiore della barra
           const className = cn(
-            "flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium outline-none",
-            active ? "text-foreground" : "text-foreground/70",
+            "relative flex flex-1 flex-col items-center justify-center gap-1 text-xs font-medium outline-none",
+            "before:absolute before:top-[-1px] before:left-1/2 before:h-0.5 before:w-8 before:-translate-x-1/2 before:rounded-full",
+            active ? "text-foreground before:bg-antracite" : "text-foreground/55",
             disabled && "text-muted-foreground/45",
           );
           const content = (
             <>
-              {/* Voce attiva: pillola scura dietro l'icona, come le categorie della cassa */}
-              <span
-                className={cn(
-                  "flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-150",
-                  active && "bg-antracite text-crema",
-                )}
-              >
-                <Icon aria-hidden className="size-5" strokeWidth={active ? 2.25 : 1.9} />
-              </span>
+              <Icon aria-hidden className="size-5" strokeWidth={active ? 2.25 : 1.9} />
               {label}
             </>
           );
