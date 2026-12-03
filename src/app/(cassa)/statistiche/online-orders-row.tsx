@@ -11,16 +11,21 @@ export interface OrderView {
   /** "23 dic" */
   date: string;
   customer: string | null;
+  /** Pagato dal cliente, spedizione compresa */
   totalCents: number;
+  /** Totale effettivo: senza spedizione e rimborsi (sconti già tolti) */
+  netCents: number;
   shippingCents: number;
   refundedCents: number;
+  discountCents: number;
+  paymentMethod: string | null;
   /** Stato in italiano, solo se diverso da "completato" */
   status: string | null;
 }
 
 /**
- * Riga "Negozio online" dell'anno, che si apre a tendina sull'elenco degli ordini con il
- * totale di ognuno (quello pagato dal cliente, spedizione compresa).
+ * Riga "Negozio online" dell'anno, che si apre a tendina sull'elenco degli ordini con
+ * il totale effettivo di ognuno e, sotto, da dove arriva (pagato, sconto, spedizione, ...).
  */
 export function OnlineOrdersRow({
   label,
@@ -82,23 +87,30 @@ export function OnlineOrdersRow({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{o.customer ?? "Cliente"}</span>
                     <span className="block text-xs text-muted-foreground">
+                      {[o.date, o.paymentMethod, o.status].filter(Boolean).join(" · ")}
+                    </span>
+                    <span className="block text-xs text-muted-foreground tabular-nums">
                       {[
-                        o.date,
-                        o.status,
-                        o.shippingCents > 0 ? `spedizione ${formatEuro(o.shippingCents)}` : null,
-                        o.refundedCents > 0 ? `rimborsati ${formatEuro(o.refundedCents)}` : null,
+                        `pagato ${formatEuro(o.totalCents)}`,
+                        o.discountCents > 0
+                          ? `sconto ${formatEuro(o.discountCents)} già tolto`
+                          : null,
+                        o.shippingCents > 0 ? `− spedizione ${formatEuro(o.shippingCents)}` : null,
+                        o.refundedCents > 0 ? `− rimborsati ${formatEuro(o.refundedCents)}` : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
                     </span>
                   </span>
-                  <span className="shrink-0 tabular-nums">{formatEuro(o.totalCents)}</span>
+                  <span className="shrink-0 font-medium tabular-nums">
+                    {formatEuro(o.netCents)}
+                  </span>
                 </li>
               ))}
             </ul>
             <p className="pt-2 text-xs text-muted-foreground">
-              Totali pagati dai clienti, spedizione compresa. La riga dell&apos;anno conta solo i
-              prodotti: senza spedizioni e rimborsi.
+              A destra il totale effettivo di ogni ordine: pagato dal cliente (sconti già tolti)
+              meno spedizione ed eventuali rimborsi. La riga dell&apos;anno è la somma.
             </p>
           </td>
         </tr>

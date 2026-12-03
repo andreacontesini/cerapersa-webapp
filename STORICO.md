@@ -599,6 +599,16 @@ Una pagina con i dati di tutti i mercatini, per vedere com'è andata negli anni.
 
 ---
 
+## Step 30 – Totale effettivo degli ordini online ✅
+
+- [x] Nella tendina del negozio online ogni ordine mostra a destra il **totale effettivo**: pagato dal cliente meno spedizione ed eventuali rimborsi; sotto il dettaglio (pagato, sconto già tolto, spedizione, rimborsi) e il metodo di pagamento. La riga dell'anno è la somma, come prima
+- [x] Lo sconto è già escluso dal totale di WooCommerce: si mostra solo per chiarezza. Le commissioni di pagamento restano dentro il totale (scelta di Andrea)
+- [x] Migrazione 0018: colonne `discount_cents` e `payment_method` in `online_shop_orders`; svuota i totali salvati così al primo accesso gli ordini si rileggono
+- [x] Test: sconto e metodo di pagamento letti dall'ordine, totale effettivo
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

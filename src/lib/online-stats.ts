@@ -20,7 +20,9 @@ const ORDER_FIELDS = [
   "total",
   "shipping_total",
   "total_tax",
+  "discount_total",
   "refunds",
+  "payment_method_title",
   "billing.first_name",
   "billing.last_name",
 ].join(",");
@@ -34,7 +36,9 @@ export interface WooOrderSummary {
   total: string;
   shipping_total: string;
   total_tax: string;
+  discount_total?: string;
   refunds?: { total: string }[];
+  payment_method_title?: string;
   billing?: { first_name?: string; last_name?: string };
 }
 
@@ -50,6 +54,10 @@ export interface OnlineOrder {
   taxCents: number;
   /** Rimborsato (positivo) */
   refundedCents: number;
+  /** Sconto (coupon), già escluso dal totale: solo informativo */
+  discountCents: number;
+  /** Come l'ha chiamato il negozio ("PayPal", "Carta di credito", ...) */
+  paymentMethod: string | null;
   customer: string | null;
 }
 
@@ -69,13 +77,15 @@ export function parseOrder(o: WooOrderSummary): OnlineOrder {
     shippingCents: cents(o.shipping_total),
     taxCents: cents(o.total_tax),
     refundedCents: Math.abs((o.refunds ?? []).reduce((s, r) => s + cents(r.total), 0)),
+    discountCents: Math.abs(cents(o.discount_total)),
+    paymentMethod: o.payment_method_title?.trim() || null,
     customer: name || null,
   };
 }
 
 /**
- * Vendite nette dell'ordine, come le conta WooCommerce: prodotti dopo sconti e rimborsi,
- * senza spedizione e tasse. La somma sull'anno dà il totale della riga "Negozio online".
+ * Totale effettivo dell'ordine: prodotti dopo sconti e rimborsi, senza spedizione e tasse
+ * (le stesse vendite nette di WooCommerce). La somma sull'anno dà la riga "Negozio online".
  */
 export const orderNetCents = (o: OnlineOrder) =>
   o.totalCents - o.shippingCents - o.taxCents - o.refundedCents;
@@ -128,8 +138,9 @@ export async function refreshOnlineStats(
         db
           .prepare(
             `INSERT OR REPLACE INTO online_shop_orders (id, year, number, created_at, status, total_cents,
-               shipping_cents, tax_cents, refunded_cents, customer)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               shipping_cents, tax_cents, refunded_cents, discount_cents,
+               payment_method, customer)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             o.id,
@@ -141,6 +152,8 @@ export async function refreshOnlineStats(
             o.shippingCents,
             o.taxCents,
             o.refundedCents,
+            o.discountCents,
+            o.paymentMethod,
             o.customer,
           ),
       ),
@@ -184,6 +197,8 @@ interface OrderRow {
   shipping_cents: number;
   tax_cents: number;
   refunded_cents: number;
+  discount_cents: number;
+  payment_method: string | null;
   customer: string | null;
 }
 
@@ -216,6 +231,8 @@ export async function getOnlineStats(
       shippingCents: r.shipping_cents,
       taxCents: r.tax_cents,
       refundedCents: r.refunded_cents,
+      discountCents: r.discount_cents,
+      paymentMethod: r.payment_method,
       customer: r.customer,
     });
   }

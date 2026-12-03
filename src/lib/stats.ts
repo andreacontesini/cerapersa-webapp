@@ -22,7 +22,7 @@ export interface ArchiveEntryRow {
   created_at: string;
 }
 
-/** Negozio online: vendite nette WooCommerce dell'anno (dopo sconti e rimborsi, senza spedizioni). */
+/** Negozio online: totale effettivo degli ordini dell'anno (dopo sconti e rimborsi, senza spedizioni). */
 export interface OnlineYear {
   year: number;
   grossCents: number;

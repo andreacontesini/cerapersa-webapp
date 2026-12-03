@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db/server";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
 import { formatEuro } from "@/lib/money";
-import { getOnlineStats, type OnlineOrder } from "@/lib/online-stats";
+import { getOnlineStats, orderNetCents, type OnlineOrder } from "@/lib/online-stats";
 import { buildStats, listArchive, type StatsExtra, type StatsYear } from "@/lib/stats";
 import { formatEventDateShort, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -56,8 +56,8 @@ export default async function StatistichePage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">Statistiche</h1>
         <p className="max-w-prose text-sm text-muted-foreground">
-          Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online le vendite
-          nette di WooCommerce (dopo sconti e rimborsi, senza spedizioni), aggiornate ogni
+          Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale
+          effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni
           settimana. Netto: lordo meno le spese, solo per i mercatini in cassa.
         </p>
       </header>
@@ -148,8 +148,11 @@ const toOrderView = (o: OnlineOrder): OrderView => ({
   date: formatEventDateShort(o.createdAt.slice(0, 10)),
   customer: o.customer,
   totalCents: o.totalCents,
+  netCents: orderNetCents(o),
   shippingCents: o.shippingCents,
   refundedCents: o.refundedCents,
+  discountCents: o.discountCents,
+  paymentMethod: o.paymentMethod,
   // Rimborsato: basta l'importo rimborsato, già mostrato nella riga
   status: o.status === "refunded" && o.refundedCents > 0 ? null : (STATUS_LABEL[o.status] ?? null),
 });

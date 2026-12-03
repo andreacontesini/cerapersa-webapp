@@ -57,7 +57,7 @@ describe("negozio online nelle statistiche", () => {
     expect(onlineYears("2026-12-03")).toEqual([2026, 2025, 2024]);
   });
 
-  it("netto dell'ordine come WooCommerce: totale − spedizione − tasse − rimborsi", () => {
+  it("incassato dell'ordine: totale − spedizione − tasse − rimborsi", () => {
     const o = parseOrder(order({ refunds: [{ total: "-10.50" }] }));
     expect(o).toMatchObject({
       number: "100",
@@ -68,6 +68,12 @@ describe("negozio online nelle statistiche", () => {
     });
     expect(orderNetCents(o)).toBe(1450);
     expect(parseOrder(order({ billing: { first_name: " ", last_name: "" } })).customer).toBeNull();
+  });
+
+  it("tiene sconto (già escluso dal totale) e metodo di pagamento", () => {
+    const o = parseOrder(order({ discount_total: "4.00", payment_method_title: "PayPal" }));
+    expect(o).toMatchObject({ discountCents: 400, paymentMethod: "PayPal" });
+    expect(orderNetCents(o)).toBe(3000 - 500);
   });
 
   it("chiede solo gli ordini pagati, per anno, e salva elenco e totali", async () => {
