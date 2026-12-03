@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, PackageOpen, ReceiptText, ShoppingBasket } from "lucide-react";
+import { CalendarDays, ChartColumn, PackageOpen, ReceiptText, ShoppingBasket } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Sezioni nell'ordine in cui si usano a un mercatino: prima l'evento, poi il carico dei pezzi,
- * la cassa e infine le vendite. Senza un evento attivo funziona solo Eventi: le altre voci
+ * la cassa e infine le vendite; in fondo le statistiche di tutti i mercatini. Senza un evento attivo funziona solo Eventi: le altre voci
  * restano visibili ma spente (una specie di percorso guidato).
  */
 const LINKS = [
@@ -16,6 +16,8 @@ const LINKS = [
   { href: "/carico", label: "Carico", icon: PackageOpen, needsEvent: true },
   { href: "/", label: "Cassa", icon: ShoppingBasket, needsEvent: true },
   { href: "/vendite", label: "Vendite", icon: ReceiptText, needsEvent: true },
+  // Dati di tutti i mercatini: servono anche senza evento attivo
+  { href: "/statistiche", label: "Statistiche", icon: ChartColumn, needsEvent: false },
 ] as const;
 
 const DISABLED_HINT = "Attiva prima un evento dalla pagina Eventi";
@@ -87,7 +89,7 @@ export function MobileNav({ hasEvent }: { hasEvent: boolean }) {
       aria-label="Sezioni"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-linea bg-crema/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden print:hidden"
     >
-      <ul className="grid h-16 grid-cols-4 px-1">
+      <ul className="grid h-16 grid-cols-5 px-1">
         {LINKS.map(({ href, label, icon: Icon, needsEvent }) => {
           const active = nav.isActive(href);
           const disabled = needsEvent && !hasEvent;
@@ -101,7 +103,7 @@ export function MobileNav({ hasEvent }: { hasEvent: boolean }) {
               {/* Voce attiva: pillola scura dietro l'icona, come le categorie della cassa */}
               <span
                 className={cn(
-                  "flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-150",
+                  "flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-150",
                   active && "bg-antracite text-crema",
                 )}
               >

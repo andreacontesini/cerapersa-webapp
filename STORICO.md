@@ -543,6 +543,21 @@ Per caricare oggetti portati solo a un mercatino e non venduti online, senza cre
 
 ---
 
+## Step 25 – Statistiche dei mercatini ✅
+
+Una pagina con i dati di tutti i mercatini, per vedere com'è andata negli anni.
+
+- [x] Voce di menu **Statistiche** (`/statistiche`), ultima e sempre attiva, anche senza evento attivo. Sul telefono la barra in basso ha 5 voci
+- [x] In cima il **totale complessivo**: lordo (mercatini in cassa più archivio) e netto con le spese escluse (solo mercatini in cassa)
+- [x] Per ogni anno, dal più recente: lordo e netto, poi i mercatini dell'anno con data, numero di vendite, lordo, netto e link al riepilogo in Vendite. L'evento attivo ha l'etichetta "in corso"
+- [x] Stesse definizioni del riepilogo evento (`totalsByEvent`): lordo = vendite valide dopo gli sconti, netto = lordo − spese. Contano gli eventi conclusi (anche quelli recuperati dalle vendite delle versioni precedenti) e quello attivo; quelli in programma no. L'anno è quello della data dell'evento
+- [x] **Archivio di prima dell'app** (tabella `archive_totals`, migrazione 0014): lordo per anno con una nota facoltativa. Si somma al lordo dell'anno nella riga "Archivio (prima dell'app)", con il netto "—", e un asterisco avvisa che il netto non lo comprende. Si inserisce, corregge ed elimina in fondo alla pagina. Le cifre stanno solo su D1 (repository pubblico)
+- [x] Calcolo in `src/lib/stats.ts` (`buildStats`) su tre letture leggere di D1 (eventi, totali per evento, archivio)
+- [x] Test: totali per anno e complessivi, ordine, eventi in programma esclusi, archivio solo nel lordo (anche in anni senza mercatini in cassa), validazione, un valore per anno
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
