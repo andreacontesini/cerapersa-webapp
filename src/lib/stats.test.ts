@@ -14,8 +14,15 @@ const ev = (id: string, date: string, status: EventRow["status"] = "closed"): Ev
   closed_at: null,
 });
 const totals = (entries: [string, EventTotals][]) => new Map(entries);
+const entry = (year: number, label: string, gross_cents: number, events_count: number | null) => ({
+  year,
+  label,
+  gross_cents,
+  events_count,
+  note: null,
+});
 
-describe("statistiche dei mercatini", () => {
+describe("statistiche", () => {
   it("totali per anno e complessivi, eventi dal più recente, quelli in programma esclusi", () => {
     const stats = buildStats(
       [
@@ -33,18 +40,13 @@ describe("statistiche dei mercatini", () => {
       ]),
       [],
     );
-    expect(stats.years.map((y) => [y.year, y.gross, y.net])).toEqual([
-      [2026, 42000, 7000],
-      [2025, 50000, 42000],
+    expect(stats.years.map((y) => [y.year, y.gross, y.net, y.eventsCount])).toEqual([
+      [2026, 42000, 7000, 2],
+      [2025, 50000, 42000, 2],
     ]);
     expect(stats.years[0].events.map((e) => [e.id, e.active])).toEqual([
       ["c", true],
       ["b", false],
-    ]);
-    // Evento senza vendite né spese: c'è, a zero
-    expect(stats.years[1].events.map((e) => [e.id, e.gross, e.net])).toEqual([
-      ["a", 50000, 42000],
-      ["e", 0, 0],
     ]);
     expect(stats.overall).toEqual({
       gross: 92000,
@@ -52,52 +54,59 @@ describe("statistiche dei mercatini", () => {
       eventsCount: 4,
       appEventsCount: 4,
       archiveGross: 0,
+      onlineGross: 0,
     });
   });
 
-  it("l'archivio si somma al lordo dell'anno ma non al netto, anche in anni senza mercatini in cassa", () => {
+  it("archivio (più voci per anno) e negozio online: solo nel lordo, mercatini contati dove indicati", () => {
     const stats = buildStats(
       [ev("a", "2026-11-10")],
       totals([["a", { income: 10000, spent: 2000, salesCount: 3 }]]),
       [
-        { year: 2024, gross_cents: 150000, note: null, events_count: 5 },
-        { year: 2026, gross_cents: 120000, note: "fino al 3 dicembre", events_count: null },
+        entry(2025, "Mercatini prima dell'app", 150000, 5),
+        entry(2025, "Conto vendita", 20000, null),
+        entry(2026, "Mercatini prima dell'app", 120000, 4),
+      ],
+      [
+        { year: 2026, grossCents: 30000, ordersCount: 6 },
+        { year: 2025, grossCents: 40000, ordersCount: 9 },
+        // Anno senza ordini: nessuna riga e nessun anno vuoto
+        { year: 2024, grossCents: 0, ordersCount: 0 },
       ],
     );
-    expect(
-      stats.years.map((y) => [
-        y.year,
-        y.gross,
-        y.net,
-        y.archive?.gross ?? null,
-        y.events.length,
-        y.eventsCount,
-      ]),
-    ).toEqual([
-      // Numero di mercatini d'archivio non indicato: contano solo quelli in cassa
-      [2026, 130000, 8000, 120000, 1, 1],
-      [2024, 150000, 0, 150000, 0, 5],
+    expect(stats.years.map((y) => [y.year, y.gross, y.net, y.eventsCount])).toEqual([
+      [2026, 160000, 8000, 5],
+      [2025, 210000, 0, 5],
     ]);
-    expect(stats.years[1].archive?.eventsCount).toBe(5);
-    expect(stats.years[0].archive?.note).toBe("fino al 3 dicembre");
+    expect(stats.years[1].extras.map((x) => [x.kind, x.label, x.gross, x.ordersCount])).toEqual([
+      ["archive", "Mercatini prima dell'app", 150000, null],
+      ["archive", "Conto vendita", 20000, null],
+      ["online", "Negozio online", 40000, 9],
+    ]);
     expect(stats.overall).toEqual({
-      gross: 280000,
+      gross: 370000,
       net: 8000,
-      eventsCount: 6,
+      eventsCount: 10,
       appEventsCount: 1,
-      archiveGross: 270000,
+      archiveGross: 290000,
+      onlineGross: 70000,
     });
   });
-});
 
-it("l'archivio si legge dal più recente, con il numero di mercatini", async () => {
-  const db = createTestDb();
-  db.raw.exec(
-    `INSERT INTO archive_totals (year, gross_cents, note, events_count, updated_at)
-     VALUES (2024, 100, NULL, 5, '2026-12-03'), (2025, 200, 'x', NULL, '2026-12-03')`,
-  );
-  expect((await listArchive(db)).map((r) => [r.year, r.gross_cents, r.events_count])).toEqual([
-    [2025, 200, null],
-    [2024, 100, 5],
-  ]);
+  it("la migrazione porta l'archivio annuale nelle voci, dal più recente", async () => {
+    const db = createTestDb();
+    db.raw.exec(
+      `INSERT INTO archive_entries (year, label, gross_cents, events_count, note, created_at)
+       VALUES (2024, 'Mercatini', 100, 5, NULL, '2026-12-03'),
+              (2025, 'Mercatini', 200, NULL, 'x', '2026-12-03'),
+              (2025, 'Conto vendita', 50, NULL, NULL, '2026-12-03')`,
+    );
+    expect(
+      (await listArchive(db)).map((r) => [r.year, r.label, r.gross_cents, r.events_count]),
+    ).toEqual([
+      [2025, "Mercatini", 200, null],
+      [2025, "Conto vendita", 50, null],
+      [2024, "Mercatini", 100, 5],
+    ]);
+  });
 });

@@ -576,6 +576,18 @@ Una pagina con i dati di tutti i mercatini, per vedere com'è andata negli anni.
 
 ---
 
+## Step 28 – Statistiche con negozio online, voci d'archivio e grafici ✅
+
+- [x] **Negozio online** nelle Statistiche: per ogni anno dal 2024 le vendite nette di WooCommerce (`reports/sales`, `net_sales`: dopo sconti e rimborsi, senza spedizioni) e il numero di ordini, nella riga "Negozio online". Una chiamata a WooCommerce per anno, con la copia su D1 (tabella `online_sales_years`) **rinnovata ogni settimana** dopo la risposta. Se manca un anno e WooCommerce non risponde, la pagina mostra quello che ha e un avviso
+- [x] **Archivio a voci** (tabella `archive_entries`, migrazione 0016, che prende i dati di `archive_totals` e la sostituisce): più voci per anno, per esempio "Mercatini prima dell'app" e "Conto vendita", ognuna con lordo, mercatini compresi e nota. Si inseriscono direttamente su D1
+- [x] Lordo dell'anno e complessivo = mercatini in cassa + archivio + negozio online. Il netto riguarda solo i mercatini in cassa: "—" negli anni (e nel totale) senza mercatini in cassa
+- [x] **Grafici** nella colonna destra, che dal Mac in su occupa tutto lo spazio rimasto (sul telefono tra i totali e gli anni): "Lordo per anno" a colonne impilate per provenienza (mercatini in cassa, archivio e conti vendita, negozio online) e "Mercatini per anno". In HTML, senza librerie; suggerimento al passaggio con il dettaglio. Colori verificati con il validatore della palette (contrasto, daltonismo)
+- [x] Verificato con screenshot a 390, 1024, 1440 e 1920 px
+- [x] Test: totali con archivio e negozio online, voci multiple per anno, lettura del report WooCommerce, copia settimanale, WooCommerce irraggiungibile
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

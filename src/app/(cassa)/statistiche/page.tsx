@@ -2,79 +2,139 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db/server";
+import { getWooEnv } from "@/lib/env";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
 import { formatEuro } from "@/lib/money";
-import { buildStats, listArchive, type StatsYear } from "@/lib/stats";
+import { getOnlineStats } from "@/lib/online-stats";
+import { buildStats, listArchive, type StatsExtra, type StatsYear } from "@/lib/stats";
 import { formatEventDateShort } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { StatsCharts, type ChartYear } from "./stats-charts";
 
 export const metadata: Metadata = { title: "Statistiche" };
 
 const euro = (cents: number) => formatEuro(cents).replace("-", "−");
 const markets = (n: number) => `${n} ${n === 1 ? "mercatino" : "mercatini"}`;
 
-/** Dati di tutti i mercatini: totale complessivo, totali per anno e singoli mercatini. */
+/**
+ * Dati di tutti i mercatini e del negozio online: totale complessivo, grafici, totali per anno
+ * con mercatini in cassa, archivio e negozio online.
+ */
 export default async function StatistichePage() {
   await connection();
   const db = getDb();
   await backfillEventsFromSales(db);
-  const [events, totals, archive] = await Promise.all([
+  const [events, totals, archive, online] = await Promise.all([
     listEvents(db),
     totalsByEvent(db),
     listArchive(db),
+    getOnlineStats(db, getWooEnv()).catch((e: Error) => ({ years: [], error: e.message })),
   ]);
-  const stats = buildStats(events, totals, archive);
+  const stats = buildStats(events, totals, archive, online.years);
   const { overall } = stats;
+  const archiveMarkets = overall.eventsCount - overall.appEventsCount;
+
+  const chartYears: ChartYear[] = stats.years.map((y) => {
+    const sum = (kind: StatsExtra["kind"]) =>
+      y.extras.filter((x) => x.kind === kind).reduce((s, x) => s + x.gross, 0);
+    return {
+      year: y.year,
+      cassa: y.events.reduce((s, e) => s + e.gross, 0),
+      archivio: sum("archive"),
+      online: sum("online"),
+      markets: y.eventsCount,
+    };
+  });
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex w-full flex-col gap-8">
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">Statistiche</h1>
-        <p className="text-sm text-muted-foreground">
-          Lordo: vendite valide dopo gli sconti, annullate escluse. Netto: lordo meno le spese
-          dell&apos;evento.
+        <p className="max-w-prose text-sm text-muted-foreground">
+          Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online le vendite
+          nette di WooCommerce (dopo sconti e rimborsi, senza spedizioni), aggiornate ogni
+          settimana. Netto: lordo meno le spese, solo per i mercatini in cassa.
         </p>
       </header>
 
-      <section aria-label="Totale complessivo" className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1 rounded-lg border border-linea bg-card px-4 py-3">
-          <span className="text-sm text-muted-foreground">Lordo complessivo</span>
-          <span className="text-2xl font-semibold tabular-nums">{euro(overall.gross)}</span>
-          <span className="text-xs text-muted-foreground">
-            {markets(overall.eventsCount)}
-            {overall.eventsCount !== overall.appEventsCount
-              ? ` (${overall.appEventsCount} in cassa, ${overall.eventsCount - overall.appEventsCount} d'archivio)`
-              : ""}
-            {overall.archiveGross > 0 ? ` · archivio ${euro(overall.archiveGross)}` : ""}
-          </span>
-        </div>
-        <div className="flex flex-col gap-1 rounded-lg border border-linea bg-card px-4 py-3">
-          <span className="text-sm text-muted-foreground">Netto complessivo (spese escluse)</span>
-          <span
-            className={cn("text-2xl font-semibold tabular-nums", overall.net < 0 && "text-mattone")}
-          >
-            {euro(overall.net)}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {overall.archiveGross > 0
-              ? "Solo mercatini in cassa: l'archivio non ha le spese"
-              : "Mercatini in cassa"}
-          </span>
-        </div>
-      </section>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,48rem)_minmax(20rem,1fr)] lg:items-start">
+        <section aria-label="Totale complessivo" className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1 rounded-lg border border-linea bg-card px-4 py-3">
+            <span className="text-sm text-muted-foreground">Lordo complessivo</span>
+            <span className="text-2xl font-semibold tabular-nums">{euro(overall.gross)}</span>
+            <span className="text-xs text-muted-foreground">
+              {markets(overall.eventsCount)}
+              {archiveMarkets > 0
+                ? ` (${overall.appEventsCount} in cassa, ${archiveMarkets} d'archivio)`
+                : ""}
+              {overall.onlineGross > 0 ? ` · online ${euro(overall.onlineGross)}` : ""}
+            </span>
+          </div>
+          <div className="flex flex-col gap-1 rounded-lg border border-linea bg-card px-4 py-3">
+            <span className="text-sm text-muted-foreground">Netto complessivo (spese escluse)</span>
+            {overall.appEventsCount > 0 ? (
+              <>
+                <span
+                  className={cn(
+                    "text-2xl font-semibold tabular-nums",
+                    overall.net < 0 && "text-mattone",
+                  )}
+                >
+                  {euro(overall.net)}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  Solo mercatini in cassa: archivio e negozio online non hanno le spese
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="text-2xl font-semibold text-muted-foreground">—</span>
+                <span className="text-xs text-muted-foreground">
+                  Comparirà con il primo mercatino registrato in cassa
+                </span>
+              </>
+            )}
+          </div>
+        </section>
 
-      {stats.years.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Ancora nessun dato: compariranno qui i mercatini con le loro vendite.
-        </p>
-      ) : (
-        stats.years.map((y) => <YearSection key={y.year} y={y} />)
-      )}
+        {/* Dal Mac in su: tutta la colonna destra, ferma mentre si scorrono gli anni */}
+        <aside
+          aria-label="Grafici"
+          className="lg:sticky lg:top-16 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        >
+          <StatsCharts years={chartYears} />
+        </aside>
+
+        <div className="flex flex-col gap-8 lg:col-start-1">
+          {online.error ? (
+            <p role="alert" className="rounded-md bg-ambra-chiara px-4 py-3 text-sm">
+              Negozio online non disponibile adesso: {online.error}
+            </p>
+          ) : null}
+          {stats.years.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Ancora nessun dato: compariranno qui i mercatini con le loro vendite.
+            </p>
+          ) : (
+            stats.years.map((y) => <YearSection key={y.year} y={y} />)
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
+function extraDetail(x: StatsExtra): string | null {
+  const parts = [
+    x.eventsCount !== null ? markets(x.eventsCount) : null,
+    x.ordersCount !== null ? `${x.ordersCount} ${x.ordersCount === 1 ? "ordine" : "ordini"}` : null,
+    x.note,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
 function YearSection({ y }: { y: StatsYear }) {
+  const hasExtras = y.extras.length > 0;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
@@ -91,8 +151,17 @@ function YearSection({ y }: { y: StatsYear }) {
           </span>
           <span>
             <span className="text-muted-foreground">Netto </span>
-            <span className={cn("font-semibold", y.net < 0 && "text-mattone")}>{euro(y.net)}</span>
-            {y.archive ? <span className="text-muted-foreground">*</span> : null}
+            {y.events.length > 0 ? (
+              <>
+                <span className={cn("font-semibold", y.net < 0 && "text-mattone")}>
+                  {euro(y.net)}
+                </span>
+                {hasExtras ? <span className="text-muted-foreground">*</span> : null}
+              </>
+            ) : (
+              // Nessun mercatino in cassa: il netto non è noto
+              <span className="text-muted-foreground">—</span>
+            )}
           </span>
         </p>
       </div>
@@ -101,7 +170,7 @@ function YearSection({ y }: { y: StatsYear }) {
           <thead>
             <tr className="border-b border-linea text-left text-xs text-muted-foreground">
               <th scope="col" className="py-2 pl-4 font-normal">
-                Mercatino
+                Voce
               </th>
               <th scope="col" className="w-24 py-2 text-right font-normal sm:w-28">
                 Lordo
@@ -139,32 +208,27 @@ function YearSection({ y }: { y: StatsYear }) {
                 </td>
               </tr>
             ))}
-            {y.archive ? (
-              <tr>
-                <td className="py-2.5 pl-4">
-                  <span className="font-medium">Archivio (prima dell&apos;app)</span>
-                  {y.archive.note || y.archive.eventsCount !== null ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {[
-                        y.archive.eventsCount !== null ? markets(y.archive.eventsCount) : null,
-                        y.archive.note,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </span>
-                  ) : null}
-                </td>
-                <td className="py-2.5 text-right tabular-nums">{euro(y.archive.gross)}</td>
-                <td className="py-2.5 pr-4 text-right text-muted-foreground">—</td>
-              </tr>
-            ) : null}
+            {y.extras.map((x, i) => {
+              const detail = extraDetail(x);
+              return (
+                <tr key={`${x.kind}-${i}`}>
+                  <td className="py-2.5 pl-4">
+                    <span className="font-medium">{x.label}</span>
+                    {detail ? (
+                      <span className="block text-xs text-muted-foreground">{detail}</span>
+                    ) : null}
+                  </td>
+                  <td className="py-2.5 text-right tabular-nums">{euro(x.gross)}</td>
+                  <td className="py-2.5 pr-4 text-right text-muted-foreground">—</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-      {y.archive ? (
+      {hasExtras && y.events.length > 0 ? (
         <p className="text-xs text-muted-foreground">
-          * Il netto comprende solo i mercatini in cassa: per l&apos;archivio c&apos;è solo il
-          lordo.
+          * Il netto comprende solo i mercatini in cassa: per le altre voci c&apos;è solo il lordo.
         </p>
       ) : null}
     </section>

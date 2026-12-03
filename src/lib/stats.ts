@@ -2,20 +2,31 @@ import type { D1Database } from "./db/d1";
 import type { EventRow, EventTotals } from "./events-repo";
 
 /**
- * Statistiche dei mercatini: totale complessivo e totali per anno, con i singoli mercatini.
- * Stesse definizioni del riepilogo evento: lordo = vendite valide dopo gli sconti (annullate
- * escluse), netto = lordo − spese. L'archivio di prima dell'app ha solo il lordo e si
- * inserisce direttamente su D1 (tabella archive_totals): nella pagina non c'è un modulo.
+ * Statistiche: totale complessivo e totali per anno, con i mercatini registrati in cassa,
+ * le voci d'archivio (mercatini di prima dell'app, conti vendita, ...) e il negozio online.
+ * Mercatini in cassa: lordo = vendite valide dopo gli sconti (annullate escluse),
+ * netto = lordo − spese, come nel riepilogo evento. Archivio e negozio online hanno solo il
+ * lordo: il netto comprende solo i mercatini in cassa.
+ * L'archivio si inserisce direttamente su D1 (tabella archive_entries): nella pagina non c'è
+ * un modulo.
  */
 
-export interface ArchiveRow {
+export interface ArchiveEntryRow {
+  id: number;
   year: number;
+  label: string;
   gross_cents: number;
-  note: string | null;
-  /** Mercatini fatti nell'anno prima dell'app; null = non noto */
+  /** Mercatini compresi nella voce; null = nessuno (es. conto vendita) */
   events_count: number | null;
-  updated_at: string;
-  updated_by: number | null;
+  note: string | null;
+  created_at: string;
+}
+
+/** Negozio online: vendite nette WooCommerce dell'anno (dopo sconti e rimborsi, senza spedizioni). */
+export interface OnlineYear {
+  year: number;
+  grossCents: number;
+  ordersCount: number;
 }
 
 export interface StatsEvent {
@@ -29,18 +40,30 @@ export interface StatsEvent {
   net: number;
 }
 
+/** Voce dell'anno con solo il lordo: archivio o negozio online. */
+export interface StatsExtra {
+  kind: "archive" | "online";
+  label: string;
+  gross: number;
+  /** Mercatini compresi (archivio); null = nessuno */
+  eventsCount: number | null;
+  /** Ordini (negozio online) */
+  ordersCount: number | null;
+  note: string | null;
+}
+
 export interface StatsYear {
   year: number;
-  /** Mercatini dell'app più archivio */
+  /** Tutto: mercatini in cassa, archivio e negozio online */
   gross: number;
-  /** Solo mercatini dell'app (l'archivio non ha il netto) */
+  /** Solo mercatini in cassa */
   net: number;
   /** Mercatini dell'anno: in cassa più quelli d'archivio */
   eventsCount: number;
-  /** Lordo d'archivio dell'anno; null se non c'è */
-  archive: { gross: number; note: string | null; eventsCount: number | null } | null;
   /** Dal più recente */
   events: StatsEvent[];
+  /** Archivio, poi negozio online */
+  extras: StatsExtra[];
 }
 
 export interface Stats {
@@ -51,8 +74,10 @@ export interface Stats {
     eventsCount: number;
     /** Mercatini registrati in cassa */
     appEventsCount: number;
-    /** Lordo d'archivio compreso nel totale (il netto non lo comprende) */
+    /** Lordo d'archivio compreso nel totale */
     archiveGross: number;
+    /** Lordo del negozio online compreso nel totale */
+    onlineGross: number;
   };
   /** Dal più recente */
   years: StatsYear[];
@@ -64,15 +89,17 @@ const yearOf = (isoDate: string) => Number(isoDate.slice(0, 4));
 export function buildStats(
   events: readonly EventRow[],
   totals: ReadonlyMap<string, EventTotals>,
-  archive: readonly (Pick<ArchiveRow, "year" | "gross_cents" | "note"> & {
-    events_count?: number | null;
-  })[],
+  archive: readonly Pick<
+    ArchiveEntryRow,
+    "year" | "label" | "gross_cents" | "events_count" | "note"
+  >[],
+  online: readonly OnlineYear[] = [],
 ): Stats {
   const years = new Map<number, StatsYear>();
   const yearEntry = (year: number) => {
     let y = years.get(year);
     if (!y) {
-      y = { year, gross: 0, net: 0, eventsCount: 0, archive: null, events: [] };
+      y = { year, gross: 0, net: 0, eventsCount: 0, events: [], extras: [] };
       years.set(year, y);
     }
     return y;
@@ -99,29 +126,55 @@ export function buildStats(
   }
   for (const a of archive) {
     const y = yearEntry(a.year);
-    const count = a.events_count ?? null;
-    y.archive = { gross: a.gross_cents, note: a.note, eventsCount: count };
+    y.extras.push({
+      kind: "archive",
+      label: a.label,
+      gross: a.gross_cents,
+      eventsCount: a.events_count,
+      ordersCount: null,
+      note: a.note,
+    });
     y.gross += a.gross_cents;
-    y.eventsCount += count ?? 0;
+    y.eventsCount += a.events_count ?? 0;
+  }
+  for (const o of online) {
+    // Anni senza ordini online: nessuna riga
+    if (o.ordersCount === 0 && o.grossCents === 0) continue;
+    const y = yearEntry(o.year);
+    y.extras.push({
+      kind: "online",
+      label: "Negozio online",
+      gross: o.grossCents,
+      eventsCount: null,
+      ordersCount: o.ordersCount,
+      note: null,
+    });
+    y.gross += o.grossCents;
   }
 
   const list = [...years.values()].sort((a, b) => b.year - a.year);
   for (const y of list) y.events.sort((a, b) => b.date.localeCompare(a.date));
+  const sumExtras = (kind: StatsExtra["kind"]) =>
+    list.reduce(
+      (s, y) => s + y.extras.filter((x) => x.kind === kind).reduce((t, x) => t + x.gross, 0),
+      0,
+    );
   return {
     overall: {
       gross: list.reduce((s, y) => s + y.gross, 0),
       net: list.reduce((s, y) => s + y.net, 0),
       eventsCount: list.reduce((s, y) => s + y.eventsCount, 0),
       appEventsCount: list.reduce((s, y) => s + y.events.length, 0),
-      archiveGross: archive.reduce((s, a) => s + a.gross_cents, 0),
+      archiveGross: sumExtras("archive"),
+      onlineGross: sumExtras("online"),
     },
     years: list,
   };
 }
 
-export async function listArchive(db: D1Database): Promise<ArchiveRow[]> {
+export async function listArchive(db: D1Database): Promise<ArchiveEntryRow[]> {
   const { results } = await db
-    .prepare("SELECT * FROM archive_totals ORDER BY year DESC")
-    .all<ArchiveRow>();
+    .prepare("SELECT * FROM archive_entries ORDER BY year DESC, id")
+    .all<ArchiveEntryRow>();
   return results;
 }
