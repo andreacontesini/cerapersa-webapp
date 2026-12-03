@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
 import type { WooEnv } from "./env";
-import { getOnlineStats, ONLINE_STATS_TTL_MS, onlineYears, parseSalesReport } from "./online-stats";
+import {
+  getOnlineStats,
+  ONLINE_STATS_TTL_MS,
+  onlineYears,
+  orderNetCents,
+  parseOrder,
+  refreshOnlineStats,
+  type WooOrderSummary,
+} from "./online-stats";
 
 const env: WooEnv = {
   WOO_BASE_URL: "https://shop.test",
@@ -11,18 +19,31 @@ const env: WooEnv = {
   WOO_WRITE_ALLOWLIST: [],
 };
 
-/** WooCommerce finto: reports/sales con le vendite nette per anno. */
-function fakeReports(byYear: Record<number, [string, number]>) {
-  const calls: string[] = [];
+const order = (over: Partial<WooOrderSummary> = {}): WooOrderSummary => ({
+  id: 1,
+  number: "100",
+  status: "completed",
+  date_created: "2025-03-10T10:00:00",
+  total: "30.00",
+  shipping_total: "5.00",
+  total_tax: "0.00",
+  refunds: [],
+  billing: { first_name: "Anna", last_name: "Bianchi" },
+  ...over,
+});
+
+/** WooCommerce finto: ordini per anno (dal parametro "after"); registra le richieste. */
+function fakeOrders(byYear: Record<number, WooOrderSummary[]>) {
+  const calls: URL[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: URL | string) => {
       const u = new URL(String(url));
-      calls.push(`${u.pathname} ${u.searchParams.get("date_min")}`);
-      const year = Number(u.searchParams.get("date_min")?.slice(0, 4));
-      const [net, orders] = byYear[year] ?? ["0.00", 0];
-      return new Response(JSON.stringify([{ net_sales: net, total_orders: orders }]), {
+      calls.push(u);
+      const year = Number(u.searchParams.get("after")?.slice(0, 4));
+      return new Response(JSON.stringify(byYear[year] ?? []), {
         status: 200,
+        headers: { "x-wp-totalpages": "1" },
       });
     }),
   );
@@ -36,60 +57,63 @@ describe("negozio online nelle statistiche", () => {
     expect(onlineYears("2026-12-03")).toEqual([2026, 2025, 2024]);
   });
 
-  it("legge le vendite nette e il numero di ordini", () => {
-    expect(parseSalesReport(2025, [{ net_sales: "949.98", total_orders: 23 }])).toEqual({
-      year: 2025,
-      grossCents: 94998,
-      ordersCount: 23,
+  it("netto dell'ordine come WooCommerce: totale − spedizione − tasse − rimborsi", () => {
+    const o = parseOrder(order({ refunds: [{ total: "-10.50" }] }));
+    expect(o).toMatchObject({
+      number: "100",
+      totalCents: 3000,
+      shippingCents: 500,
+      refundedCents: 1050,
+      customer: "Anna Bianchi",
     });
-    expect(parseSalesReport(2023, [])).toEqual({ year: 2023, grossCents: 0, ordersCount: 0 });
+    expect(orderNetCents(o)).toBe(1450);
+    expect(parseOrder(order({ billing: { first_name: " ", last_name: "" } })).customer).toBeNull();
   });
 
-  it("senza copia chiede a WooCommerce; poi usa la copia e la rinnova dopo una settimana", async () => {
+  it("chiede solo gli ordini pagati, per anno, e salva elenco e totali", async () => {
     const db = createTestDb();
-    const calls = fakeReports({ 2024: ["10.00", 1], 2025: ["20.50", 2], 2026: ["5.00", 1] });
-    const now = 1_000_000;
-    const first = await getOnlineStats(db, env, { today: "2026-12-03", now });
-    expect(first.error).toBeNull();
-    expect(first.years).toEqual([
-      { year: 2026, grossCents: 500, ordersCount: 1 },
-      { year: 2025, grossCents: 2050, ordersCount: 2 },
-      { year: 2024, grossCents: 1000, ordersCount: 1 },
+    const calls = fakeOrders({
+      2025: [
+        order({ id: 1, number: "101", date_created: "2025-02-01T09:00:00" }),
+        order({
+          id: 2,
+          number: "102",
+          date_created: "2025-05-01T09:00:00",
+          shipping_total: "0.00",
+        }),
+      ],
+      2026: [order({ id: 3, number: "200", date_created: "2026-01-05T09:00:00" })],
+    });
+    const years = await refreshOnlineStats(db, env, [2026, 2025, 2024], 1000);
+    expect(years).toEqual([
+      { year: 2026, grossCents: 2500, ordersCount: 1 },
+      { year: 2025, grossCents: 5500, ordersCount: 2 },
+      { year: 2024, grossCents: 0, ordersCount: 0 },
     ]);
-    expect(calls).toHaveLength(3);
+    expect(calls[0].searchParams.get("status")).toBe("processing,completed,on-hold,refunded");
 
-    // Entro la settimana: solo la copia, nessuna chiamata
-    const background = vi.fn();
-    const again = await getOnlineStats(db, env, {
-      today: "2026-12-03",
-      now: now + ONLINE_STATS_TTL_MS - 1,
-      background,
-    });
-    expect(again.years).toEqual(first.years);
-    expect(calls).toHaveLength(3);
-    expect(background).not.toHaveBeenCalled();
+    const stats = await getOnlineStats(db, { today: "2026-12-03", now: 1000 });
+    expect(stats.needsRefresh).toBe(false);
+    expect(stats.fetchedAt).toBe(1000);
+    expect(stats.orders[2025].map((o) => o.number)).toEqual(["102", "101"]);
 
-    // Dopo una settimana: la copia si mostra e si rinnova dopo la risposta
-    await getOnlineStats(db, env, {
-      today: "2026-12-03",
-      now: now + ONLINE_STATS_TTL_MS + 1,
-      background,
-    });
-    expect(background).toHaveBeenCalledTimes(1);
+    // Un ordine sparito (annullato) non resta nella copia al rinnovo
+    fakeOrders({ 2025: [order({ id: 2, number: "102" })] });
+    await refreshOnlineStats(db, env, [2025], 2000);
+    expect(
+      (await getOnlineStats(db, { today: "2025-12-01", now: 2000 })).orders[2025],
+    ).toHaveLength(1);
   });
 
-  it("anno nuovo senza copia e WooCommerce irraggiungibile: mostra quello che c'è e l'errore", async () => {
+  it("chiede il rinnovo senza copia, con un anno mancante o dopo una settimana", async () => {
     const db = createTestDb();
-    fakeReports({ 2025: ["20.00", 2] });
-    await getOnlineStats(db, env, { today: "2025-06-01", now: 1 });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new TypeError("rete assente");
-      }),
-    );
-    const res = await getOnlineStats(db, env, { today: "2026-01-02", now: 2 });
-    expect(res.error).not.toBeNull();
-    expect(res.years.map((y) => y.year)).toEqual([2025, 2024]);
+    expect((await getOnlineStats(db, { today: "2026-12-03", now: 1 })).needsRefresh).toBe(true);
+    fakeOrders({});
+    await refreshOnlineStats(db, env, [2026, 2025, 2024], 1000);
+    const at = (now: number, today = "2026-12-03") => getOnlineStats(db, { today, now });
+    expect((await at(1000 + ONLINE_STATS_TTL_MS - 1)).needsRefresh).toBe(false);
+    expect((await at(1000 + ONLINE_STATS_TTL_MS + 1)).needsRefresh).toBe(true);
+    // Anno nuovo: manca la copia del 2027
+    expect((await at(2000, "2027-01-02")).needsRefresh).toBe(true);
   });
 });

@@ -13,6 +13,8 @@ export const EXPECTED_MS = {
   deleteEvent: 2000,
   expense: 1500,
   alert: 1500,
+  /** Ordini di tutti gli anni da WooCommerce (Statistiche) */
+  onlineStats: 4000,
 } as const;
 
 const seconds = (ms: number) =>

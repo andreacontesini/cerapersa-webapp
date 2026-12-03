@@ -588,6 +588,17 @@ Una pagina con i dati di tutti i mercatini, per vedere com'è andata negli anni.
 
 ---
 
+## Step 29 – Ordini del negozio online e avviso di aggiornamento ✅
+
+- [x] Il negozio online si calcola dall'**elenco degli ordini** (non più da `reports/sales`): ordini in lavorazione, completati, in sospeso e rimborsati; per ciascuno totale − spedizione − tasse − rimborsi. La somma coincide con le vendite nette di WooCommerce (verificato anno per anno sul negozio vero)
+- [x] Copia su D1 nella tabella `online_shop_orders` (migrazione 0017; il nome `online_orders` è già degli ordini gestiti durante gli eventi). La migrazione svuota i totali salvati prima, così al primo accesso si rileggono con gli ordini
+- [x] La pagina non aspetta più WooCommerce: mostra la copia e, se manca o ha più di una settimana, la rinnova dal browser con l'avviso **"Recupero gli ordini da WooCommerce"** (tempo trascorso e stima) e una riga di stato ("aggiornato il … · si aggiorna da solo ogni settimana") con **Aggiorna ora**. Se WooCommerce non risponde: messaggio, "Riprova" e voce nel registro
+- [x] Riga "Negozio online" a **tendina**: elenco degli ordini dell'anno, dal più recente, con numero, cliente, data, stato se non completato, spedizione o rimborso e totale pagato
+- [x] Test: netto dell'ordine, filtro sugli stati, copia per anno (gli ordini spariti escono), quando serve il rinnovo
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

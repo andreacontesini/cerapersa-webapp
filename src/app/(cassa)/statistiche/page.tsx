@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db/server";
-import { getWooEnv } from "@/lib/env";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
 import { formatEuro } from "@/lib/money";
-import { getOnlineStats } from "@/lib/online-stats";
+import { getOnlineStats, type OnlineOrder } from "@/lib/online-stats";
 import { buildStats, listArchive, type StatsExtra, type StatsYear } from "@/lib/stats";
-import { formatEventDateShort } from "@/lib/time";
+import { formatEventDateShort, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { OnlineOrdersRow, type OrderView } from "./online-orders-row";
+import { OnlineRefresh } from "./online-refresh";
 import { StatsCharts, type ChartYear } from "./stats-charts";
 
 export const metadata: Metadata = { title: "Statistiche" };
@@ -28,11 +29,15 @@ export default async function StatistichePage() {
     listEvents(db),
     totalsByEvent(db),
     listArchive(db),
-    getOnlineStats(db, getWooEnv()).catch((e: Error) => ({ years: [], error: e.message })),
+    getOnlineStats(db),
   ]);
   const stats = buildStats(events, totals, archive, online.years);
   const { overall } = stats;
   const archiveMarkets = overall.eventsCount - overall.appEventsCount;
+  const updatedText =
+    online.fetchedAt !== null
+      ? `${formatEventDateShort(new Date(online.fetchedAt).toISOString().slice(0, 10))} alle ${formatTime(new Date(online.fetchedAt))}`
+      : null;
 
   const chartYears: ChartYear[] = stats.years.map((y) => {
     const sum = (kind: StatsExtra["kind"]) =>
@@ -106,17 +111,15 @@ export default async function StatistichePage() {
         </aside>
 
         <div className="flex flex-col gap-8 lg:col-start-1">
-          {online.error ? (
-            <p role="alert" className="rounded-md bg-ambra-chiara px-4 py-3 text-sm">
-              Negozio online non disponibile adesso: {online.error}
-            </p>
-          ) : null}
+          <OnlineRefresh needsRefresh={online.needsRefresh} updatedText={updatedText} />
           {stats.years.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               Ancora nessun dato: compariranno qui i mercatini con le loro vendite.
             </p>
           ) : (
-            stats.years.map((y) => <YearSection key={y.year} y={y} />)
+            stats.years.map((y) => (
+              <YearSection key={y.year} y={y} orders={online.orders[y.year] ?? []} />
+            ))
           )}
         </div>
       </div>
@@ -133,7 +136,25 @@ function extraDetail(x: StatsExtra): string | null {
   return parts.length ? parts.join(" · ") : null;
 }
 
-function YearSection({ y }: { y: StatsYear }) {
+const STATUS_LABEL: Record<string, string> = {
+  processing: "in lavorazione",
+  "on-hold": "in sospeso",
+  refunded: "rimborsato",
+};
+
+const toOrderView = (o: OnlineOrder): OrderView => ({
+  id: o.id,
+  number: o.number,
+  date: formatEventDateShort(o.createdAt.slice(0, 10)),
+  customer: o.customer,
+  totalCents: o.totalCents,
+  shippingCents: o.shippingCents,
+  refundedCents: o.refundedCents,
+  // Rimborsato: basta l'importo rimborsato, già mostrato nella riga
+  status: o.status === "refunded" && o.refundedCents > 0 ? null : (STATUS_LABEL[o.status] ?? null),
+});
+
+function YearSection({ y, orders }: { y: StatsYear; orders: OnlineOrder[] }) {
   const hasExtras = y.extras.length > 0;
   return (
     <section className="flex flex-col gap-3">
@@ -210,6 +231,17 @@ function YearSection({ y }: { y: StatsYear }) {
             ))}
             {y.extras.map((x, i) => {
               const detail = extraDetail(x);
+              if (x.kind === "online") {
+                return (
+                  <OnlineOrdersRow
+                    key={`${x.kind}-${i}`}
+                    label={x.label}
+                    detail={detail}
+                    grossText={euro(x.gross)}
+                    orders={orders.map(toOrderView)}
+                  />
+                );
+              }
               return (
                 <tr key={`${x.kind}-${i}`}>
                   <td className="py-2.5 pl-4">

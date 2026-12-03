@@ -1,46 +1,106 @@
-import "server-only";
-import { runInBackground } from "./background";
 import type { D1Database } from "./db/d1";
 import type { WooEnv } from "./env";
 import { priceToCents } from "./money";
 import type { OnlineYear } from "./stats";
 import { isoDateInRome } from "./time";
-import { wooRequest } from "./woo/client";
+import { wooGetAll } from "./woo/client";
 
-/** Primo anno del negozio online: da qui si chiedono i totali a WooCommerce. */
+/** Primo anno del negozio online: da qui si chiedono gli ordini a WooCommerce. */
 export const ONLINE_FIRST_YEAR = 2024;
-/** La copia su D1 si rinnova ogni settimana (una chiamata a WooCommerce per anno). */
+/** La copia su D1 si rinnova ogni settimana (o a richiesta dalla pagina). */
 export const ONLINE_STATS_TTL_MS = 7 * 24 * 60 * 60_000;
+/** Ordini pagati: gli stessi che WooCommerce conta nelle vendite nette. */
+export const ONLINE_ORDER_STATUSES = ["processing", "completed", "on-hold", "refunded"];
 
-/** Risposta di reports/sales (una riga per il periodo chiesto). */
-interface WooSalesReport {
-  net_sales: string;
-  total_orders: number;
+const ORDER_FIELDS = [
+  "id",
+  "number",
+  "status",
+  "date_created",
+  "total",
+  "shipping_total",
+  "total_tax",
+  "refunds",
+  "billing.first_name",
+  "billing.last_name",
+].join(",");
+
+/** Ordine come arriva da WooCommerce (solo i campi chiesti). */
+export interface WooOrderSummary {
+  id: number;
+  number: string;
+  status: string;
+  date_created: string;
+  total: string;
+  shipping_total: string;
+  total_tax: string;
+  refunds?: { total: string }[];
+  billing?: { first_name?: string; last_name?: string };
 }
 
-/**
- * Vendite dell'anno sul negozio: "net_sales" di WooCommerce, cioè prodotti venduti dopo
- * sconti e rimborsi, senza spedizioni e tasse. Ordini in lavorazione, completati e in sospeso.
- */
-export function parseSalesReport(
-  year: number,
-  data: WooSalesReport[] | WooSalesReport,
-): OnlineYear {
-  const row = Array.isArray(data) ? data[0] : data;
+export interface OnlineOrder {
+  id: number;
+  number: string;
+  /** Data dell'ordine, ora del negozio ("2025-12-23T14:58:17") */
+  createdAt: string;
+  status: string;
+  /** Pagato dal cliente, spedizione compresa */
+  totalCents: number;
+  shippingCents: number;
+  taxCents: number;
+  /** Rimborsato (positivo) */
+  refundedCents: number;
+  customer: string | null;
+}
+
+const cents = (v: string | undefined) => priceToCents(String(v ?? "0")) ?? 0;
+
+export function parseOrder(o: WooOrderSummary): OnlineOrder {
+  const name = [o.billing?.first_name, o.billing?.last_name]
+    .map((s) => (s ?? "").trim())
+    .filter(Boolean)
+    .join(" ");
   return {
-    year,
-    grossCents: priceToCents(String(row?.net_sales ?? "0")) ?? 0,
-    ordersCount: Number(row?.total_orders ?? 0) || 0,
+    id: o.id,
+    number: String(o.number),
+    createdAt: o.date_created,
+    status: o.status,
+    totalCents: cents(o.total),
+    shippingCents: cents(o.shipping_total),
+    taxCents: cents(o.total_tax),
+    refundedCents: Math.abs((o.refunds ?? []).reduce((s, r) => s + cents(r.total), 0)),
+    customer: name || null,
   };
 }
 
-async function fetchOnlineYear(year: number, env: WooEnv): Promise<OnlineYear> {
-  const { data } = await wooRequest<WooSalesReport[]>(
-    "reports/sales",
-    { query: { date_min: `${year}-01-01`, date_max: `${year}-12-31` } },
+/**
+ * Vendite nette dell'ordine, come le conta WooCommerce: prodotti dopo sconti e rimborsi,
+ * senza spedizione e tasse. La somma sull'anno dà il totale della riga "Negozio online".
+ */
+export const orderNetCents = (o: OnlineOrder) =>
+  o.totalCents - o.shippingCents - o.taxCents - o.refundedCents;
+
+/** Totale dell'anno a partire dagli ordini. */
+export function yearFromOrders(year: number, orders: readonly OnlineOrder[]): OnlineYear {
+  return {
+    year,
+    grossCents: orders.reduce((s, o) => s + orderNetCents(o), 0),
+    ordersCount: orders.length,
+  };
+}
+
+async function fetchYearOrders(year: number, env: WooEnv): Promise<OnlineOrder[]> {
+  const raw = await wooGetAll<WooOrderSummary>(
+    "orders",
+    {
+      after: `${year}-01-01T00:00:00`,
+      before: `${year + 1}-01-01T00:00:00`,
+      status: ONLINE_ORDER_STATUSES.join(","),
+      _fields: ORDER_FIELDS,
+    },
     env,
   );
-  return parseSalesReport(year, data);
+  return raw.map(parseOrder);
 }
 
 /** Anni da chiedere: dal primo anno del negozio a quello in corso (ora italiana). */
@@ -51,30 +111,39 @@ export function onlineYears(today: string = isoDateInRome()): number[] {
   return out;
 }
 
-interface CacheRow {
-  year: number;
-  net_sales_cents: number;
-  orders_count: number;
-  fetched_at: number;
-}
-
-async function readCache(db: D1Database): Promise<CacheRow[]> {
-  const { results } = await db
-    .prepare("SELECT year, net_sales_cents, orders_count, fetched_at FROM online_sales_years")
-    .all<CacheRow>();
-  return results;
-}
-
-/** Rilegge da WooCommerce tutti gli anni e aggiorna la copia. */
+/** Rilegge da WooCommerce gli ordini di tutti gli anni e sostituisce la copia su D1. */
 export async function refreshOnlineStats(
   db: D1Database,
   env: WooEnv,
   years: number[] = onlineYears(),
   now: number = Date.now(),
 ): Promise<OnlineYear[]> {
-  const rows = await Promise.all(years.map((y) => fetchOnlineYear(y, env)));
-  await db.batch(
-    rows.map((r) =>
+  const perYear = await Promise.all(years.map((y) => fetchYearOrders(y, env)));
+  const stmts = years.flatMap((year, i) => {
+    const orders = perYear[i];
+    const total = yearFromOrders(year, orders);
+    return [
+      db.prepare("DELETE FROM online_shop_orders WHERE year = ?").bind(year),
+      ...orders.map((o) =>
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO online_shop_orders (id, year, number, created_at, status, total_cents,
+               shipping_cents, tax_cents, refunded_cents, customer)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            o.id,
+            year,
+            o.number,
+            o.createdAt,
+            o.status,
+            o.totalCents,
+            o.shippingCents,
+            o.taxCents,
+            o.refundedCents,
+            o.customer,
+          ),
+      ),
       db
         .prepare(
           `INSERT INTO online_sales_years (year, net_sales_cents, orders_count, fetched_at)
@@ -82,51 +151,85 @@ export async function refreshOnlineStats(
            ON CONFLICT(year) DO UPDATE SET net_sales_cents = excluded.net_sales_cents,
              orders_count = excluded.orders_count, fetched_at = excluded.fetched_at`,
         )
-        .bind(r.year, r.grossCents, r.ordersCount, now),
-    ),
-  );
-  return rows;
+        .bind(year, total.grossCents, total.ordersCount, now),
+    ];
+  });
+  await db.batch(stmts);
+  return perYear.map((orders, i) => yearFromOrders(years[i], orders));
 }
 
 export interface OnlineStats {
   years: OnlineYear[];
-  /** WooCommerce non ha risposto e manca la copia di qualche anno */
-  error: string | null;
+  /** Ordini per anno, dal più recente */
+  orders: Record<number, OnlineOrder[]>;
+  /** Aggiornamento più vecchio tra gli anni (ms); null se non c'è ancora una copia */
+  fetchedAt: number | null;
+  /** Manca un anno o la copia ha più di una settimana: la pagina la rinnova mostrando l'avviso */
+  needsRefresh: boolean;
+}
+
+interface YearRow {
+  year: number;
+  net_sales_cents: number;
+  orders_count: number;
+  fetched_at: number;
+}
+interface OrderRow {
+  id: number;
+  year: number;
+  number: string;
+  created_at: string;
+  status: string;
+  total_cents: number;
+  shipping_cents: number;
+  tax_cents: number;
+  refunded_cents: number;
+  customer: string | null;
 }
 
 /**
- * Totali del negozio online per le Statistiche: dalla copia su D1. Se è vecchia si mostra
- * comunque e si rinnova dopo la risposta; se manca un anno si chiede subito a WooCommerce.
+ * Negozio online per le Statistiche, solo dalla copia su D1: la pagina non aspetta mai
+ * WooCommerce. Se la copia manca o è vecchia, needsRefresh chiede alla pagina di rinnovarla.
  */
 export async function getOnlineStats(
   db: D1Database,
-  env: WooEnv,
-  opts: { today?: string; now?: number; background?: typeof runInBackground } = {},
+  opts: { today?: string; now?: number } = {},
 ): Promise<OnlineStats> {
   const years = onlineYears(opts.today);
   const now = opts.now ?? Date.now();
-  const cached = await readCache(db);
-  const byYear = new Map(cached.map((c) => [c.year, c]));
-  const fromCache = (): OnlineYear[] =>
-    years
-      .filter((y) => byYear.has(y))
-      .map((y) => {
-        const c = byYear.get(y)!;
-        return { year: y, grossCents: c.net_sales_cents, ordersCount: c.orders_count };
-      });
-
-  if (years.every((y) => byYear.has(y))) {
-    const stale = years.some((y) => now - byYear.get(y)!.fetched_at > ONLINE_STATS_TTL_MS);
-    if (stale) {
-      (opts.background ?? runInBackground)("Aggiornamento statistiche online", () =>
-        refreshOnlineStats(db, env, years, now),
-      );
-    }
-    return { years: fromCache(), error: null };
+  const [{ results: yearRows }, { results: orderRows }] = await Promise.all([
+    db
+      .prepare("SELECT year, net_sales_cents, orders_count, fetched_at FROM online_sales_years")
+      .all<YearRow>(),
+    db.prepare("SELECT * FROM online_shop_orders ORDER BY created_at DESC").all<OrderRow>(),
+  ]);
+  const byYear = new Map(yearRows.map((r) => [r.year, r]));
+  const present = years.filter((y) => byYear.has(y));
+  const orders: Record<number, OnlineOrder[]> = {};
+  for (const r of orderRows) {
+    (orders[r.year] ??= []).push({
+      id: r.id,
+      number: r.number,
+      createdAt: r.created_at,
+      status: r.status,
+      totalCents: r.total_cents,
+      shippingCents: r.shipping_cents,
+      taxCents: r.tax_cents,
+      refundedCents: r.refunded_cents,
+      customer: r.customer,
+    });
   }
-  try {
-    return { years: await refreshOnlineStats(db, env, years, now), error: null };
-  } catch (e) {
-    return { years: fromCache(), error: (e as Error).message };
-  }
+  const fetchedAt = present.length
+    ? Math.min(...present.map((y) => byYear.get(y)!.fetched_at))
+    : null;
+  return {
+    years: present.map((y) => {
+      const r = byYear.get(y)!;
+      return { year: y, grossCents: r.net_sales_cents, ordersCount: r.orders_count };
+    }),
+    orders,
+    fetchedAt,
+    needsRefresh:
+      present.length < years.length || fetchedAt === null || now - fetchedAt > ONLINE_STATS_TTL_MS,
+  };
 }
