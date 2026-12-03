@@ -29,7 +29,11 @@ export const saleInputSchema = z.object({
   lines: z
     .array(
       z.object({
-        productId: z.number().int().positive(),
+        // Negativo = prodotto creato solo per l'evento
+        productId: z
+          .number()
+          .int()
+          .refine((id) => id !== 0),
         name: z.string(),
         unitPriceCents: z.number().int().nonnegative(),
         qty: z.number().int().positive().max(999),

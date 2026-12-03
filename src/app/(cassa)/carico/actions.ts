@@ -6,12 +6,22 @@ import { currentUser } from "@/lib/auth/server";
 import { invalidateCatalog, patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { EnvError, getWooEnv } from "@/lib/env";
-import { setEventStock } from "@/lib/event-stock-repo";
+import {
+  addEventProduct,
+  deleteEventProduct,
+  eventProductHasSales,
+  eventProductRowId,
+  getEventProduct,
+  isEventOnlyId,
+  parseEventProductInput,
+  updateEventProduct,
+} from "@/lib/event-products";
+import { getActiveEvent, setEventStock } from "@/lib/event-stock-repo";
 import { validSalesCount } from "@/lib/sales-repo";
 import { loadPosSnapshot, pendingOnlineAlerts, writableFor } from "@/lib/events";
 import { setEventStatus } from "@/lib/events-repo";
 import { planLoad, type LoadConflict } from "@/lib/load";
-import { StockBusyError, withStockLock } from "@/lib/stock-lock";
+import { StockBusyError, withStockLock, type LockOperation } from "@/lib/stock-lock";
 import { WooError, WooWriteBlockedError } from "@/lib/woo/errors";
 
 export interface LoadResult {
@@ -28,7 +38,11 @@ const NOT_LOGGED = { error: "Sessione scaduta: accedi di nuovo." };
 const entriesSchema = z
   .array(
     z.object({
-      id: z.number().int().positive(),
+      // Negativo = prodotto creato solo per l'evento
+      id: z
+        .number()
+        .int()
+        .refine((id) => id !== 0),
       eventStock: z.number().nullable(),
       expectedTotal: z.number().int().nullable(),
     }),
@@ -134,4 +148,88 @@ async function closeEventLocked(): Promise<LoadResult> {
   } catch (e) {
     return describe(e);
   }
+}
+
+const LOCKED_ERROR = "Il carico è bloccato perché ci sono già vendite: sbloccalo per modificarlo.";
+
+/**
+ * Operazione su un prodotto creato per l'evento: col blocco delle giacenze, solo con un evento
+ * attivo e, dalla prima vendita, solo a carico sbloccato. Poi la copia del catalogo si rifà.
+ */
+async function withEventProducts(
+  operation: LockOperation,
+  unlocked: boolean,
+  fn: (ctx: { eventId: string; userId: number }) => Promise<LoadResult>,
+): Promise<LoadResult> {
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
+  try {
+    const db = getDb();
+    return await withStockLock(db, { userName: me.display_name, operation }, async () => {
+      const event = await getActiveEvent(db);
+      if (!event) return { error: "Nessun evento attivo." };
+      if (!unlocked && (await validSalesCount(db, event.id)) > 0) return { error: LOCKED_ERROR };
+      const res = await fn({ eventId: event.id, userId: me.id });
+      if (res.ok) {
+        await invalidateCatalog(db).catch((e) => console.error("Aggiornamento copia catalogo", e));
+        refresh();
+      }
+      return res;
+    });
+  } catch (e) {
+    return describe(e);
+  }
+}
+
+/** Nuovo prodotto solo per l'evento (non su WooCommerce), con i suoi pezzi al banco. */
+export async function createEventProduct(
+  input: { category: string; name: string; price: string; qty: string },
+  opts: { unlocked?: boolean } = {},
+): Promise<LoadResult> {
+  const parsed = parseEventProductInput(input, true);
+  if (!parsed.ok) return { error: parsed.error };
+  const value = { ...parsed.value, qty: parsed.value.qty ?? 0 };
+  return withEventProducts("load", opts.unlocked === true, async ({ eventId, userId }) => {
+    await addEventProduct(getDb(), eventId, value, userId);
+    return { ok: true, saved: 1 };
+  });
+}
+
+/** Cambia nome, categoria e prezzo di un prodotto dell'evento. */
+export async function editEventProduct(
+  posId: number,
+  input: { category: string; name: string; price: string },
+  opts: { unlocked?: boolean } = {},
+): Promise<LoadResult> {
+  if (!Number.isInteger(posId) || !isEventOnlyId(posId)) return { error: "Prodotto non valido." };
+  const parsed = parseEventProductInput(input, false);
+  if (!parsed.ok) return { error: parsed.error };
+  return withEventProducts("load", opts.unlocked === true, async ({ eventId }) => {
+    const db = getDb();
+    const rowId = eventProductRowId(posId);
+    if (!(await getEventProduct(db, eventId, rowId))) return { error: "Prodotto non trovato." };
+    await updateEventProduct(db, eventId, rowId, parsed.value);
+    return { ok: true, saved: 1 };
+  });
+}
+
+/** Elimina un prodotto dell'evento, solo se non compare in nessuna vendita. */
+export async function removeEventProduct(
+  posId: number,
+  opts: { unlocked?: boolean } = {},
+): Promise<LoadResult> {
+  if (!Number.isInteger(posId) || !isEventOnlyId(posId)) return { error: "Prodotto non valido." };
+  return withEventProducts("load", opts.unlocked === true, async ({ eventId }) => {
+    const db = getDb();
+    const rowId = eventProductRowId(posId);
+    const row = await getEventProduct(db, eventId, rowId);
+    if (!row) return { error: "Prodotto non trovato." };
+    if (await eventProductHasSales(db, posId)) {
+      return {
+        error: `${row.name} compare già nelle vendite: non si può eliminare. Metti 0 pezzi al banco.`,
+      };
+    }
+    await deleteEventProduct(db, eventId, rowId);
+    return { ok: true, saved: 1 };
+  });
 }

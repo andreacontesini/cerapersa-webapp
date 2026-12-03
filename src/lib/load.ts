@@ -52,6 +52,11 @@ export function planLoad(
       continue;
     }
     if (!p.manageStock) {
+      // Prodotto creato per l'evento: i pezzi al banco vanno sempre indicati
+      if (p.eventOnly && e.eventStock === null) {
+        plan.errors.push(`${p.name}: indica quanti pezzi porti (anche 0).`);
+        continue;
+      }
       // Nessun totale su WooCommerce: quantità facoltativa, senza confronto col totale
       if (
         e.eventStock !== null &&

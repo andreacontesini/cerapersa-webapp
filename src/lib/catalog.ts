@@ -41,6 +41,8 @@ export interface PosProduct {
   /** Giacenza evento maggiore del totale: dati incoerenti da sistemare */
   stockMismatch: boolean;
   isTestProduct: boolean;
+  /** Prodotto creato solo per l'evento (non esiste su WooCommerce): id negativo */
+  eventOnly?: boolean;
 }
 
 /** Prodotto vendibile senza limiti: giacenza non gestita e non contato al carico. */
@@ -114,20 +116,25 @@ const isOtherCategory = (p: PosProduct) => {
   return !name || /^altri/i.test(name);
 };
 
+/** Ordine della cassa: per categoria ("Altri prodotti" in fondo), poi per nome. */
+export const compareProducts = (a: PosProduct, b: PosProduct) =>
+  Number(isOtherCategory(a)) - Number(isOtherCategory(b)) ||
+  collator.compare(a.categories[0]?.name ?? "", b.categories[0]?.name ?? "") ||
+  collator.compare(a.name, b.name);
+
 export function buildCatalog(
   products: WooProduct[],
   opts: { testProductId: number | null; testMode: boolean },
   eventStock: ReadonlyMap<number, number> = new Map(),
+  /** Prodotti creati solo per l'evento, già pronti (vedi event-products.ts) */
+  extra: PosProduct[] = [],
 ): PosProduct[] {
-  return products
-    .filter((p) => isPosProduct(p, opts.testProductId, opts.testMode))
-    .map((p) => toPosProduct(p, opts.testProductId, eventStock))
-    .sort(
-      (a, b) =>
-        Number(isOtherCategory(a)) - Number(isOtherCategory(b)) ||
-        collator.compare(a.categories[0]?.name ?? "", b.categories[0]?.name ?? "") ||
-        collator.compare(a.name, b.name),
-    );
+  return [
+    ...products
+      .filter((p) => isPosProduct(p, opts.testProductId, opts.testMode))
+      .map((p) => toPosProduct(p, opts.testProductId, eventStock)),
+    ...extra,
+  ].sort(compareProducts);
 }
 
 /** Evento attivo (da D1). */

@@ -528,6 +528,21 @@ La spesa "Benzina" si inserisce scrivendo i km del mercatino, andata e ritorno i
 
 ---
 
+## Step 24 – Prodotti solo per l'evento nel carico ✅
+
+Per caricare oggetti portati solo a un mercatino e non venduti online, senza crearli su WooCommerce.
+
+- [x] Tabella `event_products` su D1 (migrazione 0013): evento, nome, categoria, prezzo IVA inclusa, chi l'ha creato. Valgono solo per l'evento in cui si creano
+- [x] In cassa hanno **id negativo** (−id della riga): carrello, vendite, annullamenti, Excel e pezzi al banco (`event_stock`) funzionano come per gli altri prodotti. Non vengono mai letti né scritti su WooCommerce, anche in modalità test (l'allowlist vale solo per gli id WooCommerce)
+- [x] La categoria si sceglie tra quelle presenti oppure se ne scrive una nuova. Se il nome coincide con una categoria WooCommerce, il prodotto finisce in quel gruppo, nel carico e in cassa
+- [x] Carico: "Aggiungi prodotto in …" sotto ogni categoria e "Prodotto per l'evento" in alto. La finestra sovrapposta (niente spostamenti di layout) chiede categoria, nome, prezzo e pezzi al banco, e salva subito. Con modifiche al carico non salvate i pulsanti sono spenti
+- [x] Nella riga, "Solo per questo evento · prezzo". La matita apre la modifica di nome, categoria e prezzo ed elimina il prodotto solo se non compare in nessuna vendita. I pezzi si cambiano come per gli altri prodotti e sono sempre contati (mai "sempre vendibile")
+- [x] Stesse regole del carico: blocco delle giacenze (`withStockLock`) e, dalla prima vendita, solo dopo "Sblocca carico" (controllo anche sul server)
+- [x] Test: id e categoria in cassa, validazione del modulo, creazione/modifica/eliminazione, carico con pezzi obbligatori, vendita e annullamento senza chiamate a WooCommerce, vendita mista, prodotto finito al banco
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

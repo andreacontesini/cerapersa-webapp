@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
-import { setEventStock } from "./event-stock-repo";
+import { addEventProduct } from "./event-products";
+import { getEventStock, setEventStock } from "./event-stock-repo";
 import { insertEvent } from "./events-repo";
 import type { WooEnv } from "./env";
 import type { SaleInput } from "./sale";
@@ -467,5 +468,80 @@ describe("elenco vendite e correzione del pagamento", () => {
     expect(await validSalesCount(db, "e1")).toBe(1);
     await cancelSale(sale().saleId, "e1", db, env);
     expect(await validSalesCount(db, "e1")).toBe(0);
+  });
+});
+
+describe("prodotti creati solo per l'evento", () => {
+  it("si vendono e si annullano senza toccare WooCommerce, anche in modalità test", async () => {
+    const woo = fakeWoo();
+    const db = await seededDb();
+    const id = await addEventProduct(db, EVENT.id, {
+      category: "Natale",
+      name: "Stella",
+      priceCents: 1000,
+      qty: 3,
+    });
+    const testEnv = { ...env, WOO_WRITE_ALLOWLIST: [999] };
+    const input = sale({
+      cashReceivedCents: null,
+      expectedTotalCents: 2000,
+      lines: [{ productId: id, name: "Stella", unitPriceCents: 1000, qty: 2, discount: null }],
+    });
+    const res = await registerSale(input, db, testEnv);
+    expect(res.stockPlan).toEqual({ [String(id)]: { event: 1 } });
+    expect(woo.calls).toEqual([]);
+    expect((await getEventStock(db, EVENT.id)).get(id)).toBe(1);
+
+    await cancelSale(input.saleId, EVENT.id, db, testEnv);
+    expect(woo.calls).toEqual([]);
+    expect((await getEventStock(db, EVENT.id)).get(id)).toBe(3);
+  });
+
+  it("insieme a un prodotto WooCommerce: a WooCommerce va solo quello", async () => {
+    const woo = fakeWoo();
+    const db = await seededDb();
+    const id = await addEventProduct(db, EVENT.id, {
+      category: "Natale",
+      name: "Stella",
+      priceCents: 1000,
+      qty: 1,
+    });
+    await registerSale(
+      sale({
+        cashReceivedCents: null,
+        expectedTotalCents: 3400,
+        lines: [
+          { productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null },
+          { productId: id, name: "Stella", unitPriceCents: 1000, qty: 1, discount: null },
+        ],
+      }),
+      db,
+      env,
+    );
+    expect(woo.stock()).toBe(4);
+    expect(eventStockOf(db)).toBe("2");
+    expect((await getEventStock(db, EVENT.id)).get(id)).toBe(0);
+  });
+
+  it("finiti al banco non si vendono", async () => {
+    fakeWoo();
+    const db = await seededDb();
+    const id = await addEventProduct(db, EVENT.id, {
+      category: "Natale",
+      name: "Stella",
+      priceCents: 1000,
+      qty: 0,
+    });
+    await expect(
+      registerSale(
+        sale({
+          cashReceivedCents: null,
+          expectedTotalCents: 1000,
+          lines: [{ productId: id, name: "Stella", unitPriceCents: 1000, qty: 1, discount: null }],
+        }),
+        db,
+        env,
+      ),
+    ).rejects.toThrow("Stella è finito al banco.");
   });
 });

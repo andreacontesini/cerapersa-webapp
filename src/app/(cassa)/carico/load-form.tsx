@@ -1,14 +1,17 @@
 "use client";
 
 import { retryWhileBusy } from "@/components/busy-retry";
-import { Lock, LockOpen, Minus, Plus, Printer } from "lucide-react";
-import { useState, useTransition } from "react";
+import { Lock, LockOpen, Minus, Pencil, Plus, Printer } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { PosProduct } from "@/lib/catalog";
+import { categoryChoices } from "@/lib/event-products";
+import { formatEuro } from "@/lib/money";
 import { clampLoad, loadSummary, MAX_UNMANAGED_LOAD, type LoadConflict } from "@/lib/load";
 import { cn } from "@/lib/utils";
 import { saveLoad } from "./actions";
+import { EventProductDialog, type EventProductEditor } from "./event-product-dialog";
 import { withProgress } from "@/components/progress-toast";
 import { EXPECTED_MS } from "@/lib/progress";
 
@@ -46,10 +49,21 @@ export function LoadForm({ products, writableIds, eventName, eventDate, salesCou
   const [unlocked, setUnlocked] = useState(false);
   const [confirmingUnlock, setConfirmingUnlock] = useState(false);
   const locked = salesCount > 0 && !unlocked;
+  // Prodotto solo per l'evento: aggiunta o modifica nella finestra sovrapposta
+  const [editor, setEditor] = useState<EventProductEditor | null>(null);
+  const categories = useMemo(() => categoryChoices(products), [products]);
 
   const canEdit = (id: number) => !locked && (writableIds === null || writableIds.includes(id));
   const dirty = products.some((p) => values[p.id] !== initial[p.id]);
   const summary = loadSummary(values);
+  // I prodotti dell'evento si salvano subito e la pagina riparte dai dati salvati:
+  // con pezzi modificati e non salvati si salva prima il carico
+  const canAddProducts = !locked && !dirty && !pending;
+  const addTitle = locked
+    ? "Sblocca il carico per aggiungere prodotti"
+    : dirty
+      ? "Salva prima le modifiche al carico"
+      : undefined;
 
   const set = (p: PosProduct, v: number | null) =>
     setValues((prev) => ({
@@ -153,6 +167,16 @@ export function LoadForm({ products, writableIds, eventName, eventDate, salesCou
             Azzera
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            disabled={!canAddProducts}
+            title={addTitle}
+            onClick={() => setEditor({ mode: "new", category: null })}
+          >
+            <Plus aria-hidden />
+            Prodotto per l&apos;evento
+          </Button>
+          <Button
             variant="ghost"
             size="sm"
             onClick={() => window.print()}
@@ -211,10 +235,27 @@ export function LoadForm({ products, writableIds, eventName, eventDate, salesCou
                     changed={values[p.id] !== initial[p.id]}
                     editable={canEdit(p.id)}
                     onChange={(v) => set(p, v)}
+                    onEdit={
+                      p.eventOnly && canAddProducts
+                        ? () => setEditor({ mode: "edit", product: p })
+                        : undefined
+                    }
+                    editTitle={addTitle}
                   />
                 ))}
               </ul>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="self-start max-sm:h-10"
+              disabled={!canAddProducts}
+              title={addTitle}
+              onClick={() => setEditor({ mode: "new", category })}
+            >
+              <Plus aria-hidden />
+              Aggiungi prodotto in {category}
+            </Button>
           </section>
         ))}
 
@@ -261,6 +302,15 @@ export function LoadForm({ products, writableIds, eventName, eventDate, salesCou
         </div>
       </div>
 
+      {editor ? (
+        <EventProductDialog
+          editor={editor}
+          categories={categories}
+          unlocked={unlocked}
+          onClose={() => setEditor(null)}
+        />
+      ) : null}
+
       {/* Lista da stampare: cosa mettere negli scatoloni */}
       <div className="hidden print:block">
         <h1 className="text-xl font-semibold">Lista di carico: {eventName}</h1>
@@ -306,6 +356,8 @@ function LoadRow({
   changed,
   editable,
   onChange,
+  onEdit,
+  editTitle,
 }: {
   product: PosProduct;
   total: number | null;
@@ -313,17 +365,23 @@ function LoadRow({
   changed: boolean;
   editable: boolean;
   onChange: (v: number | null) => void;
+  /** Solo prodotti dell'evento: apre la modifica (assente = non modificabile adesso) */
+  onEdit?: () => void;
+  editTitle?: string;
 }) {
   const managed = p.manageStock;
+  const eventOnly = p.eventOnly === true;
   const max = managed ? Math.max(0, total ?? 0) : MAX_UNMANAGED_LOAD;
   const v = value ?? 0;
   const note = !editable
     ? "Sola lettura in modalità test"
-    : !managed && value === null
-      ? "Non contato: in cassa sempre vendibile"
-      : !managed
-        ? "Giacenza non gestita su WooCommerce"
-        : null;
+    : eventOnly
+      ? `Solo per questo evento · ${formatEuro(p.priceCents)}`
+      : !managed && value === null
+        ? "Non contato: in cassa sempre vendibile"
+        : !managed
+          ? "Giacenza non gestita su WooCommerce"
+          : null;
 
   return (
     <li className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-4 py-2.5 max-sm:py-3 sm:grid-cols-[1fr_5rem_5rem_13rem]">
@@ -379,7 +437,9 @@ function LoadRow({
           disabled={!editable || (managed && max === 0)}
           aria-label={`Pezzi di ${p.name} al banco`}
           onChange={(e) =>
-            onChange(e.target.value === "" ? (managed ? 0 : null) : Number(e.target.value))
+            onChange(
+              e.target.value === "" ? (managed || eventOnly ? 0 : null) : Number(e.target.value),
+            )
           }
           onFocus={(e) => e.target.select()}
           className="h-8 w-12 [appearance:textfield] rounded-lg border border-input bg-white text-center text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:bg-muted disabled:text-muted-foreground max-md:h-10 max-md:w-14 [&::-webkit-inner-spin-button]:appearance-none"
@@ -403,6 +463,18 @@ function LoadRow({
             onClick={() => onChange(max)}
           >
             Tutti
+          </Button>
+        ) : eventOnly ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            className="w-14 text-muted-foreground max-md:h-10"
+            disabled={!onEdit}
+            title={editTitle}
+            aria-label={`Modifica ${p.name}`}
+            onClick={onEdit}
+          >
+            <Pencil aria-hidden />
           </Button>
         ) : (
           <Button

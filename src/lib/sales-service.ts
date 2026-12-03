@@ -2,6 +2,7 @@ import "server-only";
 import { buildCatalog } from "./catalog";
 import type { D1Database } from "./db/d1";
 import { getWooEnv, type WooEnv } from "./env";
+import { eventOnlyProducts, isEventOnlyId } from "./event-products";
 import { eventStockStatements, getActiveEvent, getEventStock } from "./event-stock-repo";
 import {
   planSale,
@@ -14,6 +15,8 @@ import { claimCancelPlan, getSale, insertSale } from "./sales-repo";
 import { batchUpdateProducts, PRODUCT_FIELDS, wooGetAll } from "./woo/client";
 import { assertWriteAllowed, isTestMode } from "./woo/guard";
 import type { WooProduct } from "./woo/types";
+
+const wooIds = (ids: number[]) => ids.filter((id) => !isEventOnlyId(id));
 
 export class SaleError extends Error {
   override name = "SaleError";
@@ -28,8 +31,13 @@ export interface SaleResult {
   stockPlan: StockPlan;
 }
 
-/** Solo i prodotti del carrello, appena letti: più veloce che rileggere tutto il catalogo. */
-function fetchLineProducts(ids: number[], env: WooEnv) {
+/**
+ * Solo i prodotti WooCommerce del carrello, appena letti: più veloce che rileggere tutto il
+ * catalogo. I prodotti creati solo per l'evento (id negativi) non si chiedono a WooCommerce.
+ */
+async function fetchLineProducts(allIds: number[], env: WooEnv): Promise<WooProduct[]> {
+  const ids = wooIds(allIds);
+  if (ids.length === 0) return [];
   return wooGetAll<WooProduct>(
     "products",
     { include: ids.join(","), status: "any", _fields: PRODUCT_FIELDS },
@@ -72,8 +80,8 @@ export async function registerSale(
   userId: number | null = null,
 ): Promise<SaleResult> {
   const ids = [...new Set(input.lines.map((l) => l.productId))];
-  // Modalità test: solo prodotti dell'allowlist
-  assertWriteAllowed(ids, env.WOO_WRITE_ALLOWLIST);
+  // Modalità test: solo prodotti dell'allowlist (quelli creati per l'evento non sono su WooCommerce)
+  assertWriteAllowed(wooIds(ids), env.WOO_WRITE_ALLOWLIST);
 
   const existing = await getSale(db, input.saleId);
   if (existing) return resume(existing, input, db, env);
@@ -84,7 +92,13 @@ export async function registerSale(
   }
   const stock = await getEventStock(db, event.id);
   const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
-  const products = buildCatalog(raw, { testProductId: env.WOO_TEST_PRODUCT_ID, testMode }, stock);
+  const extra = ids.some(isEventOnlyId) ? await eventOnlyProducts(db, event.id, stock) : [];
+  const products = buildCatalog(
+    raw,
+    { testProductId: env.WOO_TEST_PRODUCT_ID, testMode },
+    stock,
+    extra,
+  );
 
   const plan = planSale(input, products);
   if (plan.errors.length > 0) throw new SaleError(plan.errors.join(" "));
@@ -185,10 +199,7 @@ export async function cancelSale(
   if (sale.event_id !== activeEventId) {
     throw new SaleError("Si possono annullare solo le vendite dell'evento attivo.");
   }
-  assertWriteAllowed(
-    lines.map((l) => l.product_id),
-    env.WOO_WRITE_ALLOWLIST,
-  );
+  assertWriteAllowed(wooIds(lines.map((l) => l.product_id)), env.WOO_WRITE_ALLOWLIST);
 
   let plan: StockPlan = sale.cancel_plan ? (JSON.parse(sale.cancel_plan) as StockPlan) : {};
   if (!sale.cancel_plan) {
@@ -201,10 +212,14 @@ export async function cancelSale(
         getEventStock(db, sale.event_id),
       ]);
       const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
+      const extra = lines.some((l) => isEventOnlyId(l.product_id))
+        ? await eventOnlyProducts(db, sale.event_id, stock)
+        : [];
       const products = buildCatalog(
         raw,
         { testProductId: env.WOO_TEST_PRODUCT_ID, testMode },
         stock,
+        extra,
       );
       const byId = new Map(products.map((p) => [p.id, p]));
       for (const l of lines) {

@@ -1,10 +1,17 @@
 import "server-only";
 import { openAlerts, type AlertRow } from "./alerts-repo";
-import { activeState, buildCatalog, type ActiveEventState, type PosProduct } from "./catalog";
+import {
+  activeState,
+  buildCatalog,
+  type ActiveEventState,
+  type PosCategory,
+  type PosProduct,
+} from "./catalog";
 import type { D1Database } from "./db/d1";
 import { getDb } from "./db/server";
 import { priceToCents } from "./money";
 import { getWooEnv, type WooEnv } from "./env";
+import { eventOnlyProducts, isEventOnlyId } from "./event-products";
 import { getActiveEvent, getEventStock, setEventStock } from "./event-stock-repo";
 import { insertEvent } from "./events-repo";
 import {
@@ -18,11 +25,16 @@ import { batchUpdateProducts, fetchProducts } from "./woo/client";
 import { isTestMode } from "./woo/guard";
 import type { WooProduct } from "./woo/types";
 
-/** In modalità test si può scrivere solo sui prodotti dell'allowlist. */
+/**
+ * In modalità test si può scrivere solo sui prodotti dell'allowlist. I prodotti creati solo per
+ * l'evento non sono su WooCommerce: sempre modificabili.
+ */
 export const writableFor =
   (env: WooEnv) =>
   (id: number): boolean =>
-    env.WOO_WRITE_ALLOWLIST.length === 0 || env.WOO_WRITE_ALLOWLIST.includes(id);
+    isEventOnlyId(id) ||
+    env.WOO_WRITE_ALLOWLIST.length === 0 ||
+    env.WOO_WRITE_ALLOWLIST.includes(id);
 
 export interface PosSnapshot {
   /** Prodotti della cassa, pronti per l'interfaccia */
@@ -80,8 +92,15 @@ export async function loadPosSnapshot(
   );
   const event = await getActiveEvent(db);
   const stock = event ? await getEventStock(db, event.id) : new Map<number, number>();
+  const opts = { testProductId: env.WOO_TEST_PRODUCT_ID, testMode };
+  // Prodotti creati solo per l'evento: nella categoria WooCommerce con lo stesso nome, se c'è
+  const categories = new Map<string, PosCategory>();
+  for (const p of buildCatalog(raw, opts)) {
+    for (const c of p.categories) categories.set(c.name, c);
+  }
+  const extra = event ? await eventOnlyProducts(db, event.id, stock, [...categories.values()]) : [];
   return {
-    products: buildCatalog(raw, { testProductId: env.WOO_TEST_PRODUCT_ID, testMode }, stock),
+    products: buildCatalog(raw, opts, stock, extra),
     event: activeState(event),
     testMode,
     unpriced: raw
