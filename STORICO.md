@@ -558,6 +558,16 @@ Una pagina con i dati di tutti i mercatini, per vedere com'è andata negli anni.
 
 ---
 
+## Step 26 – Numero di mercatini nelle Statistiche ✅
+
+- [x] Archivio con il numero di mercatini fatti nell'anno prima dell'app (colonna `events_count`, migrazione 0015; facoltativo, campo "Mercatini" nel modulo)
+- [x] Statistiche: numero di mercatini per anno accanto all'anno (in cassa più d'archivio), nella riga dell'archivio e nel totale complessivo ("N mercatini (X in cassa, Y d'archivio)")
+- [x] Come per gli incassi, i numeri veri stanno solo su D1; i mercatini registrati in cassa si contano da soli
+- [x] Test aggiornati (conteggio per anno e complessivo, validazione, salvataggio)
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

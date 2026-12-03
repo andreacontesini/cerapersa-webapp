@@ -17,6 +17,7 @@ export async function saveArchiveAction(input: {
   year: string;
   amount: string;
   note: string;
+  events: string;
 }): Promise<ArchiveResult> {
   const me = await currentUser();
   if (!me) return NOT_LOGGED;

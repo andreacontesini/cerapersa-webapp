@@ -14,6 +14,7 @@ interface Row {
   year: number;
   grossCents: number;
   note: string | null;
+  eventsCount: number | null;
 }
 
 /**
@@ -24,6 +25,7 @@ export function ArchiveEditor({ rows }: { rows: Row[] }) {
   const [year, setYear] = useState("");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [events, setEvents] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<number | null>(null);
   const [pending, startTransition] = useTransition();
@@ -33,6 +35,7 @@ export function ArchiveEditor({ rows }: { rows: Row[] }) {
     setYear(String(r.year));
     setAmount(centsToInput(r.grossCents));
     setNote(r.note ?? "");
+    setEvents(r.eventsCount === null ? "" : String(r.eventsCount));
     setError(null);
     setConfirming(null);
   };
@@ -41,7 +44,7 @@ export function ArchiveEditor({ rows }: { rows: Row[] }) {
     e.preventDefault();
     setError(null);
     startTransition(async () => {
-      const res = await saveArchiveAction({ year, amount, note });
+      const res = await saveArchiveAction({ year, amount, note, events });
       if (res.error) {
         setError(res.error);
         return;
@@ -50,6 +53,7 @@ export function ArchiveEditor({ rows }: { rows: Row[] }) {
       setYear("");
       setAmount("");
       setNote("");
+      setEvents("");
     });
   }
 
@@ -83,8 +87,17 @@ export function ArchiveEditor({ rows }: { rows: Row[] }) {
                 <span className="w-12 font-semibold tabular-nums">{r.year}</span>
                 <span className="min-w-0 flex-1">
                   <span className="tabular-nums">{formatEuro(r.grossCents)}</span>
-                  {r.note ? (
-                    <span className="block truncate text-xs text-muted-foreground">{r.note}</span>
+                  {r.note || r.eventsCount !== null ? (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {[
+                        r.eventsCount !== null
+                          ? `${r.eventsCount} ${r.eventsCount === 1 ? "mercatino" : "mercatini"}`
+                          : null,
+                        r.note,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
                   ) : null}
                 </span>
                 <Button
@@ -144,7 +157,7 @@ export function ArchiveEditor({ rows }: { rows: Row[] }) {
         onSubmit={save}
         className="flex flex-col gap-3 rounded-lg border border-linea bg-card px-4 py-3"
       >
-        <div className="grid grid-cols-[6rem_1fr] gap-3 sm:grid-cols-[6rem_10rem_1fr]">
+        <div className="grid grid-cols-[6rem_1fr_6rem] gap-3 sm:grid-cols-[6rem_9rem_6rem_1fr]">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="ar-year">Anno</Label>
             <Input
@@ -168,7 +181,19 @@ export function ArchiveEditor({ rows }: { rows: Row[] }) {
               autoComplete="off"
             />
           </div>
-          <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="ar-events">Mercatini</Label>
+            <Input
+              id="ar-events"
+              inputMode="numeric"
+              placeholder="5"
+              maxLength={3}
+              value={events}
+              onChange={(e) => setEvents(e.target.value)}
+              autoComplete="off"
+            />
+          </div>
+          <div className="col-span-3 flex flex-col gap-1.5 sm:col-span-1">
             <Label htmlFor="ar-note">Nota (facoltativa)</Label>
             <Input
               id="ar-note"

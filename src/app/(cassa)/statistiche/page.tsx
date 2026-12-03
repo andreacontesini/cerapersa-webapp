@@ -12,6 +12,7 @@ import { ArchiveEditor } from "./archive-editor";
 export const metadata: Metadata = { title: "Statistiche" };
 
 const euro = (cents: number) => formatEuro(cents).replace("-", "−");
+const markets = (n: number) => `${n} ${n === 1 ? "mercatino" : "mercatini"}`;
 
 /** Dati di tutti i mercatini: totale complessivo, totali per anno e singoli mercatini. */
 export default async function StatistichePage() {
@@ -41,8 +42,11 @@ export default async function StatistichePage() {
           <span className="text-sm text-muted-foreground">Lordo complessivo</span>
           <span className="text-2xl font-semibold tabular-nums">{euro(overall.gross)}</span>
           <span className="text-xs text-muted-foreground">
-            {overall.eventsCount} {overall.eventsCount === 1 ? "mercatino" : "mercatini"} in cassa
-            {overall.archiveGross > 0 ? ` + archivio (${euro(overall.archiveGross)})` : ""}
+            {markets(overall.eventsCount)}
+            {overall.eventsCount !== overall.appEventsCount
+              ? ` (${overall.appEventsCount} in cassa, ${overall.eventsCount - overall.appEventsCount} d'archivio)`
+              : ""}
+            {overall.archiveGross > 0 ? ` · archivio ${euro(overall.archiveGross)}` : ""}
           </span>
         </div>
         <div className="flex flex-col gap-1 rounded-lg border border-linea bg-card px-4 py-3">
@@ -69,7 +73,12 @@ export default async function StatistichePage() {
       )}
 
       <ArchiveEditor
-        rows={archive.map((a) => ({ year: a.year, grossCents: a.gross_cents, note: a.note }))}
+        rows={archive.map((a) => ({
+          year: a.year,
+          grossCents: a.gross_cents,
+          note: a.note,
+          eventsCount: a.events_count,
+        }))}
       />
     </div>
   );
@@ -79,7 +88,12 @@ function YearSection({ y }: { y: StatsYear }) {
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 className="text-lg font-semibold">{y.year}</h2>
+        <h2 className="text-lg font-semibold">
+          {y.year}
+          <span className="ml-2 text-sm font-normal text-muted-foreground">
+            {markets(y.eventsCount)}
+          </span>
+        </h2>
         <p className="flex gap-4 text-sm tabular-nums">
           <span>
             <span className="text-muted-foreground">Lordo </span>
@@ -139,8 +153,15 @@ function YearSection({ y }: { y: StatsYear }) {
               <tr>
                 <td className="py-2.5 pl-4">
                   <span className="font-medium">Archivio (prima dell&apos;app)</span>
-                  {y.archive.note ? (
-                    <span className="block text-xs text-muted-foreground">{y.archive.note}</span>
+                  {y.archive.note || y.archive.eventsCount !== null ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {[
+                        y.archive.eventsCount !== null ? markets(y.archive.eventsCount) : null,
+                        y.archive.note,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
                   ) : null}
                 </td>
                 <td className="py-2.5 text-right tabular-nums">{euro(y.archive.gross)}</td>
