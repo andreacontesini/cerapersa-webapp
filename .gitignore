@@ -47,3 +47,6 @@ next-env.d.ts
 .wrangler
 .dev.vars*
 !.dev.vars.example
+
+# dati economici veri (Step 31): solo in locale, si caricano su D1 con npm run costs:import
+/costi-produzione.json

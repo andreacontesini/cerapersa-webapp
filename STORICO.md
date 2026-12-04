@@ -609,6 +609,21 @@ Una pagina con i dati di tutti i mercatini, per vedere com'è andata negli anni.
 
 ---
 
+## Step 31 – Costi di produzione e prezzi consigliati ✅
+
+Nuova sezione **Costi** per capire quanto rende ogni tipo di prodotto (candela, spray, palo santo) e a che prezzo conviene venderlo. Solo costi e prezzi: nessun collegamento alle vendite, nessuna scrittura su WooCommerce.
+
+- [x] Migrazione 0019: tabelle `cost_items` (voci: nome, unità g/ml/pz/stick, quantità e prezzo della confezione IVA inclusa, fornitore, link, nota, data e operatore della modifica), `cost_products` (prodotto, prezzo di vendita), `cost_recipe_lines` (ricetta: voce + quantità), `cost_settings` (regime per gli avvisi, coefficiente, imposta, contributi, margine minimo 60%)
+- [x] Calcoli in `src/lib/costs.ts`: costo di ogni riga e del prodotto, tasse e contributi stimati in forfettario (reddito = prezzo × coefficiente, contributi dedotti prima dell'imposta; niente IVA: i costi restano IVA inclusa), guadagno e margine "oggi" e "in forfettario", prezzo consigliato (a passi di 50 centesimi) quando il margine è sotto il minimo, voce che pesa di più
+- [x] Pagina `/costi` nel menu dopo Statistiche (anche senza evento attivo; sul telefono la barra ha 6 voci): una scheda per prodotto con costo voce per voce, guadagno oggi e in forfettario, avviso col prezzo consigliato; elenco delle voci di costo con costo al kg/L/pezzo, fornitore e link; impostazioni di tasse e avvisi
+- [x] Modifiche dall'app: prezzo e ricetta dei prodotti (quantità, togli, aggiungi voce), voci di costo (nuove, modificate, eliminate solo se non usate), impostazioni. Ogni modifica salva data e operatore
+- [x] Dati iniziali da `costi-produzione.json` (in `.gitignore`: dati veri) con `npm run costs:import` (`--local` per lo sviluppo); non sovrascrive voci e prodotti già presenti. Nel JSON aggiunti il palo santo (1 kg ≈ 120 stick a 37,97 €, pacchetto da 3 stick a 5 €) e l'alcool Girelli (bioetanolo 96°, 12 L a 58,56 €); corretto il prezzo del cartone di bottiglie (66,78 € + IVA = 81,47 €) e la sezione sulla partita IVA
+- [x] Test: costi, tasse, margine, prezzo consigliato, validazione dei moduli, lettura e modifica su D1
+- [x] Verificato con screenshot a 390 e 1440 px; avviso provato passando al forfettario (spray sotto il 60%, consigliati 15,50 €)
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
