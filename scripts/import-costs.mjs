@@ -121,20 +121,28 @@ for (const p of products) {
   }
 }
 
-function d1(argsD1) {
-  const out = execFileSync(
+const wrangler = (argsD1, stdout) =>
+  execFileSync(
     "npx",
-    ["wrangler", "d1", "execute", "DB", local ? "--local" : "--remote", "--json", ...argsD1],
-    { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+    ["wrangler", "d1", "execute", "DB", local ? "--local" : "--remote", ...argsD1],
+    {
+      encoding: "utf8",
+      stdio: ["ignore", stdout, "inherit"],
+    },
   );
-  return JSON.parse(out);
-}
+
+/** Una query con il risultato in JSON. */
+const d1Query = (sqlText) => JSON.parse(wrangler(["--json", "--command", sqlText], "pipe"));
+
+/**
+ * Esegue un file SQL. Online wrangler stampa l'avanzamento del caricamento anche con --json,
+ * quindi l'output non si legge: conta solo che il comando riesca (altrimenti lancia un errore).
+ */
+const d1File = (path) => wrangler(["--file", path, "--yes"], "inherit");
 
 // Prodotti già presenti: la loro ricetta non si tocca
 const existing = new Set(
-  d1(["--command", "SELECT code FROM cost_products WHERE code IS NOT NULL"])[0].results.map(
-    (r) => r.code,
-  ),
+  d1Query("SELECT code FROM cost_products WHERE code IS NOT NULL")[0].results.map((r) => r.code),
 );
 
 const now = new Date().toISOString();
@@ -163,7 +171,7 @@ const dir = mkdtempSync(join(tmpdir(), "costi-"));
 try {
   const sqlFile = join(dir, "import.sql");
   writeFileSync(sqlFile, statements.join("\n"));
-  d1(["--file", sqlFile]);
+  d1File(sqlFile);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
