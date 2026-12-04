@@ -35,16 +35,19 @@ export function CostItems({ items, usedIds }: { items: CostItem[]; usedIds: numb
 
   return (
     <div className="flex flex-col gap-3">
-      <ul className="flex flex-col divide-y divide-linea rounded-lg border border-linea bg-card">
+      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {items.map((item) =>
           editing === item.id ? (
-            <li key={item.id} className="p-4">
+            <li
+              key={item.id}
+              className="rounded-lg border border-linea bg-card p-4 md:col-span-2 xl:col-span-3"
+            >
               <ItemForm item={item} used={used.has(item.id)} onDone={() => setEditing(null)} />
             </li>
           ) : (
             <li
               key={item.id}
-              className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
+              className="flex flex-col gap-2 rounded-lg border border-linea bg-card px-4 py-3 sm:flex-row sm:items-start sm:justify-between"
             >
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="font-medium">{item.name}</span>
@@ -72,9 +75,6 @@ export function CostItems({ items, usedIds }: { items: CostItem[]; usedIds: numb
                     </>
                   ) : null}
                 </span>
-                {item.note ? (
-                  <p className="max-w-prose text-xs text-muted-foreground">{item.note}</p>
-                ) : null}
               </div>
               <Button
                 variant="outline"
@@ -88,7 +88,7 @@ export function CostItems({ items, usedIds }: { items: CostItem[]; usedIds: numb
           ),
         )}
         {items.length === 0 ? (
-          <li className="px-4 py-3 text-sm text-muted-foreground">
+          <li className="rounded-lg border border-linea bg-card px-4 py-3 text-sm text-muted-foreground md:col-span-2 xl:col-span-3">
             Nessuna voce: caricale con npm run costs:import oppure aggiungile qui.
           </li>
         ) : null}

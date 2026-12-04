@@ -3,13 +3,14 @@ import {
   analyzeProduct,
   breakEvenCents,
   forfettarioShare,
+  maxDiscountPct,
   lineCostCents,
   parseCostItemInput,
   parseCostProductInput,
   parseCostSettingsInput,
   parsePercent,
   parseQty,
-  recommendedPriceCents,
+  priceForMarginCents,
   scenario,
   type CostItem,
   type CostProduct,
@@ -48,7 +49,8 @@ const settings: CostSettings = {
   coefficient_pct: 50,
   tax_pct: 20,
   contributions_pct: 0,
-  min_margin_pct: 50,
+  target_margin_pct: 60,
+  promo_margin_pct: 40,
 };
 
 describe("costi di produzione", () => {
@@ -74,23 +76,29 @@ describe("costi di produzione", () => {
     expect(scenario(1000, 1200, 0).marginPct).toBe(-20);
   });
 
-  it("prezzo consigliato a passi di 50 centesimi", () => {
+  it("prezzo per un margine, a passi di 50 centesimi arrotondati in su", () => {
     // costo 4 €, tasse 10%, margine 50% → 4 / 0,4 = 10 €
-    expect(recommendedPriceCents(400, 0.1, 50)).toBe(1000);
+    expect(priceForMarginCents(400, 0.1, 50)).toBe(1000);
     // 4,10 / 0,4 = 10,25 → 10,50
-    expect(recommendedPriceCents(410, 0.1, 50)).toBe(1050);
-    expect(recommendedPriceCents(400, 0.5, 50)).toBeNull();
+    expect(priceForMarginCents(410, 0.1, 50)).toBe(1050);
+    expect(priceForMarginCents(400, 0.5, 50)).toBeNull();
     expect(breakEvenCents(900, 0.1)).toBe(1000);
   });
 
-  it("analisi del prodotto: avviso sotto il margine minimo", () => {
+  it("sconto massimo fino al prezzo minimo", () => {
+    expect(maxDiscountPct(2400, 1350)).toBe(43); // 43,75 → 43
+    expect(maxDiscountPct(1000, 1000)).toBe(0);
+    expect(maxDiscountPct(900, 1000)).toBe(0);
+  });
+
+  it("analisi del prodotto: prezzo consigliato, promozioni e stato", () => {
     const items = [item(1, "Cera", "g", 1000, 1000), item(2, "Vasetto", "pz", 4, 1200)];
     const recipe = [
       { product_id: 7, item_id: 1, qty: 200 },
       { product_id: 7, item_id: 2, qty: 1 },
       { product_id: 8, item_id: 1, qty: 999 },
     ];
-    // costo 2 + 3 = 5 €
+    // costo 2 + 3 = 5 €; forfettario: tasse 10% del prezzo
     const ok = analyzeProduct(product(7, 2000), recipe, items, settings);
     expect(ok.costCents).toBe(500);
     expect(ok.lines.map((l) => [l.name, l.costCents, l.sharePct])).toEqual([
@@ -100,19 +108,27 @@ describe("costi di produzione", () => {
     expect(ok.biggest?.name).toBe("Vasetto");
     expect(ok.today).toEqual({ taxCents: 0, netCents: 1500, marginPct: 75 });
     expect(ok.forfettario).toEqual({ taxCents: 200, netCents: 1300, marginPct: 65 });
-    expect(ok.low).toBe(false);
-    expect(ok.recommendedCents).toBeNull();
+    expect(ok.status).toBe("ok");
+    // 5 / (1 − 0,1 − 0,6) = 16,67 → 17 €
+    expect(ok.recommendedCents).toBe(1700);
+    // 5 / (1 − 0,1 − 0,4) = 10 €, cioè il 50% in meno di 20 €
+    expect(ok.promoFloorCents).toBe(1000);
+    expect(ok.maxDiscountPct).toBe(50);
 
-    const low = analyzeProduct(product(7, 900), recipe, items, settings);
-    expect(low.low).toBe(true);
-    expect(low.recommendedCents).toBe(1250); // 5 / 0,4 = 12,50
-    // senza P.IVA come regime degli avvisi: niente tasse
+    expect(analyzeProduct(product(7, 1200), recipe, items, settings).status).toBe("low");
+    const tooLow = analyzeProduct(product(7, 900), recipe, items, settings);
+    expect(tooLow.status).toBe("too-low");
+    expect(tooLow.maxDiscountPct).toBe(0);
+
+    // senza P.IVA come regime scelto: niente tasse
     const privato = analyzeProduct(product(7, 900), recipe, items, {
       ...settings,
       regime: "privato",
     });
     expect(privato.current).toEqual(privato.today);
-    expect(privato.recommendedCents).toBe(1000);
+    expect(privato.status).toBe("low"); // 44,4%
+    expect(privato.recommendedCents).toBe(1250); // 5 / 0,4
+    expect(privato.promoFloorCents).toBe(850); // 5 / 0,6 = 8,33 → 8,50
   });
 
   it("legge quantità e percentuali scritte a mano", () => {
@@ -159,19 +175,34 @@ describe("costi di produzione", () => {
   });
 
   it("valida prezzo e ricetta del prodotto", () => {
+    const head = { name: " Candela mini ", description: "" };
     expect(
       parseCostProductInput({
+        ...head,
         price: "18",
         lines: [
           { itemId: 1, qty: "150,5" },
           { itemId: 2, qty: "" }, // tolta
         ],
       }),
-    ).toEqual({ ok: true, value: { salePriceCents: 1800, lines: [{ itemId: 1, qty: 150.5 }] } });
-    expect(parseCostProductInput({ price: "0", lines: [{ itemId: 1, qty: "1" }] }).ok).toBe(false);
-    expect(parseCostProductInput({ price: "5", lines: [{ itemId: 1, qty: "" }] }).ok).toBe(false);
+    ).toEqual({
+      ok: true,
+      value: {
+        name: "Candela mini",
+        description: null,
+        salePriceCents: 1800,
+        lines: [{ itemId: 1, qty: 150.5 }],
+      },
+    });
+    const line = [{ itemId: 1, qty: "1" }];
+    expect(parseCostProductInput({ ...head, name: " ", price: "5", lines: line }).ok).toBe(false);
+    expect(parseCostProductInput({ ...head, price: "0", lines: line }).ok).toBe(false);
+    expect(parseCostProductInput({ ...head, price: "5", lines: [{ itemId: 1, qty: "" }] }).ok).toBe(
+      false,
+    );
     expect(
       parseCostProductInput({
+        ...head,
         price: "5",
         lines: [
           { itemId: 1, qty: "1" },
@@ -188,7 +219,8 @@ describe("costi di produzione", () => {
         coefficient: "67",
         tax: "5",
         contributions: "0",
-        minMargin: "60",
+        targetMargin: "70",
+        promoMargin: "50",
       }),
     ).toEqual({
       ok: true,
@@ -197,13 +229,14 @@ describe("costi di produzione", () => {
         coefficient_pct: 67,
         tax_pct: 5,
         contributions_pct: 0,
-        min_margin_pct: 60,
+        target_margin_pct: 70,
+        promo_margin_pct: 50,
       },
     });
     const base = { regime: "privato", coefficient: "67", tax: "15", contributions: "0" };
-    expect(parseCostSettingsInput({ ...base, minMargin: "99" }).ok).toBe(false);
-    expect(parseCostSettingsInput({ ...base, regime: "ordinario", minMargin: "60" }).ok).toBe(
-      false,
-    );
+    const margins = { targetMargin: "70", promoMargin: "50" };
+    expect(parseCostSettingsInput({ ...base, ...margins, targetMargin: "99" }).ok).toBe(false);
+    expect(parseCostSettingsInput({ ...base, ...margins, promoMargin: "80" }).ok).toBe(false);
+    expect(parseCostSettingsInput({ ...base, ...margins, regime: "ordinario" }).ok).toBe(false);
   });
 });

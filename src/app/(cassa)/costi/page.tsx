@@ -5,7 +5,7 @@ import { getCostData } from "@/lib/costs-repo";
 import { getDb } from "@/lib/db/server";
 import { CostItems } from "./cost-items";
 import { CostSettingsForm } from "./cost-settings";
-import { ProductCard } from "./product-card";
+import { NewProduct, ProductCard } from "./product-card";
 
 export const metadata: Metadata = { title: "Costi" };
 
@@ -36,31 +36,21 @@ export default async function CostiPage() {
             key={a.product.id}
             analysis={a}
             items={items}
-            minMarginPct={settings.min_margin_pct}
+            margins={{ target: settings.target_margin_pct, promo: settings.promo_margin_pct }}
             regime={settings.regime}
           />
         ))}
-        {analyses.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nessun prodotto: caricali dal Mac con npm run costs:import.
-          </p>
-        ) : null}
+        <NewProduct items={items} />
       </section>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
-        <section aria-labelledby="voci" className="flex flex-col gap-3">
-          <h2 id="voci" className="text-lg font-semibold">
-            Voci di costo
-          </h2>
-          <CostItems items={items} usedIds={usedIds} />
-        </section>
-        <section aria-labelledby="tasse" className="flex flex-col gap-3">
-          <h2 id="tasse" className="text-lg font-semibold">
-            Tasse e avvisi
-          </h2>
-          <CostSettingsForm settings={settings} />
-        </section>
-      </div>
+      <section aria-labelledby="voci" className="flex flex-col gap-3">
+        <h2 id="voci" className="text-lg font-semibold">
+          Voci di costo
+        </h2>
+        <CostItems items={items} usedIds={usedIds} />
+      </section>
+
+      <CostSettingsForm settings={settings} />
     </div>
   );
 }

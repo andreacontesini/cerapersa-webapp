@@ -624,6 +624,20 @@ Nuova sezione **Costi** per capire quanto rende ogni tipo di prodotto (candela, 
 
 ---
 
+## Step 32 – Nuovi prodotti, prezzo consigliato e prezzo minimo in promozione ✅
+
+- [x] **Prezzo consigliato sempre visibile** per ogni prodotto: margine del 70% nel regime scelto, arrotondato ai 50 centesimi. Stato del prezzo attuale: giusto (margine ≥ 70%), un po' basso (tra 50% e 70%), troppo basso (sotto il 50%)
+- [x] **Prezzo minimo in promozione**: il più basso con margine del 50% (arrotondato in su ai 50 centesimi) e lo sconto massimo rispetto al prezzo attuale
+- [x] Migrazione 0020: `min_margin_pct` diventa `target_margin_pct` (70%) e si aggiunge `promo_margin_pct` (50%)
+- [x] Pulsante **Nuovo prodotto** nella pagina Costi: nome, descrizione, prezzo e ricetta con le voci già presenti. Sui prodotti esistenti si cambiano anche nome e descrizione e si può eliminare il prodotto (con conferma)
+- [x] **Tasse e margini** in una sezione chiusa in fondo alla pagina, che si apre al clic, con una riga di riepilogo
+- [x] **Voci di costo** senza le descrizioni lunghe (la nota resta nel modulo di modifica)
+- [x] Test: prezzo consigliato, prezzo minimo e sconto massimo, stato del prezzo, creazione ed eliminazione del prodotto
+- [x] Verificato con screenshot a 390 e 1440 px; prodotto di prova creato ed eliminato dall'interfaccia
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

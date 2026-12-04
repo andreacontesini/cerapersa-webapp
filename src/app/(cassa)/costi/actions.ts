@@ -5,7 +5,9 @@ import { currentUser } from "@/lib/auth/server";
 import { parseCostItemInput, parseCostProductInput, parseCostSettingsInput } from "@/lib/costs";
 import {
   addCostItem,
+  createCostProduct,
   deleteCostItem,
+  deleteCostProduct,
   updateCostItem,
   updateCostProduct,
   updateCostSettings,
@@ -45,16 +47,35 @@ export async function deleteCostItemAction(id: number): Promise<CostResult> {
   return { ok: true };
 }
 
+export interface CostProductForm {
+  name: string;
+  description: string;
+  price: string;
+  lines: { itemId: number; qty: string }[];
+}
+
+/** Nuovo prodotto (id null) o modifica di nome, descrizione, prezzo e ricetta. */
 export async function saveCostProductAction(
-  id: number,
-  data: { price: string; lines: { itemId: number; qty: string }[] },
+  id: number | null,
+  data: CostProductForm,
 ): Promise<CostResult> {
   const me = await currentUser();
   if (!me) return NOT_LOGGED;
-  if (!validId(id)) return { ok: false, error: "Prodotto non valido." };
+  if (id !== null && !validId(id)) return { ok: false, error: "Prodotto non valido." };
   const parsed = parseCostProductInput(data);
   if (!parsed.ok) return parsed;
-  await updateCostProduct(getDb(), id, parsed.value, me.id);
+  const db = getDb();
+  if (id === null) await createCostProduct(db, parsed.value, me.id);
+  else await updateCostProduct(db, id, parsed.value, me.id);
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteCostProductAction(id: number): Promise<CostResult> {
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
+  if (!validId(id)) return { ok: false, error: "Prodotto non valido." };
+  await deleteCostProduct(getDb(), id);
   refresh();
   return { ok: true };
 }

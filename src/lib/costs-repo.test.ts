@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   addCostItem,
+  createCostProduct,
   deleteCostItem,
+  deleteCostProduct,
   getCostData,
   updateCostItem,
   updateCostProduct,
@@ -18,6 +20,8 @@ const wood = {
   url: null,
   note: null,
 };
+
+const head = { name: "Pacchetto", description: null };
 
 async function seeded() {
   const db = createTestDb();
@@ -42,7 +46,8 @@ describe("costi su D1", () => {
       coefficient_pct: 67,
       tax_pct: 15,
       contributions_pct: 0,
-      min_margin_pct: 60,
+      target_margin_pct: 70,
+      promo_margin_pct: 50,
     });
   });
 
@@ -55,6 +60,7 @@ describe("costi su D1", () => {
       db,
       products[0].id,
       {
+        ...head,
         salePriceCents: 600,
         lines: [
           { itemId: legno.id, qty: 3 },
@@ -70,7 +76,7 @@ describe("costi su D1", () => {
     await updateCostProduct(
       db,
       products[0].id,
-      { salePriceCents: 600, lines: [{ itemId: bag.id, qty: 1 }] },
+      { ...head, salePriceCents: 600, lines: [{ itemId: bag.id, qty: 1 }] },
       null,
     );
     data = await getCostData(db);
@@ -93,7 +99,7 @@ describe("costi su D1", () => {
     await updateCostProduct(
       db,
       products[0].id,
-      { salePriceCents: 500, lines: [{ itemId: legno.id, qty: 3 }] },
+      { ...head, salePriceCents: 500, lines: [{ itemId: legno.id, qty: 3 }] },
       null,
     );
     expect(await deleteCostItem(db, legno.id)).toBe(false);
@@ -109,9 +115,40 @@ describe("costi su D1", () => {
       coefficient_pct: 40,
       tax_pct: 5,
       contributions_pct: 10,
-      min_margin_pct: 55,
+      target_margin_pct: 65,
+      promo_margin_pct: 45,
     };
     await updateCostSettings(db, s, null);
     expect((await getCostData(db)).settings).toEqual(s);
+  });
+
+  it("crea ed elimina un prodotto con la ricetta", async () => {
+    const db = await seeded();
+    const { items } = await getCostData(db);
+    const legno = items.find((i) => i.name === "Legno")!;
+    await createCostProduct(
+      db,
+      {
+        name: "Nuovo",
+        description: "Prova",
+        salePriceCents: 800,
+        lines: [{ itemId: legno.id, qty: 5 }],
+      },
+      null,
+    );
+    let data = await getCostData(db);
+    expect(data.products.map((p) => [p.name, p.sort])).toEqual([
+      ["Pacchetto", 0],
+      ["Nuovo", 1],
+    ]);
+    const nuovo = data.products[1];
+    expect(nuovo.description).toBe("Prova");
+    expect(data.recipe).toEqual([{ product_id: nuovo.id, item_id: legno.id, qty: 5 }]);
+
+    await deleteCostProduct(db, nuovo.id);
+    data = await getCostData(db);
+    expect(data.products.map((p) => p.name)).toEqual(["Pacchetto"]);
+    expect(data.recipe).toEqual([]);
+    expect(await deleteCostItem(db, legno.id)).toBe(true); // non più usata
   });
 });

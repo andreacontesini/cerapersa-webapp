@@ -20,7 +20,8 @@ const DEFAULT_SETTINGS: CostSettings = {
   coefficient_pct: 67,
   tax_pct: 15,
   contributions_pct: 0,
-  min_margin_pct: 60,
+  target_margin_pct: 70,
+  promo_margin_pct: 50,
 };
 
 /** Tutto quello che serve alla pagina Costi. */
@@ -36,7 +37,8 @@ export async function getCostData(db: D1Database): Promise<CostData> {
     db.prepare("SELECT product_id, item_id, qty FROM cost_recipe_lines").all<RecipeLine>(),
     db
       .prepare(
-        "SELECT regime, coefficient_pct, tax_pct, contributions_pct, min_margin_pct FROM cost_settings WHERE id = 1",
+        `SELECT regime, coefficient_pct, tax_pct, contributions_pct, target_margin_pct, promo_margin_pct
+         FROM cost_settings WHERE id = 1`,
       )
       .first<CostSettings>(),
   ]);
@@ -86,7 +88,37 @@ export async function deleteCostItem(db: D1Database, id: number): Promise<boolea
   return true;
 }
 
-/** Nuovo prezzo e nuova ricetta del prodotto, tutto insieme. */
+const recipeInserts = (
+  db: D1Database,
+  productWhere: { sql: string; value: unknown },
+  lines: CostProductInput["lines"],
+) =>
+  lines.map((l) =>
+    db
+      .prepare(
+        `INSERT INTO cost_recipe_lines (product_id, item_id, qty)
+         SELECT p.id, i.id, ? FROM cost_products p, cost_items i
+         WHERE ${productWhere.sql} AND i.id = ?`,
+      )
+      .bind(l.qty, productWhere.value, l.itemId),
+  );
+
+/** Nuovo prodotto con la sua ricetta, tutto insieme; in fondo all'elenco. */
+export async function createCostProduct(db: D1Database, v: CostProductInput, by: number | null) {
+  // codice interno per agganciare la ricetta nello stesso batch
+  const code = `app-${crypto.randomUUID()}`;
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO cost_products (code, name, description, sale_price_cents, sort, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort), -1) + 1 FROM cost_products), ?, ?)`,
+      )
+      .bind(code, v.name, v.description, v.salePriceCents, now(), by),
+    ...recipeInserts(db, { sql: "p.code = ?", value: code }, v.lines),
+  ]);
+}
+
+/** Nome, descrizione, prezzo e ricetta del prodotto, tutto insieme. */
 export async function updateCostProduct(
   db: D1Database,
   id: number,
@@ -96,18 +128,20 @@ export async function updateCostProduct(
   await db.batch([
     db
       .prepare(
-        "UPDATE cost_products SET sale_price_cents = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+        `UPDATE cost_products SET name = ?, description = ?, sale_price_cents = ?, updated_at = ?,
+         updated_by = ? WHERE id = ?`,
       )
-      .bind(v.salePriceCents, now(), by, id),
+      .bind(v.name, v.description, v.salePriceCents, now(), by, id),
     db.prepare("DELETE FROM cost_recipe_lines WHERE product_id = ?").bind(id),
-    ...v.lines.map((l) =>
-      db
-        .prepare(
-          `INSERT INTO cost_recipe_lines (product_id, item_id, qty)
-           SELECT ?, id, ? FROM cost_items WHERE id = ?`,
-        )
-        .bind(id, l.qty, l.itemId),
-    ),
+    ...recipeInserts(db, { sql: "p.id = ?", value: id }, v.lines),
+  ]);
+}
+
+/** Elimina il prodotto e la sua ricetta (le voci di costo restano). */
+export async function deleteCostProduct(db: D1Database, id: number) {
+  await db.batch([
+    db.prepare("DELETE FROM cost_recipe_lines WHERE product_id = ?").bind(id),
+    db.prepare("DELETE FROM cost_products WHERE id = ?").bind(id),
   ]);
 }
 
@@ -115,8 +149,17 @@ export async function updateCostSettings(db: D1Database, s: CostSettings, by: nu
   await db
     .prepare(
       `UPDATE cost_settings SET regime = ?, coefficient_pct = ?, tax_pct = ?, contributions_pct = ?,
-       min_margin_pct = ?, updated_at = ?, updated_by = ? WHERE id = 1`,
+       target_margin_pct = ?, promo_margin_pct = ?, updated_at = ?, updated_by = ? WHERE id = 1`,
     )
-    .bind(s.regime, s.coefficient_pct, s.tax_pct, s.contributions_pct, s.min_margin_pct, now(), by)
+    .bind(
+      s.regime,
+      s.coefficient_pct,
+      s.tax_pct,
+      s.contributions_pct,
+      s.target_margin_pct,
+      s.promo_margin_pct,
+      now(),
+      by,
+    )
     .run();
 }

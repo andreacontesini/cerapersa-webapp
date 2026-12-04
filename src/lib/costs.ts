@@ -56,7 +56,10 @@ export interface CostSettings {
   coefficient_pct: number;
   tax_pct: number;
   contributions_pct: number;
-  min_margin_pct: number;
+  /** Margine del prezzo consigliato */
+  target_margin_pct: number;
+  /** Margine sotto cui non scendere in promozione */
+  promo_margin_pct: number;
 }
 
 /** Costo di una unità (g, ml, pezzo, stick) in centesimi, con i decimali. */
@@ -72,7 +75,9 @@ export const lineCostCents = (item: Pick<CostItem, "pack_qty" | "pack_price_cent
  * Reddito = prezzo × coefficiente; i contributi si calcolano sul reddito e si deducono
  * prima dell'imposta sostitutiva. Il minimo fisso INPS non c'è: non dipende dai pezzi venduti.
  */
-export function forfettarioShare(s: Omit<CostSettings, "regime" | "min_margin_pct">): number {
+export function forfettarioShare(
+  s: Pick<CostSettings, "coefficient_pct" | "tax_pct" | "contributions_pct">,
+): number {
   const coef = s.coefficient_pct / 100;
   const contrib = s.contributions_pct / 100;
   const tax = s.tax_pct / 100;
@@ -98,24 +103,24 @@ export function scenario(priceCents: number, costCents: number, share: number): 
   return { taxCents, netCents, marginPct };
 }
 
-/** Passo di arrotondamento del prezzo consigliato: 50 centesimi. */
+/** Passo di arrotondamento dei prezzi proposti: 50 centesimi. */
 export const PRICE_STEP_CENTS = 50;
 
 /**
- * Prezzo più basso (a passi di 50 centesimi) con cui il margine raggiunge il minimo.
- * null se il minimo non è raggiungibile (tasse + margine ≥ 100%).
+ * Prezzo più basso (a passi di 50 centesimi, arrotondato in su) con cui il margine arriva
+ * almeno a marginPct. null se non è raggiungibile (tasse + margine ≥ 100%).
  */
-export function recommendedPriceCents(
+export function priceForMarginCents(
   costCents: number,
   share: number,
-  minMarginPct: number,
+  marginPct: number,
 ): number | null {
-  const room = 1 - share - minMarginPct / 100;
+  const room = 1 - share - marginPct / 100;
   if (room <= 0) return null;
   const exact = costCents / room;
   let price = Math.max(PRICE_STEP_CENTS, Math.ceil(exact / PRICE_STEP_CENTS) * PRICE_STEP_CENTS);
   // l'arrotondamento delle tasse al centesimo può lasciare il margine appena sotto
-  while (scenario(price, costCents, share).marginPct < minMarginPct) price += PRICE_STEP_CENTS;
+  while (scenario(price, costCents, share).marginPct < marginPct) price += PRICE_STEP_CENTS;
   return price;
 }
 
@@ -141,14 +146,30 @@ export interface ProductAnalysis {
   /** Senza P.IVA: nessuna tassa per pezzo */
   today: Scenario;
   forfettario: Scenario;
-  /** Il regime scelto per gli avvisi */
+  /** Il regime scelto per consigli e avvisi */
   current: Scenario;
-  low: boolean;
-  /** Prezzo consigliato quando il margine è sotto il minimo (null se va bene o non raggiungibile) */
+  /**
+   * ok: margine almeno quello consigliato; low: tra il margine delle promozioni e quello
+   * consigliato; too-low: sotto il margine delle promozioni
+   */
+  status: PriceStatus;
+  /** Prezzo consigliato (margine consigliato); null se non raggiungibile */
   recommendedCents: number | null;
+  /** Prezzo più basso in promozione (margine delle promozioni); null se non raggiungibile */
+  promoFloorCents: number | null;
+  /** Sconto massimo sul prezzo attuale, in percentuale intera (0 se già al minimo o sotto) */
+  maxDiscountPct: number | null;
   breakEvenCents: number;
   /** La voce che pesa di più sul costo */
   biggest: AnalyzedLine | null;
+}
+
+export type PriceStatus = "ok" | "low" | "too-low";
+
+/** Sconto massimo, arrotondato per difetto, per non scendere sotto il prezzo minimo. */
+export function maxDiscountPct(priceCents: number, floorCents: number): number {
+  if (floorCents >= priceCents) return 0;
+  return Math.floor(((priceCents - floorCents) / priceCents) * 100);
 }
 
 export function analyzeProduct(
@@ -180,7 +201,13 @@ export function analyzeProduct(
   const share = regimeShare(settings);
   const price = product.sale_price_cents;
   const current = scenario(price, costCents, share);
-  const low = current.marginPct < settings.min_margin_pct;
+  const status: PriceStatus =
+    current.marginPct >= settings.target_margin_pct
+      ? "ok"
+      : current.marginPct >= settings.promo_margin_pct
+        ? "low"
+        : "too-low";
+  const promoFloorCents = priceForMarginCents(costCents, share, settings.promo_margin_pct);
   return {
     product,
     lines,
@@ -188,8 +215,10 @@ export function analyzeProduct(
     today: scenario(price, costCents, 0),
     forfettario: scenario(price, costCents, forfettarioShare(settings)),
     current,
-    low,
-    recommendedCents: low ? recommendedPriceCents(costCents, share, settings.min_margin_pct) : null,
+    status,
+    recommendedCents: priceForMarginCents(costCents, share, settings.target_margin_pct),
+    promoFloorCents,
+    maxDiscountPct: promoFloorCents === null ? null : maxDiscountPct(price, promoFloorCents),
     breakEvenCents: breakEvenCents(costCents, share),
     biggest: lines[0] ?? null,
   };
@@ -275,15 +304,29 @@ export function parseCostItemInput(data: Record<string, unknown>): Parsed<CostIt
 }
 
 export interface CostProductInput {
+  name: string;
+  description: string | null;
   salePriceCents: number;
   lines: { itemId: number; qty: number }[];
 }
 
-/** Valida prezzo e ricetta di un prodotto. Righe con quantità vuota = voce tolta. */
+const productHeadSchema = z.object({
+  name: z.string().trim().min(1, "Scrivi il nome del prodotto").max(60, "Nome troppo lungo"),
+  description: optionalText(160, "Descrizione troppo lunga"),
+});
+
+/** Valida nome, prezzo e ricetta di un prodotto. Righe con quantità vuota = voce tolta. */
 export function parseCostProductInput(data: {
+  name: unknown;
+  description: unknown;
   price: unknown;
   lines: { itemId: unknown; qty: unknown }[];
 }): Parsed<CostProductInput> {
+  const head = productHeadSchema.safeParse({
+    name: str(data.name),
+    description: str(data.description),
+  });
+  if (!head.success) return { ok: false, error: head.error.issues[0].message };
   const salePriceCents = parseEuroInput(str(data.price));
   if (salePriceCents === null || salePriceCents <= 0) {
     return { ok: false, error: "Prezzo di vendita non valido: usa per esempio 24,00." };
@@ -301,7 +344,7 @@ export function parseCostProductInput(data: {
     lines.push({ itemId, qty });
   }
   if (lines.length === 0) return { ok: false, error: "La ricetta deve avere almeno una voce." };
-  return { ok: true, value: { salePriceCents, lines } };
+  return { ok: true, value: { ...head.data, salePriceCents, lines } };
 }
 
 /** Valida le impostazioni di tasse e avvisi. */
@@ -316,10 +359,25 @@ export function parseCostSettingsInput(data: Record<string, unknown>): Parsed<Co
   if (tax_pct === null) return { ok: false, error: "Imposta: da 0 a 100%." };
   const contributions_pct = parsePercent(str(data.contributions), 0, 100);
   if (contributions_pct === null) return { ok: false, error: "Contributi: da 0 a 100%." };
-  const min_margin_pct = parsePercent(str(data.minMargin), 0, 95);
-  if (min_margin_pct === null) return { ok: false, error: "Margine minimo: da 0 a 95%." };
+  const target_margin_pct = parsePercent(str(data.targetMargin), 1, 95);
+  if (target_margin_pct === null) return { ok: false, error: "Margine consigliato: da 1 a 95%." };
+  const promo_margin_pct = parsePercent(str(data.promoMargin), 0, 95);
+  if (promo_margin_pct === null) return { ok: false, error: "Margine in promozione: da 0 a 95%." };
+  if (promo_margin_pct > target_margin_pct) {
+    return {
+      ok: false,
+      error: "Il margine in promozione non può superare quello del prezzo consigliato.",
+    };
+  }
   return {
     ok: true,
-    value: { regime, coefficient_pct, tax_pct, contributions_pct, min_margin_pct },
+    value: {
+      regime,
+      coefficient_pct,
+      tax_pct,
+      contributions_pct,
+      target_margin_pct,
+      promo_margin_pct,
+    },
   };
 }
