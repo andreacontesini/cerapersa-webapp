@@ -15,15 +15,17 @@ import { cn } from "@/lib/utils";
 
 /**
  * Sezioni nell'ordine in cui si usano a un mercatino: prima l'evento, poi il carico dei pezzi,
- * la cassa e infine le vendite; in fondo le statistiche di tutti i mercatini e i costi di produzione. Senza un evento attivo funziona solo Eventi: le altre voci
- * restano visibili ma spente (una specie di percorso guidato).
+ * la cassa e infine le vendite; in fondo le statistiche di tutti i mercatini e i costi di produzione.
+ * Senza un evento attivo il Carico resta visibile ma spento; Cassa e Vendite servono alle vendite
+ * dirette.
  */
 const LINKS = [
   { href: "/eventi", label: "Eventi", icon: CalendarDays, needsEvent: false },
   { href: "/carico", label: "Carico", icon: PackageOpen, needsEvent: true },
   // Senza evento attivo la cassa fa vendite dirette
   { href: "/", label: "Cassa", icon: ShoppingBasket, needsEvent: false },
-  { href: "/vendite", label: "Vendite", icon: ReceiptText, needsEvent: true },
+  // Senza evento attivo: le vendite dirette dell'anno
+  { href: "/vendite", label: "Vendite", icon: ReceiptText, needsEvent: false },
   // Dati di tutti i mercatini: servono anche senza evento attivo
   { href: "/statistiche", label: "Statistiche", icon: ChartColumn, needsEvent: false },
   // Costi di produzione e prezzi consigliati: non dipendono da un evento

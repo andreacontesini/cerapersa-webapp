@@ -1,6 +1,6 @@
 "use client";
 
-import { PAYMENT_LABELS } from "@/lib/direct-sales";
+import { CHANNEL_PAYMENTS, PAYMENT_LABELS, type PaymentMethod } from "@/lib/direct-sales";
 import { retryWhileBusy } from "@/components/busy-retry";
 import { MoreHorizontal } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatEuro } from "@/lib/money";
 import type { SaleWithLines } from "@/lib/sales-repo";
-import { formatTime } from "@/lib/time";
+import { formatDate, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { cancelSaleAction, changePaymentAction } from "./actions";
 import { withProgress } from "@/components/progress-toast";
@@ -35,14 +35,19 @@ function discountLabel(l: SaleWithLines["lines"][number]) {
 export function SalesList({
   sales,
   readOnly = false,
+  direct = false,
 }: {
   sales: SaleWithLines[];
   readOnly?: boolean;
+  /** Vendite dirette: data al posto dell'ora (possono essere di giorni diversi) */
+  direct?: boolean;
 }) {
   if (sales.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-linea px-4 py-10 text-center text-sm text-muted-foreground">
-        Nessuna vendita per questo evento. Le vendite confermate in cassa compaiono qui.
+        {direct
+          ? "Nessuna vendita diretta in questo anno. Le vendite fatte in cassa a mercatino spento compaiono qui."
+          : "Nessuna vendita per questo evento. Le vendite confermate in cassa compaiono qui."}
       </p>
     );
   }
@@ -51,7 +56,7 @@ export function SalesList({
       {/* Telefono: una scheda per vendita */}
       <ul className="flex flex-col gap-2 md:hidden">
         {sales.map((s) => (
-          <SaleCard key={s.sale.id} item={s} readOnly={readOnly} />
+          <SaleCard key={s.sale.id} item={s} readOnly={readOnly} direct={direct} />
         ))}
       </ul>
       <div className="hidden overflow-x-auto rounded-lg border border-linea bg-card md:block">
@@ -61,8 +66,8 @@ export function SalesList({
               <th scope="col" className="w-12 py-2 pl-4 font-normal">
                 N.
               </th>
-              <th scope="col" className="w-16 py-2 font-normal">
-                Ora
+              <th scope="col" className={cn("py-2 font-normal", direct ? "w-24" : "w-16")}>
+                {direct ? "Data" : "Ora"}
               </th>
               <th scope="col" className="w-24 py-2 font-normal">
                 Operatore
@@ -83,7 +88,7 @@ export function SalesList({
           </thead>
           <tbody className="divide-y divide-linea">
             {sales.map((s) => (
-              <SaleRow key={s.sale.id} item={s} readOnly={readOnly} />
+              <SaleRow key={s.sale.id} item={s} readOnly={readOnly} direct={direct} />
             ))}
           </tbody>
         </table>
@@ -96,7 +101,9 @@ export function SalesList({
 function useSaleActions(sale: SaleWithLines["sale"]) {
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
-  const other: "contanti" | "sumup" = sale.payment === "contanti" ? "sumup" : "contanti";
+  // Metodi in cui si può cambiare: al mercatino contanti e SumUp, nelle vendite dirette anche PayPal
+  const others = CHANNEL_PAYMENTS[sale.channel].filter((p) => p !== sale.payment);
+  const direct = sale.channel === "diretta";
 
   const cancel = () =>
     startTransition(async () => {
@@ -111,29 +118,46 @@ function useSaleActions(sale: SaleWithLines["sale"]) {
       }
       setConfirming(false);
       toast.success(
-        `Vendita n. ${sale.event_number} annullata: pezzi rimessi in giacenza e al banco`,
+        direct
+          ? `Vendita diretta n. ${sale.event_number} annullata: pezzi rimessi in giacenza`
+          : `Vendita n. ${sale.event_number} annullata: pezzi rimessi in giacenza e al banco`,
       );
     });
 
-  const switchPayment = () =>
+  const switchPayment = (to: PaymentMethod) =>
     startTransition(async () => {
       const res = await withProgress("Cambio pagamento", EXPECTED_MS.changePayment, () =>
-        changePaymentAction(sale.id, other),
+        changePaymentAction(sale.id, to),
       );
       if (!res.ok) toast.error(res.error);
       else
         toast.success(
-          `Vendita n. ${sale.event_number}: pagamento cambiato in ${PAYMENT_LABEL[other]}`,
+          `Vendita n. ${sale.event_number}: pagamento cambiato in ${PAYMENT_LABEL[to]}`,
         );
     });
 
-  return { confirming, setConfirming, pending, other, cancel, switchPayment };
+  /** Testo della conferma di annullamento */
+  const cancelQuestion = `Annullare la vendita n. ${sale.event_number} da ${formatEuro(sale.total_cents)}? I pezzi tornano in giacenza${direct ? "" : " e al banco"}.`;
+
+  return { confirming, setConfirming, pending, others, cancel, switchPayment, cancelQuestion };
 }
 
-function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }) {
+function SaleRow({
+  item,
+  readOnly,
+  direct,
+}: {
+  item: SaleWithLines;
+  readOnly: boolean;
+  direct: boolean;
+}) {
   const { sale, lines } = item;
   const cancelled = sale.status === "cancelled";
-  const { confirming, setConfirming, pending, other, cancel, switchPayment } = useSaleActions(sale);
+  const { confirming, setConfirming, pending, others, cancel, switchPayment, cancelQuestion } =
+    useSaleActions(sale);
+  const when = direct
+    ? formatDate(new Date(sale.created_at))
+    : formatTime(new Date(sale.created_at));
 
   const strike = cancelled && "text-muted-foreground line-through";
 
@@ -142,7 +166,7 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
       {/* Annullata: resta nell'elenco, attenuata; non conta nei totali né blocca il carico */}
       <tr className={cn("align-top", cancelled && "opacity-45", pending && "opacity-60")}>
         <td className="py-2.5 pl-4 text-muted-foreground tabular-nums">{sale.event_number}</td>
-        <td className="py-2.5 tabular-nums">{formatTime(new Date(sale.created_at))}</td>
+        <td className="py-2.5 tabular-nums">{when}</td>
         <td className="py-2.5 pr-3">
           <span className={cn("block truncate", !sale.created_by_name && "text-muted-foreground")}>
             {sale.created_by_name ?? "—"}
@@ -213,9 +237,11 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
                 <MoreHorizontal aria-hidden />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-48">
-                <DropdownMenuItem onClick={switchPayment}>
-                  Cambia in {PAYMENT_LABEL[other]}
-                </DropdownMenuItem>
+                {others.map((p) => (
+                  <DropdownMenuItem key={p} onClick={() => switchPayment(p)}>
+                    Cambia in {PAYMENT_LABEL[p]}
+                  </DropdownMenuItem>
+                ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
                   Annulla vendita…
@@ -229,10 +255,7 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
         <tr className="bg-mattone-chiaro">
           <td colSpan={7} className="px-4 py-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="flex-1">
-                Annullare la vendita n. {sale.event_number} da {formatEuro(sale.total_cents)}? I
-                pezzi tornano in giacenza e al banco.
-              </span>
+              <span className="flex-1">{cancelQuestion}</span>
               <Button
                 size="sm"
                 variant="outline"
@@ -252,10 +275,22 @@ function SaleRow({ item, readOnly }: { item: SaleWithLines; readOnly: boolean })
   );
 }
 
-function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }) {
+function SaleCard({
+  item,
+  readOnly,
+  direct,
+}: {
+  item: SaleWithLines;
+  readOnly: boolean;
+  direct: boolean;
+}) {
   const { sale, lines } = item;
   const cancelled = sale.status === "cancelled";
-  const { confirming, setConfirming, pending, other, cancel, switchPayment } = useSaleActions(sale);
+  const { confirming, setConfirming, pending, others, cancel, switchPayment, cancelQuestion } =
+    useSaleActions(sale);
+  const when = direct
+    ? formatDate(new Date(sale.created_at))
+    : formatTime(new Date(sale.created_at));
   const strike = cancelled && "text-muted-foreground line-through";
   const customer = [
     [sale.customer_first_name, sale.customer_last_name].filter(Boolean).join(" "),
@@ -275,7 +310,7 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="text-xs text-muted-foreground">
-            N. {sale.event_number} · {formatTime(new Date(sale.created_at))}
+            N. {sale.event_number} · {when}
             {sale.created_by_name ? ` · ${sale.created_by_name}` : ""}
           </p>
           <p className={cn("text-lg font-semibold tabular-nums", strike)}>
@@ -305,9 +340,11 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
               <MoreHorizontal aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-52">
-              <DropdownMenuItem className="h-11" onClick={switchPayment}>
-                Cambia in {PAYMENT_LABEL[other]}
-              </DropdownMenuItem>
+              {others.map((p) => (
+                <DropdownMenuItem key={p} className="h-11" onClick={() => switchPayment(p)}>
+                  Cambia in {PAYMENT_LABEL[p]}
+                </DropdownMenuItem>
+              ))}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="h-11"
@@ -351,10 +388,7 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
       ) : null}
       {confirming ? (
         <div className="flex flex-col gap-2 rounded-md bg-mattone-chiaro p-3 text-sm">
-          <p>
-            Annullare la vendita n. {sale.event_number} da {formatEuro(sale.total_cents)}? I pezzi
-            tornano in giacenza e al banco.
-          </p>
+          <p>{cancelQuestion}</p>
           <div className="flex gap-2">
             <Button
               className="h-11 flex-1"

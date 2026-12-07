@@ -213,7 +213,8 @@ async function resume(
  */
 export async function cancelSale(
   saleId: string,
-  activeEventId: string,
+  /** Evento attivo (null se nessuno): le vendite dirette si annullano comunque */
+  activeEventId: string | null,
   db: D1Database,
   env: WooEnv = getWooEnv(),
   /** Operatore che annulla */
@@ -224,7 +225,7 @@ export async function cancelSale(
   const { sale, lines } = found;
   if (sale.status === "cancelled")
     throw new SaleError(`La vendita n. ${sale.event_number} è già annullata.`);
-  if (sale.event_id !== activeEventId) {
+  if (sale.channel !== "diretta" && sale.event_id !== activeEventId) {
     throw new SaleError("Si possono annullare solo le vendite dell'evento attivo.");
   }
   assertWriteAllowed(wooIds(lines.map((l) => l.product_id)), env.WOO_WRITE_ALLOWLIST);

@@ -186,6 +186,50 @@ export async function listSales(db: D1Database, eventId: string): Promise<SaleWi
   return sales.map((sale) => ({ sale, lines: bySale.get(sale.id) ?? [] }));
 }
 
+/** Anno della vendita in Italia (come nelle statistiche: +1 ora, basta per l'anno). */
+const ROME_YEAR = "strftime('%Y', s.created_at, '+1 hour')";
+
+/** Vendite dirette di un anno, le più recenti prima (anche quelle registrate con un giorno passato). */
+export async function listDirectSales(db: D1Database, year: number): Promise<SaleWithLines[]> {
+  const y = String(year);
+  const [{ results: sales }, { results: lines }] = await Promise.all([
+    db
+      .prepare(
+        `SELECT s.*, ${EVENT_NUMBER}, c.display_name AS created_by_name, x.display_name AS cancelled_by_name,
+           p.display_name AS payment_changed_by_name
+         FROM sales s
+         LEFT JOIN users c ON c.id = s.created_by
+         LEFT JOIN users x ON x.id = s.cancelled_by
+         LEFT JOIN users p ON p.id = s.payment_changed_by
+         WHERE s.channel = 'diretta' AND ${ROME_YEAR} = ?
+         ORDER BY s.created_at DESC, s.number DESC`,
+      )
+      .bind(y)
+      .all<SaleListRow>(),
+    db
+      .prepare(
+        `SELECT l.* FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+         WHERE s.channel = 'diretta' AND ${ROME_YEAR} = ? ORDER BY l.rowid`,
+      )
+      .bind(y)
+      .all<SaleLineRow>(),
+  ]);
+  const bySale = new Map<string, SaleLineRow[]>();
+  for (const l of lines) bySale.set(l.sale_id, [...(bySale.get(l.sale_id) ?? []), l]);
+  return sales.map((sale) => ({ sale, lines: bySale.get(sale.id) ?? [] }));
+}
+
+/** Anni con almeno una vendita diretta, dal più recente. */
+export async function directSaleYears(db: D1Database): Promise<number[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT DISTINCT CAST(${ROME_YEAR} AS INTEGER) AS year FROM sales s
+       WHERE s.channel = 'diretta' ORDER BY year DESC`,
+    )
+    .all<{ year: number }>();
+  return results.map((r) => r.year);
+}
+
 /** Salva il piano di annullamento solo se non ce n'è già uno (prima richiesta vince). */
 export async function claimCancelPlan(db: D1Database, id: string, plan: unknown) {
   await db

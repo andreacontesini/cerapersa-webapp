@@ -6,7 +6,8 @@ import { getCatalog, patchCatalogStock } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { addExpense, parseExpenseInput, removeExpense } from "@/lib/expenses-repo";
-import { setPayment } from "@/lib/sales-repo";
+import { CHANNEL_PAYMENTS, type PaymentMethod } from "@/lib/direct-sales";
+import { getSale, setPayment } from "@/lib/sales-repo";
 import { cancelSale, SaleError } from "@/lib/sales-service";
 import { StockBusyError, withStockLock } from "@/lib/stock-lock";
 import { systemLog } from "@/lib/system-log";
@@ -19,11 +20,11 @@ export async function cancelSaleAction(saleId: string): Promise<Result> {
   const me = await currentUser();
   if (!me) return NOT_LOGGED;
   try {
-    const { event } = await getCatalog();
-    if (event.status !== "active") return { ok: false, error: "Nessun evento attivo." };
     const db = getDb();
+    // Vendite del mercatino: solo con il loro evento attivo; vendite dirette: sempre
+    const activeId = await activeEventId();
     const plan = await withStockLock(db, { userName: me.display_name, operation: "cancel" }, () =>
-      cancelSale(saleId, event.event.id, db, getWooEnv(), me.id),
+      cancelSale(saleId, activeId, db, getWooEnv(), me.id),
     );
     await patchCatalogStock(
       Object.entries(plan).map(([id, t]) => ({
@@ -60,15 +61,17 @@ export async function cancelSaleAction(saleId: string): Promise<Result> {
   }
 }
 
-export async function changePaymentAction(
-  saleId: string,
-  payment: "contanti" | "sumup",
-): Promise<Result> {
+export async function changePaymentAction(saleId: string, payment: PaymentMethod): Promise<Result> {
   const me = await currentUser();
   if (!me) return NOT_LOGGED;
-  if (payment !== "contanti" && payment !== "sumup")
+  const db = getDb();
+  const found = await getSale(db, saleId);
+  if (!found) return { ok: false, error: "Vendita non trovata." };
+  // Al mercatino contanti e SumUp, nelle vendite dirette anche PayPal
+  if (!CHANNEL_PAYMENTS[found.sale.channel].includes(payment)) {
     return { ok: false, error: "Metodo non valido." };
-  await setPayment(getDb(), saleId, payment, me.id);
+  }
+  await setPayment(db, saleId, payment, me.id);
   refresh();
   return { ok: true };
 }

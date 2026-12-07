@@ -655,6 +655,16 @@ Vendite fuori da mercatini e sito (amici, consegne a mano): si fanno in cassa **
 
 ---
 
+## Step 34 – Elenco e annullamento delle vendite dirette ✅
+
+- [x] Pagina **Vendite** attiva anche senza evento: elenco delle vendite dirette dell'anno (scelta dell'anno), totali per pagamento, prodotti venduti, cambio del pagamento (contanti, SumUp, PayPal)
+- [x] **Annullamento** di una vendita diretta, anche senza evento attivo: la giacenza torna su WooCommerce (sotto `withStockLock`); le righe dei prodotti personalizzati non toccano giacenze
+- [x] Test: elenco per anno, annullamento, cambio pagamento, vendite del mercatino annullabili solo con il loro evento attivo
+- [x] Verificato con screenshot a 390 e 1440 px (dati di prova nel database locale, poi tolti)
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

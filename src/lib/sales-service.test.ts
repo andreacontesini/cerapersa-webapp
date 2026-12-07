@@ -6,7 +6,14 @@ import { insertEvent } from "./events-repo";
 import type { WooEnv } from "./env";
 import type { SaleInput } from "./sale";
 import { createFirstUser, createUser } from "./auth/users-repo";
-import { listSales, setPayment, validSalesCount } from "./sales-repo";
+import {
+  directSaleYears,
+  getSale,
+  listDirectSales,
+  listSales,
+  setPayment,
+  validSalesCount,
+} from "./sales-repo";
 import { cancelSale, registerSale } from "./sales-service";
 import { StockBusyError, tryAcquire, withStockLock } from "./stock-lock";
 import type { WooProduct } from "./woo/types";
@@ -218,6 +225,71 @@ describe("vendita diretta (a mercatino spento)", () => {
     ).rejects.toThrow("non ha il nome");
   });
 
+  it("elenco per anno (giorno in Italia), dalla più recente", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    const one = (saleId: string, soldOn: string) =>
+      registerSale(
+        direct({
+          saleId,
+          soldOn,
+          expectedTotalCents: 2400,
+          lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null }],
+        }),
+        db,
+        env,
+      );
+    vi.useFakeTimers({ now: new Date("2026-03-10T10:00:00Z"), toFake: ["Date"] });
+    try {
+      await one("00000000-0000-4000-8000-000000000001", "2025-12-31");
+      await one("00000000-0000-4000-8000-000000000002", "2026-01-02");
+      await one("00000000-0000-4000-8000-000000000003", "2026-02-20");
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(await directSaleYears(db)).toEqual([2026, 2025]);
+    const list = await listDirectSales(db, 2026);
+    expect(list.map((s) => s.sale.event_number)).toEqual([3, 2]);
+    expect((await listDirectSales(db, 2025)).map((s) => s.sale.event_number)).toEqual([1]);
+    // le vendite del mercatino non compaiono
+    expect(await listDirectSales(db, 2024)).toEqual([]);
+  });
+
+  it("annullamento senza evento attivo: la giacenza torna, le righe personalizzate no", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    const input = direct({
+      expectedTotalCents: 3900,
+      lines: [
+        { productId: -5, name: "Candela nuova", unitPriceCents: 1500, qty: 1, discount: null },
+        { productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null },
+      ],
+    });
+    await registerSale(input, db, env);
+    expect(woo.stock()).toBe(4);
+    const plan = await cancelSale(input.saleId, null, db, env);
+    expect(plan).toEqual({ "1": { stock: 5 } });
+    expect(woo.stock()).toBe(5);
+    expect((await getSale(db, input.saleId))!.sale.status).toBe("cancelled");
+  });
+
+  it("cambio pagamento fra contanti, SumUp e PayPal", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    const input = direct({
+      payment: "contanti",
+      cashReceivedCents: 5000,
+      expectedTotalCents: 2400,
+      lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null }],
+    });
+    await registerSale(input, db, env);
+    await setPayment(db, input.saleId, "paypal");
+    expect((await getSale(db, input.saleId))!.sale).toMatchObject({
+      payment: "paypal",
+      cash_received_cents: null,
+    });
+  });
+
   it("pagamento valido per il canale e data non futura", async () => {
     const { saleInputSchema } = await import("./sale");
     expect(saleInputSchema.safeParse(direct({ payment: "sumup" })).success).toBe(true);
@@ -422,6 +494,13 @@ describe("annullamento della vendita", () => {
     await registerSale(sale(), db, env);
     await cancelSale(sale().saleId, "e1", db, env);
     await expect(cancelSale(sale().saleId, "e1", db, env)).rejects.toThrow(/già annullata/);
+  });
+
+  it("una vendita del mercatino non si annulla senza il suo evento attivo", async () => {
+    fakeWoo();
+    const db = await seededDb();
+    await registerSale(sale(), db, env);
+    await expect(cancelSale(sale().saleId, null, db, env)).rejects.toThrow(/evento attivo/);
   });
 
   it("dopo un errore, il nuovo tentativo riscrive gli stessi valori senza ripristinare due volte", async () => {
