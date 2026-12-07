@@ -61,13 +61,26 @@ Proposta (da confermare guardando gli screenshot prima/dopo):
   - fra elementi diversi dentro un riquadro (righe, campi, pulsanti): 12 px; fra righe di un elenco: almeno `py-2.5` e 44 px toccabili sul telefono
   - testo che va insieme (titolo + sottotitolo, etichetta + valore): 2–4 px, come oggi
 - [ ] Componenti comuni `PageHeader` e `Section` (titolo, descrizione, contenuto) che applicano la scala, così le pagine nuove la seguono da sole
-- [ ] Passata pagina per pagina: Cassa e carrello, Eventi, Carico, Vendite evento, Statistiche (con le tendine), Costi, Registro, Account, accesso
-- [ ] Attenzione alla Cassa: lo spazio verticale è contato (griglia e carrello a schermo intero); lì si allarga solo dove non toglie prodotti visibili
+- [ ] Passata pagina per pagina: Eventi, Carico, Vendite evento, Statistiche (con le tendine), Costi, Registro, Account, accesso
+- [ ] **La Cassa (griglia e carrello) resta com'è**: per gli spazi va bene così
 - [ ] Rispettare la regola "niente spostamenti di layout ai clic"
 - [ ] Verificato con screenshot prima/dopo a 390 e 1440 px di ogni pagina
 - [ ] Commit e push
 
-**Fatto quando**: tutte le pagine usano la stessa scala, nessun titolo o riquadro "attaccato" negli screenshot e la Cassa mostra almeno gli stessi prodotti di prima.
+**Fatto quando**: tutte le pagine tranne la Cassa usano la stessa scala e negli screenshot nessun titolo o riquadro è "attaccato"; la Cassa non cambia.
+
+---
+
+## Step 38 – Niente modalità lettura di Safari
+
+Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli indirizzi) sulle pagine che gli sembrano articoli: nella cassa non serve e mostra le pagine senza grafica né pulsanti.
+
+- [ ] ⚠️ Safari non ha un'opzione ufficiale per spegnerla: decide da solo guardando la pagina (testo in paragrafi, `<article>`, titoli). Si prova a non sembrare un articolo: niente `<article>`/struttura da articolo nelle pagine, testi descrittivi non in paragrafi lunghi, contenuto principale come applicazione (`role="application"` o simili solo se non peggiora l'accessibilità). Verificare pagina per pagina quali la attivano oggi
+- [ ] Nell'app installata dal Dock (finestra senza barra degli indirizzi) la modalità lettura non è a portata: controllare se ⌘⇧R funziona anche lì
+- [ ] Verificato su Safari per Mac: l'icona della modalità lettura non compare in nessuna pagina e ⌘⇧R non fa nulla
+- [ ] Commit e push
+
+**Fatto quando**: su Safari per Mac nessuna pagina della cassa si apre in modalità lettura.
 
 ---
 
