@@ -127,35 +127,33 @@ export function CartPanel({
             </span>
           ) : null}
         </h2>
-        {/* Sempre al suo posto (invisibile a carrello vuoto o nel pagamento): l'intestazione non
-            cambia altezza */}
-        <Button
-          variant="ghost"
-          size="xs"
-          className={cn(
-            "text-muted-foreground max-md:h-10 max-md:px-3",
-            (cart.lines.length === 0 || paying) && "invisible",
-          )}
-          onClick={cart.clear}
-          tabIndex={cart.lines.length === 0 || paying ? -1 : undefined}
-          aria-hidden={cart.lines.length === 0 || paying ? true : undefined}
-        >
-          Svuota
-        </Button>
+        {paying ? (
+          // Nel pagamento al posto di "Svuota": solo la cifra del totale
+          <span className="text-lg leading-6 font-semibold tabular-nums">
+            {formatEuro(totals.total)}
+          </span>
+        ) : (
+          // Sempre al suo posto (invisibile a carrello vuoto): l'intestazione non cambia altezza
+          <Button
+            variant="ghost"
+            size="xs"
+            className={cn(
+              "text-muted-foreground max-md:h-10 max-md:px-3",
+              cart.lines.length === 0 && "invisible",
+            )}
+            onClick={cart.clear}
+            tabIndex={cart.lines.length === 0 ? -1 : undefined}
+            aria-hidden={cart.lines.length === 0 ? true : undefined}
+          >
+            Svuota
+          </Button>
+        )}
       </div>
 
       {paying ? (
         <>
           {/* Passaggio 2: cliente, data e pagamento; "Conferma vendita" resta in fondo */}
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-            <div className="flex items-baseline gap-2 rounded-md border border-linea px-3 py-2.5">
-              <span className="text-sm text-muted-foreground">Totale</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-salvia-scura tabular-nums">
-                {totals.discount > 0 ? `sconti −${formatEuro(totals.discount)}` : ""}
-              </span>
-              <span className="text-xl font-semibold tabular-nums">{formatEuro(totals.total)}</span>
-            </div>
-
             <CustomerFields />
 
             {direct ? <SaleDate /> : null}
