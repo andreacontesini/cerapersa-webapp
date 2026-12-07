@@ -42,6 +42,35 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
+## Step 37 – Spazi fra gli elementi più ariosi e coerenti
+
+Richiesta: "a volte sembra tutto molto attaccato". Prima di toccare le pagine, che cosa c'è oggi (conteggio delle classi nel codice e screenshot a 390 e 1440 px):
+
+- **Ritmo fra le sezioni di pagina diverso da pagina a pagina**: Costi e Statistiche `gap-8`, Vendite evento e Carico `gap-6`, Registro `gap-5`. Passando da una pagina all'altra cambia la "densità" senza motivo
+- **Titolo di sezione troppo vicino al contenuto**: quasi ovunque `gap-2` (8 px) fra un titolo ("Vendite", "Prodotti venduti", "Voci") e il suo riquadro: titolo e blocco si leggono incollati
+- **Righe degli elenchi basse**: `py-1.5`/`py-2` nelle tendine delle Statistiche (vendite dirette, ordini online) e in alcune liste; sul telefono le righe sono vicine e i tocchi meno comodi (minimo consigliato ~44 px di area toccabile)
+- **Riquadri con margini interni diversi**: `p-3`, `px-3 py-2`, `px-4 py-3`, `p-5` per riquadri dello stesso tipo (avvisi, schede, totali)
+- **Spazi piccolissimi molto usati**: `gap-0.5`, `gap-1`, `gap-1.5` (~90 volte): giusti dentro un blocco di testo (titolo + sottotitolo), troppo stretti fra elementi diversi (es. pulsanti, campi di un modulo)
+
+Proposta (da confermare guardando gli screenshot prima/dopo):
+
+- [ ] ⚠️ **Scala di spazi fissa**, poche misure con un ruolo ciascuna:
+  - fra sezioni della pagina: 32 px (`gap-8`), 24 px sul telefono
+  - fra titolo di sezione e contenuto: 12 px (`gap-3`)
+  - dentro i riquadri: 16 px (`p-4`), 20 px dal Mac in su per le schede grandi
+  - fra elementi diversi dentro un riquadro (righe, campi, pulsanti): 12 px; fra righe di un elenco: almeno `py-2.5` e 44 px toccabili sul telefono
+  - testo che va insieme (titolo + sottotitolo, etichetta + valore): 2–4 px, come oggi
+- [ ] Componenti comuni `PageHeader` e `Section` (titolo, descrizione, contenuto) che applicano la scala, così le pagine nuove la seguono da sole
+- [ ] Passata pagina per pagina: Cassa e carrello, Eventi, Carico, Vendite evento, Statistiche (con le tendine), Costi, Registro, Account, accesso
+- [ ] Attenzione alla Cassa: lo spazio verticale è contato (griglia e carrello a schermo intero); lì si allarga solo dove non toglie prodotti visibili
+- [ ] Rispettare la regola "niente spostamenti di layout ai clic"
+- [ ] Verificato con screenshot prima/dopo a 390 e 1440 px di ogni pagina
+- [ ] Commit e push
+
+**Fatto quando**: tutte le pagine usano la stessa scala, nessun titolo o riquadro "attaccato" negli screenshot e la Cassa mostra almeno gli stessi prodotti di prima.
+
+---
+
 ## Idee da valutare
 
 Proposte non ancora decise; diventano step solo dopo il via.
