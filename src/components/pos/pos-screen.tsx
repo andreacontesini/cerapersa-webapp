@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronUp, PackageOpen, TriangleAlert, WifiOff } from "lucide-react";
+import { ChevronUp, Handshake, PackageOpen, TriangleAlert, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -173,15 +173,19 @@ export function PosScreen({
         ) : null}
         <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
           {direct ? (
+            // Ben visibile: senza mercatino si vende fuori evento, non deve sfuggire
             <div
               role="status"
-              className="flex flex-col gap-0.5 rounded-md border border-linea bg-card px-3 py-2 text-sm"
+              className="flex items-start gap-3 rounded-lg border border-ambra/25 bg-ambra-chiara px-4 py-3"
             >
-              <p className="font-semibold">Vendita diretta</p>
-              <p className="text-muted-foreground">
-                Nessun mercatino attivo: le vendite scalano la giacenza del magazzino e si pagano in
-                contanti, con SumUp o con PayPal.
-              </p>
+              <Handshake aria-hidden className="mt-0.5 size-5 shrink-0 text-ambra" />
+              <div className="flex flex-col gap-0.5">
+                <p className="text-md font-semibold text-ambra">Vendita diretta</p>
+                <p className="text-sm">
+                  Nessun mercatino attivo: le vendite scalano la giacenza del magazzino e si pagano
+                  in contanti, con SumUp o con PayPal.
+                </p>
+              </div>
             </div>
           ) : null}
           {!direct && !loadDone ? (

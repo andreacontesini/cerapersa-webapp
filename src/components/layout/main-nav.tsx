@@ -7,8 +7,8 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Sezioni nell'ordine in cui si usano a un mercatino: prima l'evento, poi il carico dei pezzi e
- * la cassa; in fondo le statistiche. Le voci figlie stanno in una riga sotto l'intestazione,
+ * Sezioni: prima la Cassa (la più usata), poi l'evento e il carico dei pezzi; in fondo le
+ * statistiche. Le voci figlie stanno in una riga sotto l'intestazione,
  * solo dentro la loro sezione: sotto Cassa le vendite dell'evento (solo con un evento attivo),
  * sotto Statistiche i costi di produzione. Senza evento attivo Carico e Vendite evento non ci
  * sono; la Cassa serve alle vendite dirette (che si vedono ed eliminano dalle Statistiche).
@@ -21,8 +21,6 @@ interface NavChild {
 }
 
 const LINKS = [
-  { href: "/eventi", label: "Eventi", icon: CalendarDays, needsEvent: false },
-  { href: "/carico", label: "Carico", icon: PackageOpen, needsEvent: true },
   // Senza evento attivo la cassa fa vendite dirette
   {
     href: "/",
@@ -34,6 +32,8 @@ const LINKS = [
       { href: "/vendite", label: "Vendite evento", needsEvent: true },
     ] as NavChild[],
   },
+  { href: "/eventi", label: "Eventi", icon: CalendarDays, needsEvent: false },
+  { href: "/carico", label: "Carico", icon: PackageOpen, needsEvent: true },
   // Dati di tutti i mercatini e costi di produzione: servono anche senza evento attivo
   {
     href: "/statistiche",

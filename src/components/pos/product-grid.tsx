@@ -70,7 +70,7 @@ export function ProductGrid({
               }
               if (e.key === "Escape") setQuery("");
             }}
-            placeholder="Cerca profumazione"
+            placeholder="Cerca prodotto"
             aria-label="Cerca prodotto"
             className="pl-9 max-md:h-11"
           />
