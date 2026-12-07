@@ -22,7 +22,6 @@ export interface DirectSaleView {
   number: number;
   /** "23 dic" */
   date: string;
-  operator: string | null;
   customer: string | null;
   payment: string;
   totalCents: number;
@@ -123,11 +122,12 @@ function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
     <li className={cn("flex flex-col gap-2 py-1.5 text-sm", pending && "opacity-60")}>
       <div className="flex items-start gap-3">
         <span className="min-w-0 flex-1">
-          <span className="block">{sale.lines.join(", ")}</span>
+          {/* Titolo: cliente e data; sotto, in piccolo, pagamento e prodotti */}
+          <span className="block font-medium">
+            {sale.customer ?? `Vendita n. ${sale.number}`} · {sale.date}
+          </span>
           <span className="block text-xs text-muted-foreground">
-            {[`n. ${sale.number}`, sale.date, sale.payment, sale.operator, sale.customer]
-              .filter(Boolean)
-              .join(" · ")}
+            {sale.payment} · {sale.lines.join(", ")}
           </span>
         </span>
         <span className="shrink-0 pt-px font-medium tabular-nums">

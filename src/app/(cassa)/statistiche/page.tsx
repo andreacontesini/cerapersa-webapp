@@ -187,7 +187,6 @@ const toDirectSaleView = ({ sale, lines }: SaleWithLines): DirectSaleView => ({
   id: sale.id,
   number: sale.event_number,
   date: formatEventDateShort(isoDateInRome(new Date(sale.created_at))),
-  operator: sale.created_by_name,
   customer:
     [sale.customer_first_name, sale.customer_last_name].filter(Boolean).join(" ") ||
     sale.customer_email ||
