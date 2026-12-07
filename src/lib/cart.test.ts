@@ -163,8 +163,9 @@ describe("conferma della vendita", () => {
     expect(checkoutBlocker({ ...base, cashReceivedCents: 2000 })).toMatch(/non bastano/);
     expect(checkoutBlocker({ ...base, payment: "sumup" })).toMatch(/SumUp/);
     expect(checkoutBlocker({ ...base, payment: "sumup", sumupConfirmed: true })).toBeNull();
-    expect(checkoutBlocker({ ...base, payment: "paypal" })).toMatch(/PayPal/);
-    expect(checkoutBlocker({ ...base, payment: "paypal", sumupConfirmed: true })).toBeNull();
+    // vendita diretta: SumUp e PayPal senza conferma
+    expect(checkoutBlocker({ ...base, payment: "sumup", direct: true })).toBeNull();
+    expect(checkoutBlocker({ ...base, payment: "paypal", direct: true })).toBeNull();
   });
 });
 

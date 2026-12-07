@@ -161,9 +161,11 @@ export function checkoutBlocker(opts: {
   lines: CartLine[];
   payment: PaymentMethod | null;
   cashReceivedCents: number | null;
-  /** Pagamento SumUp o PayPal confermato a mano (non si vede dalla cassa) */
+  /** Pagamento SumUp confermato a mano (non si vede dalla cassa) */
   sumupConfirmed: boolean;
   online: boolean;
+  /** Vendita diretta: SumUp e PayPal senza conferma */
+  direct?: boolean;
   /** Email del cliente: facoltativa, ma se c'è deve essere valida */
   customerEmail?: string;
 }): string | null {
@@ -183,11 +185,8 @@ export function checkoutBlocker(opts: {
   ) {
     return "I contanti ricevuti non bastano.";
   }
-  if (opts.payment === "sumup" && !opts.sumupConfirmed) {
+  if (!opts.direct && opts.payment === "sumup" && !opts.sumupConfirmed) {
     return "Conferma che il pagamento su SumUp è riuscito.";
-  }
-  if (opts.payment === "paypal" && !opts.sumupConfirmed) {
-    return "Conferma che il pagamento PayPal è arrivato.";
   }
   return null;
 }

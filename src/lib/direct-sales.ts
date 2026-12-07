@@ -12,10 +12,10 @@ export const DIRECT_EVENT_NAME = "Vendita diretta";
 export type SaleChannel = "mercatino" | "diretta";
 export type PaymentMethod = "contanti" | "sumup" | "paypal";
 
-/** Pagamenti accettati per canale: al mercatino contanti e SumUp, nelle vendite dirette PayPal. */
+/** Pagamenti accettati per canale: al mercatino contanti e SumUp, nelle vendite dirette anche PayPal. */
 export const CHANNEL_PAYMENTS: Record<SaleChannel, readonly PaymentMethod[]> = {
   mercatino: ["contanti", "sumup"],
-  diretta: ["contanti", "paypal"],
+  diretta: ["contanti", "sumup", "paypal"],
 };
 
 export const PAYMENT_LABELS: Record<PaymentMethod, string> = {

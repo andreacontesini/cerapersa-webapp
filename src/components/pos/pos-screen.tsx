@@ -180,7 +180,7 @@ export function PosScreen({
               <p className="font-semibold">Vendita diretta</p>
               <p className="text-muted-foreground">
                 Nessun mercatino attivo: le vendite scalano la giacenza del magazzino e si pagano in
-                contanti o con PayPal.
+                contanti, con SumUp o con PayPal.
               </p>
             </div>
           ) : null}

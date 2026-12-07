@@ -220,7 +220,7 @@ describe("vendita diretta (a mercatino spento)", () => {
 
   it("pagamento valido per il canale e data non futura", async () => {
     const { saleInputSchema } = await import("./sale");
-    expect(saleInputSchema.safeParse(direct({ payment: "sumup" })).success).toBe(false);
+    expect(saleInputSchema.safeParse(direct({ payment: "sumup" })).success).toBe(true);
     expect(saleInputSchema.safeParse(sale({ payment: "paypal" })).success).toBe(false);
     expect(saleInputSchema.safeParse(direct({ payment: "contanti" })).success).toBe(true);
     fakeWoo();
