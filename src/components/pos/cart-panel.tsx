@@ -659,7 +659,7 @@ function CashBox({ total }: { total: number }) {
           <Input
             id="cash-received"
             inputMode="decimal"
-            className="h-11 bg-white text-right text-lg font-semibold tabular-nums"
+            className="h-11 bg-white text-right text-lg font-semibold tabular-nums md:h-11 md:text-lg"
             value={text}
             placeholder={centsToInput(total)}
             aria-invalid={short ? true : undefined}
