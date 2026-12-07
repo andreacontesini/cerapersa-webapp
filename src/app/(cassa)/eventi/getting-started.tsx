@@ -23,7 +23,7 @@ const STEPS = [
   {
     icon: ShoppingBasket,
     title: "Cassa",
-    text: "Vendi. Incassi e spese finiscono in Vendite.",
+    text: "Vendi. Incassi e spese finiscono in Vendite evento, sotto Cassa.",
   },
 ];
 

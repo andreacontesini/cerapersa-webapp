@@ -3,7 +3,7 @@ import { logout } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
 import { ConnectionStatus } from "./connection-status";
 import { LockButton } from "./lock-button";
-import { MainNav, MobileNav } from "./main-nav";
+import { MainNav, MobileNav, SubNav } from "./main-nav";
 import { ScrollToTop } from "./scroll-to-top";
 import { SiteFooter } from "./site-footer";
 import { UserMenu } from "./user-menu";
@@ -63,6 +63,8 @@ export function AppShell({
             {eventSlot}
           </div>
         ) : null}
+        {/* Voci figlie della sezione aperta (Cassa: vendite dell'evento; Statistiche: costi) */}
+        <SubNav hasEvent={hasEvent} />
       </header>
       <ScrollToTop />
       <main data-app-page className="flex flex-1 flex-col px-4 py-6 sm:px-6">

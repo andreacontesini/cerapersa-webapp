@@ -14,7 +14,7 @@ import { formatEventDate } from "@/lib/time";
 import { EventSummary } from "./event-summary";
 import { SalesList } from "./sales-list";
 
-export const metadata: Metadata = { title: "Vendite" };
+export const metadata: Metadata = { title: "Vendite evento" };
 
 export default async function VenditePage({ searchParams }: PageProps<"/vendite">) {
   await connection();

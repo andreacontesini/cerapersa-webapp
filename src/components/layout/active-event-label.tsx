@@ -26,7 +26,8 @@ export async function ActiveEventLabel() {
       href="/eventi"
       className="text-xs text-muted-foreground underline-offset-4 hover:underline"
     >
-      Nessun evento attivo
+      {/* Senza mercatino la cassa fa vendite dirette */}
+      Vendita diretta
     </Link>
   );
 }
