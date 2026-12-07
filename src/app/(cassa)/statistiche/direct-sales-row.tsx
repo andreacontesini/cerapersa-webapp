@@ -12,10 +12,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Segmented } from "@/components/ui/segmented";
+import { CHANNEL_PAYMENTS, PAYMENT_LABELS, type PaymentMethod } from "@/lib/direct-sales";
 import { formatEuro } from "@/lib/money";
 import { EXPECTED_MS } from "@/lib/progress";
 import { cn } from "@/lib/utils";
-import { deleteDirectSaleAction } from "./actions";
+import { deleteDirectSaleAction, markDirectSalePaidAction } from "./actions";
 
 export interface DirectSaleView {
   id: string;
@@ -23,7 +25,9 @@ export interface DirectSaleView {
   /** "23 dic" */
   date: string;
   customer: string | null;
-  payment: string;
+  payment: PaymentMethod;
+  /** Venduta con pagamento in futuro, non ancora pagata */
+  awaitingPayment: boolean;
   totalCents: number;
   /** "2 × Ambra", con l'eventuale sconto */
   lines: string[];
@@ -44,7 +48,9 @@ export function DirectSalesRow({
   grossText: string;
   sales: DirectSaleView[];
 }) {
-  const [open, setOpen] = useState(false);
+  const awaiting = sales.filter((s) => s.awaitingPayment).length;
+  // Con vendite in attesa di pagamento la tendina parte aperta: il pulsante si vede subito
+  const [open, setOpen] = useState(awaiting > 0);
   const panelId = useId();
   return (
     <>
@@ -59,7 +65,14 @@ export function DirectSalesRow({
             className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-black/[0.035] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none"
           >
             <span className="flex min-w-0 flex-col">
-              <span className="font-medium">{label}</span>
+              <span className="font-medium">
+                {label}
+                {awaiting > 0 ? (
+                  <span className="ml-2 inline-block rounded-sm bg-ambra-chiara px-1.5 py-px text-xs font-normal whitespace-nowrap text-ambra">
+                    {awaiting} in attesa di pagamento
+                  </span>
+                ) : null}
+              </span>
               {detail ? (
                 <span className="text-xs text-muted-foreground">
                   {detail}
@@ -101,6 +114,8 @@ export function DirectSalesRow({
 
 function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
   const [confirming, setConfirming] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>(sale.payment);
   const [pending, startTransition] = useTransition();
 
   const remove = () =>
@@ -118,6 +133,19 @@ function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
       toast.success(`Vendita diretta n. ${sale.number} eliminata: pezzi rimessi in giacenza`);
     });
 
+  const markPaid = () =>
+    startTransition(async () => {
+      const res = await markDirectSalePaidAction(sale.id, method);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setPaying(false);
+      toast.success(
+        `Pagamento ottenuto: ${formatEuro(sale.totalCents)} con ${PAYMENT_LABELS[method]}`,
+      );
+    });
+
   return (
     <li className={cn("flex flex-col gap-2 py-1.5 text-sm", pending && "opacity-60")}>
       <div className="flex items-start gap-3">
@@ -127,8 +155,28 @@ function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
             {sale.customer ?? `Vendita n. ${sale.number}`} · {sale.date}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {sale.payment} · {sale.lines.join(", ")}
+            {sale.awaitingPayment ? (
+              <span className="text-ambra">In attesa di pagamento</span>
+            ) : (
+              PAYMENT_LABELS[sale.payment]
+            )}{" "}
+            · {sale.lines.join(", ")}
           </span>
+          {sale.awaitingPayment && !paying ? (
+            // Sotto il testo, così sul telefono non stringe la riga
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-1.5 max-sm:h-10"
+              disabled={pending}
+              onClick={() => {
+                setConfirming(false);
+                setPaying(true);
+              }}
+            >
+              Pagamento ottenuto
+            </Button>
+          ) : null}
         </span>
         <span className="shrink-0 pt-px font-medium tabular-nums">
           {formatEuro(sale.totalCents)}
@@ -151,13 +199,48 @@ function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
             <DropdownMenuItem
               className="max-md:h-11"
               variant="destructive"
-              onClick={() => setConfirming(true)}
+              onClick={() => {
+                setPaying(false);
+                setConfirming(true);
+              }}
             >
               Elimina…
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      {paying ? (
+        <div className="flex flex-col gap-3 rounded-md bg-ambra-chiara p-3">
+          <p>Pagamento di {formatEuro(sale.totalCents)} ottenuto con:</p>
+          <Segmented
+            label="Metodo di pagamento ricevuto"
+            size="sm"
+            value={method}
+            onChange={setMethod}
+            options={CHANNEL_PAYMENTS.diretta.map((p) => ({ value: p, label: PAYMENT_LABELS[p] }))}
+            className="bg-card"
+          />
+          <div className="flex gap-2 sm:justify-end">
+            <Button
+              size="sm"
+              variant="outline"
+              className="max-sm:h-11 max-sm:flex-1"
+              disabled={pending}
+              onClick={() => setPaying(false)}
+            >
+              Annulla
+            </Button>
+            <Button
+              size="sm"
+              className="max-sm:h-11 max-sm:flex-1"
+              disabled={pending}
+              onClick={markPaid}
+            >
+              {pending ? "Conferma…" : "Conferma pagamento"}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       {confirming ? (
         <div className="flex flex-col gap-2 rounded-md bg-mattone-chiaro p-3 sm:flex-row sm:items-center">
           <p className="flex-1">

@@ -166,6 +166,13 @@ describe("conferma della vendita", () => {
     // vendita diretta: SumUp e PayPal senza conferma
     expect(checkoutBlocker({ ...base, payment: "sumup", direct: true })).toBeNull();
     expect(checkoutBlocker({ ...base, payment: "paypal", direct: true })).toBeNull();
+    // vendita diretta pagata più avanti: il metodo serve, i contanti ricevuti no
+    expect(
+      checkoutBlocker({ ...base, cashReceivedCents: 2000, direct: true, payLater: true }),
+    ).toBeNull();
+    expect(checkoutBlocker({ ...base, payment: null, direct: true, payLater: true })).toMatch(
+      /metodo/,
+    );
   });
 });
 

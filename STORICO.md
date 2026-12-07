@@ -674,6 +674,15 @@ Vendite fuori da mercatini e sito (amici, consegne a mano): si fanno in cassa **
 - [x] Verificato con screenshot a 390 e 1440 px (vendita di prova con prodotto personalizzato nel database locale, poi tolta)
 - [x] Commit e push
 
+## Step 36 – Vendite dirette con pagamento in futuro ✅
+
+- [x] Carrello della vendita diretta: spunta **"Il cliente pagherà più avanti"**; il metodo resta da scegliere (quello previsto), niente contanti ricevuti né resto. Al posto del riquadro dell'incasso: "Da incassare più avanti con …"
+- [x] D1 (`0022_sales_pay_later.sql`): `pay_later`, `paid_at`, `paid_by`. La giacenza scende già alla vendita (la merce è consegnata); il lordo delle statistiche la conta subito
+- [x] **Statistiche**: avviso in cima con le vendite dirette in attesa (cliente, giorno, importo, totale); nella tendina "Vendite dirette" etichetta "in attesa di pagamento", tendina già aperta e pulsante **"Pagamento ottenuto"** con scelta del metodo ricevuto. Vale una volta sola (controllo sul server)
+- [x] Test: vendita in attesa e conferma una volta sola, vendita normale non confermabile, spunta solo nelle vendite dirette, blocco del carrello
+- [x] Verificato con screenshot a 390 e 1440 px (vendita di prova nel database locale, poi tolta)
+- [x] Commit e push
+
 ---
 
 ## Controlli trasversali (in ogni step) 🆕

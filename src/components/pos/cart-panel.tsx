@@ -34,7 +34,7 @@ import {
   type Discount,
   type PaymentMethod,
 } from "@/lib/cart";
-import { DIRECT_EVENT_ID } from "@/lib/direct-sales";
+import { DIRECT_EVENT_ID, PAYMENT_LABELS } from "@/lib/direct-sales";
 import { isoDateInRome } from "@/lib/time";
 import { centsToInput, formatEuro, parseEuroInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -71,6 +71,8 @@ export function CartPanel({
   // Solo omaggi: niente da incassare, il metodo di pagamento non serve
   const free = cart.lines.length > 0 && totals.total === 0;
   const payment = free ? (cart.payment ?? "contanti") : cart.payment;
+  // Vendita diretta pagata più avanti (resta "in attesa" nelle Statistiche)
+  const later = direct && cart.payLater && !free;
   const blocker = checkoutBlocker({
     lines: cart.lines,
     payment: cart.payment,
@@ -79,6 +81,7 @@ export function CartPanel({
     online: canSell,
     customerEmail: cart.customerEmail,
     direct,
+    payLater: later,
   });
 
   // Due passaggi: prima i prodotti, poi cliente e pagamento (a carrello vuoto si torna ai prodotti)
@@ -157,6 +160,7 @@ export function CartPanel({
             <CustomerFields />
 
             {direct ? <SaleDate /> : null}
+            {direct ? <PayLaterToggle disabled={free} /> : null}
 
             <div className="flex flex-col gap-3">
               <Segmented
@@ -181,18 +185,24 @@ export function CartPanel({
               {/* Contanti e SumUp nella stessa cella, sovrapposti: lo spazio è sempre quello del
                   riquadro più alto, quindi scegliere o cambiare metodo non sposta niente */}
               <div className="grid [&>*]:[grid-area:1/1]">
-                <PaymentPanel visible={cart.payment === "contanti" && !free}>
+                <PaymentPanel visible={cart.payment === "contanti" && !free && !later}>
                   <CashBox total={totals.total} />
                 </PaymentPanel>
-                <PaymentPanel visible={cart.payment === "sumup" && !free}>
+                <PaymentPanel visible={cart.payment === "sumup" && !free && !later}>
                   {direct ? (
                     <DirectPaymentBox total={totals.total} method="SumUp" />
                   ) : (
                     <SumupBox total={totals.total} />
                   )}
                 </PaymentPanel>
-                <PaymentPanel visible={cart.payment === "paypal" && !free}>
+                <PaymentPanel visible={cart.payment === "paypal" && !free && !later}>
                   <DirectPaymentBox total={totals.total} method="PayPal" />
+                </PaymentPanel>
+                <PaymentPanel visible={later && cart.payment !== null}>
+                  <PayLaterBox
+                    total={totals.total}
+                    method={cart.payment ? PAYMENT_LABELS[cart.payment] : ""}
+                  />
                 </PaymentPanel>
                 {cart.payment === null || free ? (
                   <p className="flex items-center justify-center rounded-md border border-dashed border-linea px-4 text-center text-sm text-muted-foreground">
@@ -219,8 +229,9 @@ export function CartPanel({
                   saleNumber: 0,
                   totalCents: totals.total,
                   payment: payment!,
+                  payLater: later,
                   changeCents:
-                    !free && cart.payment === "contanti"
+                    !free && !later && cart.payment === "contanti"
                       ? changeDue(totals.total, cart.cashReceivedCents)
                       : null,
                   email: cart.customerEmail.trim() || null,
@@ -233,13 +244,21 @@ export function CartPanel({
                       confirmSale({
                         saleId,
                         eventId: direct ? DIRECT_EVENT_ID : eventId,
-                        ...(direct ? { channel: "diretta", soldOn: cart.soldOn || undefined } : {}),
+                        ...(direct
+                          ? {
+                              channel: "diretta",
+                              soldOn: cart.soldOn || undefined,
+                              payLater: later,
+                            }
+                          : {}),
                         payment,
                         customerEmail: cart.customerEmail,
                         customerFirstName: cart.customerFirstName,
                         customerLastName: cart.customerLastName,
                         cashReceivedCents:
-                          !free && cart.payment === "contanti" ? cart.cashReceivedCents : null,
+                          !free && !later && cart.payment === "contanti"
+                            ? cart.cashReceivedCents
+                            : null,
                         expectedTotalCents: totals.total,
                         lines: cart.lines,
                       }),
@@ -339,6 +358,8 @@ interface CompletedSale {
   saleNumber: number;
   totalCents: number;
   payment: PaymentMethod;
+  /** Vendita diretta da pagare più avanti */
+  payLater: boolean;
   changeCents: number | null;
   email: string | null;
   /** Vendita diretta registrata con un giorno passato */
@@ -371,11 +392,13 @@ function SaleDone({ sale, onNext }: { sale: CompletedSale; onNext: () => void })
             <dt className="text-sm text-muted-foreground">
               {sale.totalCents === 0
                 ? "Omaggio, niente da incassare"
-                : sale.payment === "contanti"
-                  ? "Incassato in contanti"
-                  : sale.payment === "paypal"
-                    ? "Incassato con PayPal"
-                    : "Incassato con SumUp"}
+                : sale.payLater
+                  ? `In attesa di pagamento (${PAYMENT_LABELS[sale.payment]})`
+                  : sale.payment === "contanti"
+                    ? "Incassato in contanti"
+                    : sale.payment === "paypal"
+                      ? "Incassato con PayPal"
+                      : "Incassato con SumUp"}
             </dt>
             <dd className="text-xl font-semibold">{formatEuro(sale.totalCents)}</dd>
           </div>
@@ -755,6 +778,43 @@ function DirectPaymentBox({ total, method }: { total: number; method: "SumUp" | 
       <p className="flex items-baseline justify-between gap-2">
         <span className="text-xs text-muted-foreground">Da incassare con {method}</span>
         <span className="text-md font-semibold tabular-nums">{formatEuro(total)}</span>
+      </p>
+    </div>
+  );
+}
+
+/** Vendita diretta: il cliente paga più avanti (es. bonifico o PayPal dopo la consegna). */
+function PayLaterToggle({ disabled }: { disabled: boolean }) {
+  const { payLater, setPayLater } = useCart();
+  return (
+    <label
+      className={cn(
+        "flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium max-md:min-h-10",
+        disabled && "cursor-default text-muted-foreground",
+      )}
+    >
+      <input
+        type="checkbox"
+        checked={payLater && !disabled}
+        disabled={disabled}
+        onChange={(e) => setPayLater(e.target.checked)}
+        className="size-4 accent-antracite max-md:size-5"
+      />
+      Il cliente pagherà più avanti
+    </label>
+  );
+}
+
+/** Vendita diretta pagata più avanti: niente da incassare adesso. */
+function PayLaterBox({ total, method }: { total: number; method: string }) {
+  return (
+    <div className="flex flex-col justify-center gap-1 rounded-md bg-ambra-chiara p-2.5">
+      <p className="flex items-baseline justify-between gap-2">
+        <span className="text-xs text-ambra">Da incassare più avanti con {method}</span>
+        <span className="text-md font-semibold tabular-nums">{formatEuro(total)}</span>
+      </p>
+      <p className="text-xs text-muted-foreground">
+        Quando arriva, confermalo nelle Statistiche con &ldquo;Pagamento ottenuto&rdquo;.
       </p>
     </div>
   );

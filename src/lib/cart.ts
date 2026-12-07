@@ -168,6 +168,8 @@ export function checkoutBlocker(opts: {
   direct?: boolean;
   /** Email del cliente: facoltativa, ma se c'è deve essere valida */
   customerEmail?: string;
+  /** Vendita diretta pagata più avanti: niente contanti da controllare adesso */
+  payLater?: boolean;
 }): string | null {
   const { total } = cartTotals(opts.lines);
   if (opts.lines.length === 0) return "Il carrello è vuoto.";
@@ -178,6 +180,7 @@ export function checkoutBlocker(opts: {
   // Solo omaggi: niente da incassare, il metodo di pagamento non serve
   if (total === 0) return null;
   if (!opts.payment) return "Scegli il metodo di pagamento.";
+  if (opts.direct && opts.payLater) return null;
   if (
     opts.payment === "contanti" &&
     opts.cashReceivedCents !== null &&

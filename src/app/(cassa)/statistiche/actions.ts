@@ -5,7 +5,8 @@ import { currentUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/server";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { refreshOnlineStats } from "@/lib/online-stats";
-import { getSale } from "@/lib/sales-repo";
+import { PAYMENT_LABELS, type PaymentMethod } from "@/lib/direct-sales";
+import { getSale, markPaid } from "@/lib/sales-repo";
 import { systemLog } from "@/lib/system-log";
 import { WooError } from "@/lib/woo/errors";
 import { cancelSaleAction } from "../vendite/actions";
@@ -51,4 +52,25 @@ export async function deleteDirectSaleAction(
     return { ok: false, error: "Vendita diretta non trovata: forse è già stata eliminata." };
   }
   return cancelSaleAction(saleId);
+}
+
+/**
+ * "Pagamento ottenuto" di una vendita diretta in attesa: la vendita è confermata con il metodo
+ * usato davvero. Nessuna giacenza da toccare (i pezzi sono già stati scalati alla vendita).
+ */
+export async function markDirectSalePaidAction(
+  saleId: string,
+  payment: PaymentMethod,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const me = await currentUser();
+  if (!me) return { ok: false, error: "Sessione scaduta: accedi di nuovo." };
+  if (!(payment in PAYMENT_LABELS)) return { ok: false, error: "Metodo di pagamento non valido." };
+  if (!(await markPaid(getDb(), saleId, payment, me.id))) {
+    return {
+      ok: false,
+      error: "Vendita non in attesa di pagamento: forse è già stata confermata.",
+    };
+  }
+  refresh();
+  return { ok: true };
 }

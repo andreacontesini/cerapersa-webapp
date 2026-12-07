@@ -141,13 +141,15 @@ export async function registerSale(
       subtotalCents: plan.subtotalCents,
       discountCents: plan.discountCents,
       totalCents: plan.totalCents,
-      cashReceivedCents: input.payment === "contanti" ? input.cashReceivedCents : null,
+      cashReceivedCents:
+        input.payment === "contanti" && !input.payLater ? input.cashReceivedCents : null,
       customerEmail: plan.email,
       customerFirstName: plan.firstName,
       customerLastName: plan.lastName,
       stockPlan: plan.stockPlan,
       lines: plan.lines,
       createdBy: userId,
+      payLater: direct && input.payLater && plan.totalCents > 0,
     });
   } catch (e) {
     // Due richieste quasi simultanee con lo stesso id: la seconda riprende la prima

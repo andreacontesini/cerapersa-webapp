@@ -42,6 +42,7 @@ const input = (over: Partial<SaleInput> = {}): SaleInput => ({
   channel: "mercatino",
   eventId: "e1",
   payment: "contanti",
+  payLater: false,
   customerEmail: "",
   customerFirstName: "",
   customerLastName: "",

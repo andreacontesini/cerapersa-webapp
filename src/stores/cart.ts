@@ -12,6 +12,8 @@ interface CartState {
   sumupConfirmed: boolean;
   /** Vendita diretta: giorno della vendita (AAAA-MM-GG); vuoto = oggi */
   soldOn: string;
+  /** Vendita diretta: il cliente pagherà più avanti */
+  payLater: boolean;
   /** Email del cliente (facoltativa), per agganciare la vendita su WooCommerce */
   customerEmail: string;
   customerFirstName: string;
@@ -31,6 +33,7 @@ interface CartState {
   setCashReceived: (cents: number | null) => void;
   setSumupConfirmed: (ok: boolean) => void;
   setSoldOn: (day: string) => void;
+  setPayLater: (later: boolean) => void;
   setCustomerEmail: (email: string) => void;
   setCustomerName: (first: string, last: string) => void;
   ensureSaleId: () => string;
@@ -43,6 +46,7 @@ const empty = {
   cashReceivedCents: null,
   sumupConfirmed: false,
   soldOn: "",
+  payLater: false,
   customerEmail: "",
   customerFirstName: "",
   customerLastName: "",
@@ -113,6 +117,7 @@ export const useCart = create<CartState>()(
       setCashReceived: (cashReceivedCents) => set({ cashReceivedCents }),
       setSumupConfirmed: (sumupConfirmed) => set({ sumupConfirmed }),
       setSoldOn: (soldOn) => set({ soldOn }),
+      setPayLater: (payLater) => set({ payLater }),
       setCustomerEmail: (customerEmail) => set({ customerEmail }),
       setCustomerName: (customerFirstName, customerLastName) =>
         set({ customerFirstName, customerLastName }),
@@ -137,6 +142,7 @@ export const useCart = create<CartState>()(
         payment: s.payment,
         cashReceivedCents: s.cashReceivedCents,
         soldOn: s.soldOn,
+        payLater: s.payLater,
         customerEmail: s.customerEmail,
         customerFirstName: s.customerFirstName,
         customerLastName: s.customerLastName,

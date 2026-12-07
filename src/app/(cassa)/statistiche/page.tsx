@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db/server";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
 import { formatEuro } from "@/lib/money";
-import { PAYMENT_LABELS } from "@/lib/direct-sales";
 import { getOnlineStats, orderNetCents, type OnlineOrder } from "@/lib/online-stats";
 import { listDirectSalesByYear, type SaleWithLines } from "@/lib/sales-repo";
 import {
@@ -43,6 +42,11 @@ export default async function StatistichePage() {
     listDirectSalesByYear(db),
   ]);
   const stats = buildStats(events, totals, archive, online.years, direct);
+  // Vendite dirette consegnate ma non ancora pagate (di tutti gli anni)
+  const awaiting = Object.values(directSales)
+    .flat()
+    .filter(({ sale }) => sale.pay_later === 1 && sale.paid_at === null);
+  const awaitingCents = awaiting.reduce((sum, { sale }) => sum + sale.total_cents, 0);
   const { overall } = stats;
   const archiveMarkets = overall.eventsCount - overall.appEventsCount;
   const updatedText =
@@ -73,6 +77,36 @@ export default async function StatistichePage() {
           settimana. Netto: lordo meno le spese, solo per i mercatini in cassa.
         </p>
       </header>
+
+      {awaiting.length > 0 ? (
+        <section
+          role="status"
+          aria-label="Pagamenti in attesa"
+          className="flex max-w-3xl flex-col gap-1 rounded-lg bg-ambra-chiara px-4 py-3 text-sm"
+        >
+          <p className="font-semibold text-ambra">
+            {awaiting.length === 1
+              ? "1 vendita diretta in attesa di pagamento"
+              : `${awaiting.length} vendite dirette in attesa di pagamento`}{" "}
+            · {euro(awaitingCents)}
+          </p>
+          <p>
+            {awaiting
+              .map(({ sale }) => {
+                const who =
+                  [sale.customer_first_name, sale.customer_last_name].filter(Boolean).join(" ") ||
+                  sale.customer_email ||
+                  `vendita n. ${sale.event_number}`;
+                return `${who} (${formatEventDateShort(isoDateInRome(new Date(sale.created_at)))}, ${euro(sale.total_cents)})`;
+              })
+              .join(" · ")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Quando arriva il pagamento, tocca &ldquo;Pagamento ottenuto&rdquo; nella vendita, sotto
+            &ldquo;Vendite dirette&rdquo; dell&apos;anno.
+          </p>
+        </section>
+      ) : null}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,48rem)_minmax(20rem,1fr)] lg:items-start">
         <section aria-label="Totale complessivo" className="grid gap-3 sm:grid-cols-2">
@@ -191,7 +225,8 @@ const toDirectSaleView = ({ sale, lines }: SaleWithLines): DirectSaleView => ({
     [sale.customer_first_name, sale.customer_last_name].filter(Boolean).join(" ") ||
     sale.customer_email ||
     null,
-  payment: PAYMENT_LABELS[sale.payment],
+  payment: sale.payment,
+  awaitingPayment: sale.pay_later === 1 && sale.paid_at === null,
   totalCents: sale.total_cents,
   lines: lines.map(lineText),
 });

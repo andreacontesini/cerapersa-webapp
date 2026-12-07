@@ -10,6 +10,7 @@ import {
   getSale,
   listDirectSalesByYear,
   listSales,
+  markPaid,
   setPayment,
   validSalesCount,
 } from "./sales-repo";
@@ -108,6 +109,7 @@ const sale = (over: Partial<SaleInput> = {}): SaleInput => ({
   customerLastName: "",
   cashReceivedCents: 5000,
   expectedTotalCents: 4800,
+  payLater: false,
   lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 2, discount: null }],
   ...over,
 });
@@ -290,11 +292,49 @@ describe("vendita diretta (a mercatino spento)", () => {
     });
   });
 
+  it('pagamento in futuro: in attesa finché non arriva, poi "Pagamento ottenuto" una volta sola', async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    const input = direct({
+      payment: "contanti",
+      cashReceivedCents: 5000,
+      payLater: true,
+      expectedTotalCents: 2400,
+      lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null }],
+    });
+    await registerSale(input, db, env);
+    // Consegnata subito: la giacenza scende già; i contanti ricevuti non servono
+    expect(woo.stock()).toBe(4);
+    expect((await getSale(db, input.saleId))!.sale).toMatchObject({
+      pay_later: 1,
+      paid_at: null,
+      cash_received_cents: null,
+    });
+    const at = "2026-12-07T10:00:00.000Z";
+    expect(await markPaid(db, input.saleId, "paypal", null, at)).toBe(true);
+    expect((await getSale(db, input.saleId))!.sale).toMatchObject({
+      payment: "paypal",
+      paid_at: at,
+    });
+    expect(await markPaid(db, input.saleId, "contanti")).toBe(false);
+  });
+
+  it("senza la spunta la vendita è già pagata e non si segna come ottenuta", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await registerSale(direct(), db, env);
+    expect((await getSale(db, direct().saleId))!.sale.pay_later).toBe(0);
+    expect(await markPaid(db, direct().saleId, "paypal")).toBe(false);
+  });
+
   it("pagamento valido per il canale e data non futura", async () => {
     const { saleInputSchema } = await import("./sale");
     expect(saleInputSchema.safeParse(direct({ payment: "sumup" })).success).toBe(true);
     expect(saleInputSchema.safeParse(sale({ payment: "paypal" })).success).toBe(false);
     expect(saleInputSchema.safeParse(direct({ payment: "contanti" })).success).toBe(true);
+    // Il pagamento in futuro c'è solo nelle vendite dirette
+    expect(saleInputSchema.safeParse(direct({ payLater: true })).success).toBe(true);
+    expect(saleInputSchema.safeParse(sale({ payLater: true })).success).toBe(false);
     fakeWoo();
     await expect(
       registerSale(direct({ soldOn: "2999-01-01" }), createTestDb(), env),

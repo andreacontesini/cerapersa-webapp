@@ -41,6 +41,10 @@ export interface SaleRow {
   cancelled_by: number | null;
   payment_changed_by: number | null;
   payment_changed_at: string | null;
+  /** Vendita diretta con pagamento in futuro: in attesa finché paid_at è vuoto */
+  pay_later: number;
+  paid_at: string | null;
+  paid_by: number | null;
 }
 
 /** Vendita con i nomi degli operatori, per la pagina Vendite. */
@@ -83,6 +87,8 @@ export interface NewSale {
   lines: PlannedLine[];
   /** Operatore che ha registrato la vendita */
   createdBy?: number | null;
+  /** Vendita diretta: il cliente pagherà più avanti */
+  payLater?: boolean;
 }
 
 export async function getSale(db: D1Database, id: string) {
@@ -105,8 +111,8 @@ export async function insertSale(db: D1Database, s: NewSale) {
       .prepare(
         `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents,
           discount_cents, total_cents, cash_received_cents, customer_email, stock_plan,
-          customer_first_name, customer_last_name, created_by, channel)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          customer_first_name, customer_last_name, created_by, channel, pay_later)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         s.id,
@@ -124,6 +130,7 @@ export async function insertSale(db: D1Database, s: NewSale) {
         s.customerLastName ?? null,
         s.createdBy ?? null,
         s.channel ?? "mercatino",
+        s.payLater ? 1 : 0,
       ),
     ...s.lines.map((l) =>
       db
@@ -258,6 +265,29 @@ export async function setPayment(
     )
     .bind(payment, payment, userId, new Date().toISOString(), id)
     .run();
+}
+
+/**
+ * "Pagamento ottenuto" di una vendita diretta in attesa: scrive quando, chi e con che metodo.
+ * Vale solo una volta (true se la vendita era davvero in attesa).
+ */
+export async function markPaid(
+  db: D1Database,
+  id: string,
+  payment: PaymentMethod,
+  userId: number | null = null,
+  at = new Date().toISOString(),
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `UPDATE sales SET paid_at = ?, paid_by = ?, payment = ?
+       WHERE id = ? AND channel = 'diretta' AND status = 'completed'
+         AND pay_later = 1 AND paid_at IS NULL
+       RETURNING id`,
+    )
+    .bind(at, userId, payment, id)
+    .first<{ id: string }>();
+  return row !== null;
 }
 
 export async function markBrevo(

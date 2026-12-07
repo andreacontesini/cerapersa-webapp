@@ -26,6 +26,8 @@ export const saleInputSchema = z
     payment: z.enum(["contanti", "sumup", "paypal"]),
     /** Solo vendite dirette: giorno della vendita (AAAA-MM-GG), vuoto = oggi */
     soldOn: z.string().max(10).optional(),
+    /** Solo vendite dirette: il cliente pagherà più avanti (resta "in attesa di pagamento") */
+    payLater: z.boolean().optional().default(false),
     customerEmail: z.string().max(254).optional().default(""),
     customerFirstName: z.string().max(60).optional().default(""),
     customerLastName: z.string().max(60).optional().default(""),
@@ -52,6 +54,10 @@ export const saleInputSchema = z
   .refine((v) => CHANNEL_PAYMENTS[v.channel].includes(v.payment), {
     message: "Metodo di pagamento non valido per questa vendita.",
     path: ["payment"],
+  })
+  .refine((v) => !v.payLater || v.channel === "diretta", {
+    message: "Il pagamento in futuro c'è solo nelle vendite dirette.",
+    path: ["payLater"],
   });
 
 export type SaleInput = z.infer<typeof saleInputSchema>;
