@@ -16,6 +16,8 @@ export interface ProductTileProps {
   onSelect?: () => void;
   /** Pagina del prodotto sul sito: iconcina nell'angolo che la apre in una nuova scheda */
   productUrl?: string | null;
+  /** Vendita diretta: i pezzi sono quelli in magazzino, non al banco */
+  direct?: boolean;
 }
 
 /** Pezzi al banco: un segmento per pezzo, così si vede subito cosa sta finendo. */
@@ -45,6 +47,7 @@ export function ProductTile({
   inCart = 0,
   onSelect,
   productUrl,
+  direct = false,
 }: ProductTileProps) {
   const available = eventStock === null ? null : Math.max(0, eventStock - inCart);
   const soldOut = available === 0;
@@ -53,9 +56,13 @@ export function ProductTile({
       ? "Sempre disponibile"
       : soldOut
         ? eventStock === 0
-          ? "Finito al banco"
+          ? direct
+            ? "Esaurito"
+            : "Finito al banco"
           : "Tutti nel carrello"
-        : `${available} al banco`;
+        : direct
+          ? `${available} disponibili`
+          : `${available} al banco`;
 
   const tile = (
     <button
@@ -106,7 +113,7 @@ export function ProductTile({
                 : "text-muted-foreground",
           )}
         >
-          {available === 1 ? "Ultimo pezzo al banco" : stockLabel}
+          {available === 1 ? (direct ? "Ultimo pezzo" : "Ultimo pezzo al banco") : stockLabel}
         </span>
       </span>
     </button>

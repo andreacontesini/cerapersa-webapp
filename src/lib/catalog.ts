@@ -99,6 +99,33 @@ export function toPosProduct(
 }
 
 /**
+ * Catalogo per le vendite dirette (a mercatino spento): niente pezzi al banco, conta solo la
+ * giacenza totale di WooCommerce; i prodotti senza giacenza gestita sono sempre vendibili.
+ */
+export const directCatalog = (products: PosProduct[]): PosProduct[] =>
+  products
+    .filter((p) => !p.eventOnly)
+    .map((p) => ({
+      ...p,
+      eventStock: null,
+      homeStock: p.manageStock ? Math.max(0, p.stockTotal ?? 0) : null,
+      stockMismatch: false,
+    }));
+
+/**
+ * Griglia della cassa in vendita diretta: i pezzi vendibili sono la giacenza totale di WooCommerce
+ * (al posto dei pezzi al banco); senza giacenza gestita, sempre vendibili.
+ */
+export const directSaleView = (products: PosProduct[]): PosProduct[] =>
+  products
+    .filter((p) => !p.eventOnly)
+    .map((p) => ({
+      ...p,
+      eventStock: p.manageStock ? Math.max(0, p.stockTotal ?? 0) : null,
+      stockMismatch: false,
+    }));
+
+/**
  * Prodotti che compaiono in cassa: semplici, pubblicati e con prezzo.
  * Il prodotto di test compare solo in modalità test ed è sempre escluso in produzione.
  */

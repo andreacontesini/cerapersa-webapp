@@ -39,6 +39,7 @@ const products = [
 ];
 const input = (over: Partial<SaleInput> = {}): SaleInput => ({
   saleId: "6f1c2a52-6a3f-4c41-9d0f-2b8f5b3c9a10",
+  channel: "mercatino",
   eventId: "e1",
   payment: "contanti",
   customerEmail: "",

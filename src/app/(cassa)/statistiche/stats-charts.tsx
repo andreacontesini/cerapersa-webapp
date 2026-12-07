@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
  */
 const SERIES = [
   { key: "cassa", label: "Mercatini in cassa", color: "#3f8050" },
+  { key: "diretta", label: "Vendite dirette", color: "#cf5c8e" },
   { key: "archivio", label: "Archivio e conti vendita", color: "#c8870f" },
   { key: "online", label: "Negozio online", color: "#3a6fc0" },
 ] as const;
@@ -20,6 +21,7 @@ type SeriesKey = (typeof SERIES)[number]["key"];
 export interface ChartYear {
   year: number;
   cassa: number;
+  diretta: number;
   archivio: number;
   online: number;
   /** Mercatini dell'anno (in cassa più d'archivio) */
@@ -134,7 +136,7 @@ function Tooltip({ children, align }: { children: React.ReactNode; align: Align 
 
 function RevenueChart({ data, series }: { data: ChartYear[]; series: (typeof SERIES)[number][] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const total = (d: ChartYear) => d.cassa + d.archivio + d.online;
+  const total = (d: ChartYear) => d.cassa + d.diretta + d.archivio + d.online;
   const max = niceMax(Math.max(...data.map(total)));
   return (
     <ChartCard title="Lordo per anno" subtitle="Da dove arrivano gli incassi">

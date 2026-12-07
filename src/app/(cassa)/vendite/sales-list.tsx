@@ -1,5 +1,6 @@
 "use client";
 
+import { PAYMENT_LABELS } from "@/lib/direct-sales";
 import { retryWhileBusy } from "@/components/busy-retry";
 import { MoreHorizontal } from "lucide-react";
 import { useState, useTransition } from "react";
@@ -21,7 +22,7 @@ import { cancelSaleAction, changePaymentAction } from "./actions";
 import { withProgress } from "@/components/progress-toast";
 import { EXPECTED_MS } from "@/lib/progress";
 
-const PAYMENT_LABEL = { contanti: "Contanti", sumup: "SumUp" } as const;
+const PAYMENT_LABEL = PAYMENT_LABELS;
 
 function discountLabel(l: SaleWithLines["lines"][number]) {
   if (!l.discount_type || l.discount_cents === 0) return null;

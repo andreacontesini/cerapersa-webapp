@@ -94,6 +94,7 @@ function fakeWoo() {
 
 const sale = (over: Partial<SaleInput> = {}): SaleInput => ({
   saleId: "6f1c2a52-6a3f-4c41-9d0f-2b8f5b3c9a10",
+  channel: "mercatino",
   eventId: "e1",
   payment: "contanti",
   customerEmail: "",
@@ -106,6 +107,128 @@ const sale = (over: Partial<SaleInput> = {}): SaleInput => ({
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("vendita diretta (a mercatino spento)", () => {
+  const direct = (over: Partial<SaleInput> = {}) =>
+    sale({
+      channel: "diretta",
+      eventId: "diretta",
+      payment: "paypal",
+      cashReceivedCents: null,
+      ...over,
+    });
+
+  it("scala solo la giacenza WooCommerce, anche oltre i pezzi al banco, con data scelta", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    // nessun evento attivo: la giacenza totale è 5, le Ambra al banco non contano
+    const res = await registerSale(
+      direct({
+        soldOn: "2026-01-15",
+        expectedTotalCents: 9600,
+        lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 4, discount: null }],
+      }),
+      db,
+      env,
+    );
+    expect(res).toMatchObject({
+      saleNumber: 1,
+      totalCents: 9600,
+      stockPlan: { "1": { stock: 1 } },
+    });
+    expect(woo.stock()).toBe(1);
+    const [row] = await listSales(db, "diretta");
+    expect(row.sale).toMatchObject({
+      channel: "diretta",
+      event_name: "Vendita diretta",
+      payment: "paypal",
+      created_at: "2026-01-15T12:00:00.000Z",
+      stock_applied: 1,
+    });
+    expect(row.lines[0]).toMatchObject({ counted: 0, manage_stock: 1 });
+    expect(db.raw.prepare("SELECT COUNT(*) AS n FROM event_stock").get()).toEqual({ n: 0 });
+  });
+
+  it("non supera la giacenza totale", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await expect(
+      registerSale(
+        direct({
+          expectedTotalCents: 14400,
+          lines: [{ productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 6, discount: null }],
+        }),
+        db,
+        env,
+      ),
+    ).rejects.toThrow("giacenza totale è 5");
+  });
+
+  it("rifiutata se nel frattempo è stato attivato un mercatino", async () => {
+    const woo = fakeWoo();
+    const db = await seededDb();
+    await expect(registerSale(direct(), db, env)).rejects.toThrow("mercatino spento");
+    expect(woo.stock()).toBe(5);
+    expect(await listSales(db, "diretta")).toEqual([]);
+  });
+
+  it("prodotto personalizzato: titolo e prezzo dalla cassa, nessuna giacenza toccata", async () => {
+    const woo = fakeWoo();
+    const db = createTestDb();
+    const res = await registerSale(
+      direct({
+        payment: "contanti",
+        expectedTotalCents: 3900,
+        lines: [
+          {
+            productId: -123,
+            name: "  Candela nuova  ",
+            unitPriceCents: 1500,
+            qty: 1,
+            discount: null,
+          },
+          { productId: 1, name: "Ambra", unitPriceCents: 2400, qty: 1, discount: null },
+        ],
+      }),
+      db,
+      env,
+    );
+    expect(res).toMatchObject({ totalCents: 3900, stockPlan: { "1": { stock: 4 } } });
+    expect(woo.stock()).toBe(4);
+    const [row] = await listSales(db, "diretta");
+    expect(row.lines.find((l) => l.product_id === -123)).toMatchObject({
+      name: "Candela nuova",
+      unit_price_cents: 1500,
+      manage_stock: 0,
+      counted: 0,
+    });
+  });
+
+  it("prodotto personalizzato senza nome: rifiutato", async () => {
+    fakeWoo();
+    await expect(
+      registerSale(
+        direct({
+          expectedTotalCents: 500,
+          lines: [{ productId: -1, name: " ", unitPriceCents: 500, qty: 1, discount: null }],
+        }),
+        createTestDb(),
+        env,
+      ),
+    ).rejects.toThrow("non ha il nome");
+  });
+
+  it("pagamento valido per il canale e data non futura", async () => {
+    const { saleInputSchema } = await import("./sale");
+    expect(saleInputSchema.safeParse(direct({ payment: "sumup" })).success).toBe(false);
+    expect(saleInputSchema.safeParse(sale({ payment: "paypal" })).success).toBe(false);
+    expect(saleInputSchema.safeParse(direct({ payment: "contanti" })).success).toBe(true);
+    fakeWoo();
+    await expect(
+      registerSale(direct({ soldOn: "2999-01-01" }), createTestDb(), env),
+    ).rejects.toThrow("futura");
+  });
+});
 
 describe("registrazione della vendita (senza ordine WooCommerce)", () => {
   it("numerazione per mercatino: ogni evento riparte da 1", async () => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { D1Database } from "./db/d1";
+import type { PaymentMethod } from "./direct-sales";
 import { parseEuroInput } from "./money";
 
 export interface ExpenseRow {
@@ -96,7 +97,7 @@ export async function removeExpense(db: D1Database, id: number, eventId: string)
 export function eventBalance(
   sales: {
     status: string;
-    payment: "contanti" | "sumup";
+    payment: PaymentMethod;
     total_cents: number;
     discount_cents?: number;
   }[],
@@ -105,7 +106,8 @@ export function eventBalance(
   const valid = sales.filter((s) => s.status === "completed");
   const cash = valid.filter((s) => s.payment === "contanti").reduce((a, s) => a + s.total_cents, 0);
   const sumup = valid.filter((s) => s.payment === "sumup").reduce((a, s) => a + s.total_cents, 0);
-  const income = cash + sumup;
+  const paypal = valid.filter((s) => s.payment === "paypal").reduce((a, s) => a + s.total_cents, 0);
+  const income = cash + sumup + paypal;
   const spent = expenses.reduce((a, e) => a + e.amount_cents, 0);
   const discounts = valid.reduce((a, s) => a + (s.discount_cents ?? 0), 0);
   // Le vendite di soli omaggi (0 €) non abbassano lo scontrino medio
@@ -119,6 +121,7 @@ export function eventBalance(
     average: paid > 0 ? Math.round(income / paid) : 0,
     cash,
     sumup,
+    paypal,
     income,
     spent,
     net: income - spent,

@@ -8,6 +8,7 @@ import {
   type CartLine,
 } from "./cart";
 import type { PosProduct } from "./catalog";
+import { CHANNEL_PAYMENTS, CUSTOM_NAME_MAX } from "./direct-sales";
 
 const discountSchema = z.union([
   z.object({ type: z.literal("amount"), cents: z.number().int() }),
@@ -15,34 +16,43 @@ const discountSchema = z.union([
 ]);
 
 /** Dati inviati dalla cassa per registrare una vendita. */
-export const saleInputSchema = z.object({
-  /** Id univoco della vendita, generato nel browser: protegge da doppioni */
-  saleId: z.uuid(),
-  eventId: z.string().min(1),
-  payment: z.enum(["contanti", "sumup"]),
-  customerEmail: z.string().max(254).optional().default(""),
-  customerFirstName: z.string().max(60).optional().default(""),
-  customerLastName: z.string().max(60).optional().default(""),
-  cashReceivedCents: z.number().int().nonnegative().nullable().optional().default(null),
-  /** Totale mostrato in cassa: se il server calcola un totale diverso, la vendita si ferma */
-  expectedTotalCents: z.number().int().nonnegative(),
-  lines: z
-    .array(
-      z.object({
-        // Negativo = prodotto creato solo per l'evento
-        productId: z
-          .number()
-          .int()
-          .refine((id) => id !== 0),
-        name: z.string(),
-        unitPriceCents: z.number().int().nonnegative(),
-        qty: z.number().int().positive().max(999),
-        discount: discountSchema.nullable(),
-      }),
-    )
-    .min(1)
-    .max(100),
-});
+export const saleInputSchema = z
+  .object({
+    /** Id univoco della vendita, generato nel browser: protegge da doppioni */
+    saleId: z.uuid(),
+    /** mercatino: vendita all'evento attivo; diretta: vendita a mercatino spento */
+    channel: z.enum(["mercatino", "diretta"]).optional().default("mercatino"),
+    eventId: z.string().min(1),
+    payment: z.enum(["contanti", "sumup", "paypal"]),
+    /** Solo vendite dirette: giorno della vendita (AAAA-MM-GG), vuoto = oggi */
+    soldOn: z.string().max(10).optional(),
+    customerEmail: z.string().max(254).optional().default(""),
+    customerFirstName: z.string().max(60).optional().default(""),
+    customerLastName: z.string().max(60).optional().default(""),
+    cashReceivedCents: z.number().int().nonnegative().nullable().optional().default(null),
+    /** Totale mostrato in cassa: se il server calcola un totale diverso, la vendita si ferma */
+    expectedTotalCents: z.number().int().nonnegative(),
+    lines: z
+      .array(
+        z.object({
+          // Negativo = prodotto creato solo per l'evento (vendita diretta: prodotto personalizzato)
+          productId: z
+            .number()
+            .int()
+            .refine((id) => id !== 0),
+          name: z.string().max(CUSTOM_NAME_MAX),
+          unitPriceCents: z.number().int().nonnegative(),
+          qty: z.number().int().positive().max(999),
+          discount: discountSchema.nullable(),
+        }),
+      )
+      .min(1)
+      .max(100),
+  })
+  .refine((v) => CHANNEL_PAYMENTS[v.channel].includes(v.payment), {
+    message: "Metodo di pagamento non valido per questa vendita.",
+    path: ["payment"],
+  });
 
 export type SaleInput = z.infer<typeof saleInputSchema>;
 

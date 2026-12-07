@@ -1,3 +1,5 @@
+import type { PaymentMethod } from "./direct-sales";
+
 /**
  * Logica pura del carrello: tutti gli importi in centesimi interi.
  */
@@ -13,7 +15,7 @@ export interface CartLine {
   discount: Discount | null;
 }
 
-export type PaymentMethod = "contanti" | "sumup";
+export type { PaymentMethod };
 
 /** Omaggio: la riga regalata è uno sconto del 100% (scala comunque giacenza e carico). */
 export const GIFT: Discount = { type: "percent", percent: 100 };
@@ -159,6 +161,7 @@ export function checkoutBlocker(opts: {
   lines: CartLine[];
   payment: PaymentMethod | null;
   cashReceivedCents: number | null;
+  /** Pagamento SumUp o PayPal confermato a mano (non si vede dalla cassa) */
   sumupConfirmed: boolean;
   online: boolean;
   /** Email del cliente: facoltativa, ma se c'è deve essere valida */
@@ -182,6 +185,9 @@ export function checkoutBlocker(opts: {
   }
   if (opts.payment === "sumup" && !opts.sumupConfirmed) {
     return "Conferma che il pagamento su SumUp è riuscito.";
+  }
+  if (opts.payment === "paypal" && !opts.sumupConfirmed) {
+    return "Conferma che il pagamento PayPal è arrivato.";
   }
   return null;
 }

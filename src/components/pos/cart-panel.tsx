@@ -22,7 +22,10 @@ import {
   validateDiscount,
   type CartLine,
   type Discount,
+  type PaymentMethod,
 } from "@/lib/cart";
+import { DIRECT_EVENT_ID } from "@/lib/direct-sales";
+import { isoDateInRome } from "@/lib/time";
 import { centsToInput, formatEuro, parseEuroInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
@@ -31,6 +34,7 @@ import { EXPECTED_MS } from "@/lib/progress";
 
 export function CartPanel({
   eventId,
+  direct = false,
   stockOf,
   canSell,
   onSold,
@@ -38,6 +42,8 @@ export function CartPanel({
   className,
 }: {
   eventId: string;
+  /** Vendita diretta (a mercatino spento): contanti o PayPal e data della vendita */
+  direct?: boolean;
   /** Pezzi al banco per prodotto (null = senza limite) */
   stockOf: (productId: number) => number | null;
   canSell: boolean;
@@ -139,15 +145,24 @@ export function CartPanel({
             disabled={cart.lines.length === 0}
           />
 
+          {direct ? <SaleDate disabled={cart.lines.length === 0} /> : null}
+
           <Segmented
             label="Metodo di pagamento"
             value={cart.payment}
             onChange={cart.setPayment}
             disabled={cart.lines.length === 0 || free}
-            options={[
-              { value: "contanti", label: "Contanti" },
-              { value: "sumup", label: "SumUp" },
-            ]}
+            options={
+              direct
+                ? [
+                    { value: "contanti", label: "Contanti" },
+                    { value: "paypal", label: "PayPal" },
+                  ]
+                : [
+                    { value: "contanti", label: "Contanti" },
+                    { value: "sumup", label: "SumUp" },
+                  ]
+            }
           />
 
           {/* Contanti e SumUp nella stessa cella, sovrapposti: lo spazio è sempre quello del
@@ -159,13 +174,20 @@ export function CartPanel({
             <PaymentPanel visible={cart.payment === "sumup" && cart.lines.length > 0 && !free}>
               <SumupBox total={totals.total} />
             </PaymentPanel>
+            <PaymentPanel visible={cart.payment === "paypal" && cart.lines.length > 0 && !free}>
+              <PaypalBox total={totals.total} />
+            </PaymentPanel>
             {cart.payment === null || cart.lines.length === 0 || free ? (
               <p className="flex items-center justify-center rounded-md border border-dashed border-linea px-4 text-center text-sm text-muted-foreground">
                 {cart.lines.length === 0
-                  ? "Qui il resto o la conferma di SumUp."
+                  ? direct
+                    ? "Qui il resto o la conferma di PayPal."
+                    : "Qui il resto o la conferma di SumUp."
                   : free
                     ? "Solo omaggi: niente da incassare."
-                    : "Scegli Contanti o SumUp."}
+                    : direct
+                      ? "Scegli Contanti o PayPal."
+                      : "Scegli Contanti o SumUp."}
               </p>
             ) : null}
           </div>
@@ -189,13 +211,15 @@ export function CartPanel({
                   ? changeDue(totals.total, cart.cashReceivedCents)
                   : null,
               email: cart.customerEmail.trim() || null,
+              soldOn: direct && cart.soldOn && cart.soldOn !== isoDateInRome() ? cart.soldOn : null,
             };
             startTransition(async () => {
               const res = await retryWhileBusy(() =>
                 withProgress("Registrazione vendita", EXPECTED_MS.sale, () =>
                   confirmSale({
                     saleId,
-                    eventId,
+                    eventId: direct ? DIRECT_EVENT_ID : eventId,
+                    ...(direct ? { channel: "diretta", soldOn: cart.soldOn || undefined } : {}),
                     payment,
                     customerEmail: cart.customerEmail,
                     customerFirstName: cart.customerFirstName,
@@ -258,9 +282,11 @@ export function CartPanel({
 interface CompletedSale {
   saleNumber: number;
   totalCents: number;
-  payment: "contanti" | "sumup";
+  payment: PaymentMethod;
   changeCents: number | null;
   email: string | null;
+  /** Vendita diretta registrata con un giorno passato */
+  soldOn: string | null;
 }
 
 /** Conferma a tutto schermo: numero d'ordine, incasso e resto. */
@@ -291,7 +317,9 @@ function SaleDone({ sale, onNext }: { sale: CompletedSale; onNext: () => void })
                 ? "Omaggio, niente da incassare"
                 : sale.payment === "contanti"
                   ? "Incassato in contanti"
-                  : "Incassato con SumUp"}
+                  : sale.payment === "paypal"
+                    ? "Incassato con PayPal"
+                    : "Incassato con SumUp"}
             </dt>
             <dd className="text-xl font-semibold">{formatEuro(sale.totalCents)}</dd>
           </div>
@@ -299,6 +327,12 @@ function SaleDone({ sale, onNext }: { sale: CompletedSale; onNext: () => void })
             <div className="flex items-baseline justify-between">
               <dt className="text-sm text-muted-foreground">Resto da dare</dt>
               <dd className="text-xl font-semibold">{formatEuro(sale.changeCents)}</dd>
+            </div>
+          ) : null}
+          {sale.soldOn ? (
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm text-muted-foreground">Data della vendita</dt>
+              <dd className="text-sm">{sale.soldOn.split("-").reverse().join("/")}</dd>
             </div>
           ) : null}
           {sale.email ? (
@@ -655,6 +689,46 @@ function SumupBox({ total }: { total: number }) {
         Pagamento riuscito su SumUp
       </label>
     </div>
+  );
+}
+
+function PaypalBox({ total }: { total: number }) {
+  const { sumupConfirmed, setSumupConfirmed } = useCart();
+  return (
+    <div className="flex flex-col justify-between gap-2 rounded-md bg-muted p-2.5">
+      <p className="flex items-baseline justify-between gap-2">
+        <span className="text-xs text-muted-foreground">Controlla l&apos;accredito su PayPal</span>
+        <span className="text-md font-semibold tabular-nums">{formatEuro(total)}</span>
+      </p>
+      <label className="flex min-h-8 cursor-pointer items-center gap-2 text-sm font-medium max-md:min-h-10">
+        <input
+          type="checkbox"
+          checked={sumupConfirmed}
+          onChange={(e) => setSumupConfirmed(e.target.checked)}
+          className="size-4 accent-antracite max-md:size-5"
+        />
+        Pagamento PayPal ricevuto
+      </label>
+    </div>
+  );
+}
+
+/** Vendita diretta: il giorno della vendita, oggi se non si cambia (es. una consegna di ieri). */
+function SaleDate({ disabled }: { disabled: boolean }) {
+  const { soldOn, setSoldOn } = useCart();
+  const today = isoDateInRome();
+  return (
+    <label className="flex items-center justify-between gap-3 text-xs">
+      <span className="font-medium">Data della vendita</span>
+      <Input
+        type="date"
+        value={soldOn || today}
+        max={today}
+        disabled={disabled}
+        onChange={(e) => setSoldOn(e.target.value === today ? "" : e.target.value)}
+        className="w-auto"
+      />
+    </label>
   );
 }
 

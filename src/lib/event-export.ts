@@ -1,4 +1,5 @@
 import { eventBalance, giftsGiven, productsSold } from "./expenses-repo";
+import { PAYMENT_LABELS } from "./direct-sales";
 import type { EventRow } from "./events-repo";
 import type { SaleWithLines } from "./sales-repo";
 import { formatDate, formatDateTime, formatEventDate, formatTime } from "./time";
@@ -49,6 +50,7 @@ export function eventExportSheets(
       [bold("Incassato"), euro(balance.income, true)],
       ["Contanti", euro(balance.cash)],
       ["SumUp", euro(balance.sumup)],
+      ...(balance.paypal > 0 ? [["PayPal", euro(balance.paypal)]] : []),
       ["Sconti concessi", euro(balance.discounts - gifts.valueCents)],
       ["Omaggi (pezzi)", gifts.pieces],
       ["Omaggi (valore)", euro(gifts.valueCents)],
@@ -110,7 +112,7 @@ export function eventExportSheets(
           formatDate(at),
           formatTime(at),
           sale.created_by_name ?? "",
-          sale.payment === "sumup" ? "SumUp" : "Contanti",
+          PAYMENT_LABELS[sale.payment],
           lines
             .map(
               (l) =>

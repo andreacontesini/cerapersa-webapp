@@ -1,4 +1,5 @@
 import type { D1Database } from "./db/d1";
+import type { PaymentMethod, SaleChannel } from "./direct-sales";
 import type { PlannedLine, StockPlan } from "./sale";
 
 /**
@@ -18,7 +19,8 @@ export interface SaleRow {
   event_id: string;
   event_name: string;
   created_at: string;
-  payment: "contanti" | "sumup";
+  payment: PaymentMethod;
+  channel: SaleChannel;
   subtotal_cents: number;
   discount_cents: number;
   total_cents: number;
@@ -67,7 +69,9 @@ export interface NewSale {
   eventId: string;
   eventName: string;
   createdAt: string;
-  payment: "contanti" | "sumup";
+  payment: PaymentMethod;
+  /** Di base mercatino */
+  channel?: SaleChannel;
   subtotalCents: number;
   discountCents: number;
   totalCents: number;
@@ -101,8 +105,8 @@ export async function insertSale(db: D1Database, s: NewSale) {
       .prepare(
         `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents,
           discount_cents, total_cents, cash_received_cents, customer_email, stock_plan,
-          customer_first_name, customer_last_name, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          customer_first_name, customer_last_name, created_by, channel)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         s.id,
@@ -119,6 +123,7 @@ export async function insertSale(db: D1Database, s: NewSale) {
         s.customerFirstName ?? null,
         s.customerLastName ?? null,
         s.createdBy ?? null,
+        s.channel ?? "mercatino",
       ),
     ...s.lines.map((l) =>
       db
@@ -201,13 +206,13 @@ export async function markCancelled(db: D1Database, id: string, at = new Date().
 export async function setPayment(
   db: D1Database,
   id: string,
-  payment: "contanti" | "sumup",
+  payment: PaymentMethod,
   userId: number | null = null,
 ) {
   await db
     .prepare(
       `UPDATE sales SET payment = ?,
-         cash_received_cents = CASE WHEN ? = 'sumup' THEN NULL ELSE cash_received_cents END,
+         cash_received_cents = CASE WHEN ? = 'contanti' THEN cash_received_cents ELSE NULL END,
          payment_changed_by = ?, payment_changed_at = ?
        WHERE id = ?`,
     )

@@ -41,6 +41,16 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
+## Step 34 – Elenco e annullamento delle vendite dirette
+
+- [ ] Pagina **Vendite** attiva anche senza evento: elenco delle vendite dirette dell'anno (scelta dell'anno), totali per pagamento, cambio del pagamento (contanti ↔ PayPal)
+- [ ] **Annullamento** di una vendita diretta: la giacenza torna su WooCommerce (sotto `withStockLock`)
+- [ ] Test: elenco per anno, annullamento, cambio pagamento
+- [ ] Verificato con screenshot a 390 e 1440 px
+- [ ] Commit e push
+
+---
+
 ## Idee da valutare
 
 Proposte non ancora decise; diventano step solo dopo il via.

@@ -1,6 +1,12 @@
 import "server-only";
-import { buildCatalog } from "./catalog";
+import { buildCatalog, directCatalog } from "./catalog";
 import type { D1Database } from "./db/d1";
+import {
+  DIRECT_EVENT_ID,
+  DIRECT_EVENT_NAME,
+  customSaleProducts,
+  directSaleTime,
+} from "./direct-sales";
 import { getWooEnv, type WooEnv } from "./env";
 import { eventOnlyProducts, isEventOnlyId } from "./event-products";
 import { eventStockStatements, getActiveEvent, getEventStock } from "./event-stock-repo";
@@ -86,19 +92,40 @@ export async function registerSale(
   const existing = await getSale(db, input.saleId);
   if (existing) return resume(existing, input, db, env);
 
+  const direct = input.channel === "diretta";
+  const when = direct ? directSaleTime(input.soldOn) : null;
+  if (when && !when.ok) throw new SaleError(when.error);
+
   const [raw, event] = await Promise.all([fetchLineProducts(ids, env), getActiveEvent(db)]);
-  if (!event || event.id !== input.eventId) {
+  if (direct) {
+    if (event) {
+      throw new SaleError(
+        `È attivo il mercatino ${event.name}: le vendite dirette si fanno a mercatino spento. Ricarica la cassa.`,
+      );
+    }
+  } else if (!event || event.id !== input.eventId) {
     throw new SaleError("L'evento attivo è cambiato: ricarica la cassa.");
   }
-  const stock = await getEventStock(db, event.id);
+  const saleEvent = direct
+    ? { id: DIRECT_EVENT_ID, name: DIRECT_EVENT_NAME }
+    : { id: event!.id, name: event!.name };
   const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
-  const extra = ids.some(isEventOnlyId) ? await eventOnlyProducts(db, event.id, stock) : [];
-  const products = buildCatalog(
-    raw,
-    { testProductId: env.WOO_TEST_PRODUCT_ID, testMode },
-    stock,
-    extra,
-  );
+  const catalogOpts = { testProductId: env.WOO_TEST_PRODUCT_ID, testMode };
+  let products;
+  if (direct) {
+    // Niente pezzi al banco: conta solo la giacenza totale di WooCommerce
+    // Prodotti personalizzati (id negativo): titolo e prezzo dalla cassa, senza giacenza
+    const custom = customSaleProducts(input.lines);
+    if (custom.errors.length > 0) throw new SaleError(custom.errors.join(" "));
+    products = [
+      ...directCatalog(buildCatalog(raw, catalogOpts, new Map(), [])),
+      ...custom.products,
+    ];
+  } else {
+    const stock = await getEventStock(db, saleEvent.id);
+    const extra = ids.some(isEventOnlyId) ? await eventOnlyProducts(db, saleEvent.id, stock) : [];
+    products = buildCatalog(raw, catalogOpts, stock, extra);
+  }
 
   const plan = planSale(input, products);
   if (plan.errors.length > 0) throw new SaleError(plan.errors.join(" "));
@@ -106,9 +133,10 @@ export async function registerSale(
   try {
     await insertSale(db, {
       id: input.saleId,
-      eventId: event.id,
-      eventName: event.name,
-      createdAt: new Date().toISOString(),
+      eventId: saleEvent.id,
+      eventName: saleEvent.name,
+      createdAt: when?.ok ? when.createdAt : new Date().toISOString(),
+      channel: input.channel,
       payment: input.payment,
       subtotalCents: plan.subtotalCents,
       discountCents: plan.discountCents,
@@ -130,7 +158,7 @@ export async function registerSale(
 
   await applyStockPlan(
     plan.stockPlan,
-    event.id,
+    saleEvent.id,
     db,
     env,
     db.prepare("UPDATE sales SET stock_applied = 1 WHERE id = ?").bind(input.saleId),

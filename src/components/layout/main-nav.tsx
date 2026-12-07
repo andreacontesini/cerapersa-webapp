@@ -21,7 +21,8 @@ import { cn } from "@/lib/utils";
 const LINKS = [
   { href: "/eventi", label: "Eventi", icon: CalendarDays, needsEvent: false },
   { href: "/carico", label: "Carico", icon: PackageOpen, needsEvent: true },
-  { href: "/", label: "Cassa", icon: ShoppingBasket, needsEvent: true },
+  // Senza evento attivo la cassa fa vendite dirette
+  { href: "/", label: "Cassa", icon: ShoppingBasket, needsEvent: false },
   { href: "/vendite", label: "Vendite", icon: ReceiptText, needsEvent: true },
   // Dati di tutti i mercatini: servono anche senza evento attivo
   { href: "/statistiche", label: "Statistiche", icon: ChartColumn, needsEvent: false },

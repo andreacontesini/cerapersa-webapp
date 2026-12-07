@@ -40,15 +40,24 @@ export interface StatsEvent {
   net: number;
 }
 
-/** Voce dell'anno con solo il lordo: archivio o negozio online. */
+/** Vendite dirette dell'anno (cassa a mercatino spento), annullate escluse. */
+export interface DirectYear {
+  year: number;
+  grossCents: number;
+  salesCount: number;
+}
+
+/** Voce dell'anno con solo il lordo: vendite dirette, archivio o negozio online. */
 export interface StatsExtra {
-  kind: "archive" | "online";
+  kind: "direct" | "archive" | "online";
   label: string;
   gross: number;
   /** Mercatini compresi (archivio); null = nessuno */
   eventsCount: number | null;
   /** Ordini (negozio online) */
   ordersCount: number | null;
+  /** Vendite (vendite dirette) */
+  salesCount?: number | null;
   note: string | null;
 }
 
@@ -62,7 +71,7 @@ export interface StatsYear {
   eventsCount: number;
   /** Dal più recente */
   events: StatsEvent[];
-  /** Archivio, poi negozio online */
+  /** Vendite dirette, archivio, poi negozio online */
   extras: StatsExtra[];
 }
 
@@ -78,6 +87,8 @@ export interface Stats {
     archiveGross: number;
     /** Lordo del negozio online compreso nel totale */
     onlineGross: number;
+    /** Lordo delle vendite dirette compreso nel totale */
+    directGross: number;
   };
   /** Dal più recente */
   years: StatsYear[];
@@ -94,6 +105,7 @@ export function buildStats(
     "year" | "label" | "gross_cents" | "events_count" | "note"
   >[],
   online: readonly OnlineYear[] = [],
+  direct: readonly DirectYear[] = [],
 ): Stats {
   const years = new Map<number, StatsYear>();
   const yearEntry = (year: number) => {
@@ -123,6 +135,20 @@ export function buildStats(
     y.gross += t.income;
     y.net += net;
     y.eventsCount += 1;
+  }
+  for (const d of direct) {
+    if (d.salesCount === 0) continue;
+    const y = yearEntry(d.year);
+    y.extras.push({
+      kind: "direct",
+      label: "Vendite dirette",
+      gross: d.grossCents,
+      eventsCount: null,
+      ordersCount: null,
+      salesCount: d.salesCount,
+      note: null,
+    });
+    y.gross += d.grossCents;
   }
   for (const a of archive) {
     const y = yearEntry(a.year);
@@ -167,9 +193,26 @@ export function buildStats(
       appEventsCount: list.reduce((s, y) => s + y.events.length, 0),
       archiveGross: sumExtras("archive"),
       onlineGross: sumExtras("online"),
+      directGross: sumExtras("direct"),
     },
     years: list,
   };
+}
+
+/**
+ * Vendite dirette valide per anno. L'anno si legge all'ora italiana: a cavallo di Capodanno
+ * è sempre ora solare, quindi basta un'ora in più rispetto a UTC.
+ */
+export async function directSalesByYear(db: D1Database): Promise<DirectYear[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT CAST(strftime('%Y', created_at, '+1 hour') AS INTEGER) AS year,
+              SUM(total_cents) AS grossCents, COUNT(*) AS salesCount
+       FROM sales WHERE channel = 'diretta' AND status = 'completed'
+       GROUP BY year ORDER BY year DESC`,
+    )
+    .all<DirectYear>();
+  return results;
 }
 
 export async function listArchive(db: D1Database): Promise<ArchiveEntryRow[]> {

@@ -59,6 +59,7 @@ describe("spese dell'evento", () => {
       average: 3600,
       cash: 4800,
       sumup: 2400,
+      paypal: 0,
       income: 7200,
       spent: 8550,
       net: -1350,

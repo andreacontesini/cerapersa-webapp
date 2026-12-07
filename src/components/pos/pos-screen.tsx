@@ -10,12 +10,14 @@ import { cartTotals, reconcileCart, remainingToAdd } from "@/lib/cart";
 import { formatEuro } from "@/lib/money";
 import { GoalBar } from "./goal-bar";
 import { cn } from "@/lib/utils";
-import type { CpEvent, PosProduct } from "@/lib/catalog";
+import { directSaleView, type CpEvent, type PosProduct } from "@/lib/catalog";
+import { DIRECT_EVENT_ID } from "@/lib/direct-sales";
 import { useCart } from "@/stores/cart";
 import { useConnection } from "@/stores/connection";
 import type { AlertRow } from "@/lib/alerts-repo";
 import { AlertsBanner } from "./alerts-banner";
 import { CartPanel } from "./cart-panel";
+import { CustomProduct } from "./custom-product";
 import { ProductGrid } from "./product-grid";
 
 /** Ogni quanto rileggere giacenze ed evento da WooCommerce. */
@@ -28,7 +30,8 @@ export function PosScreen({
   loadDone = true,
   initialGoal = { income: 0, spent: 0 },
 }: {
-  event: CpEvent;
+  /** null = nessun mercatino attivo: la cassa fa vendite dirette */
+  event: CpEvent | null;
   initialProducts: PosProduct[];
   initialAlerts: AlertRow[];
   /** Carico dei pezzi al banco già fatto per l'evento */
@@ -36,7 +39,14 @@ export function PosScreen({
   /** Incassato e spese dell'evento: obiettivo "spese coperte" */
   initialGoal?: { income: number; spent: number };
 }) {
-  const [products, setProducts] = useState(initialProducts);
+  const direct = event === null;
+  const eventId = event?.id ?? null;
+  const cartKey = event?.id ?? DIRECT_EVENT_ID;
+  const view = useCallback(
+    (list: PosProduct[]) => (direct ? directSaleView(list) : list),
+    [direct],
+  );
+  const [products, setProducts] = useState(() => view(initialProducts));
   const [alerts, setAlerts] = useState(initialAlerts);
   const [onlineWarning, setOnlineWarning] = useState<string | null>(null);
   const [goal, setGoal] = useState(initialGoal);
@@ -53,10 +63,10 @@ export function PosScreen({
   // Carrello salvato nel browser: ripristinato dopo il montaggio, legato all'evento attivo
   useEffect(() => {
     void Promise.resolve(useCart.persist.rehydrate()).then(() => {
-      useCart.getState().bindEvent(event.id);
+      useCart.getState().bindEvent(cartKey);
       setHydrated(true);
     });
-  }, [event.id]);
+  }, [cartKey]);
 
   const stockMap = useMemo(
     () => new Map(products.map((p) => [p.id, p.eventStock] as const)),
@@ -86,12 +96,13 @@ export function PosScreen({
         event: { status: string; event?: CpEvent };
       };
       setSync(true);
-      if (data.event.status !== "active" || data.event.event?.id !== event.id) {
-        // L'evento è cambiato o è stato chiuso: la pagina si aggiorna dal server
+      const activeId = data.event.status === "active" ? (data.event.event?.id ?? null) : null;
+      if (activeId !== eventId) {
+        // Evento cambiato, chiuso o aperto (fine della vendita diretta): la pagina si aggiorna
         router.refresh();
         return;
       }
-      setProducts(data.products);
+      setProducts(view(data.products));
       setAlerts(data.alerts ?? []);
       setOnlineWarning(data.onlineWarning ?? null);
       if (data.goal) setGoal(data.goal);
@@ -100,7 +111,7 @@ export function PosScreen({
     } finally {
       refreshing.current = false;
     }
-  }, [event.id, setSync, router]);
+  }, [eventId, setSync, router, view]);
 
   // Aggiornamento periodico, al ritorno sulla finestra e al ritorno della rete
   useEffect(() => {
@@ -119,12 +130,19 @@ export function PosScreen({
   useEffect(() => {
     if (!hydrated) return;
     const { lines: current, replaceLines } = useCart.getState();
-    const { lines: next, changed } = reconcileCart(current, stockMap);
+    // Prodotti personalizzati (id negativo, solo vendita diretta): senza giacenza, restano
+    const custom = direct ? current.filter((l) => l.productId < 0) : [];
+    const map = custom.length
+      ? new Map([...stockMap, ...custom.map((l) => [l.productId, null] as const)])
+      : stockMap;
+    const { lines: next, changed } = reconcileCart(current, map);
     if (changed.length > 0) {
       replaceLines(next);
-      toast.warning(`Carrello aggiornato: pezzi al banco cambiati per ${changed.join(", ")}.`);
+      toast.warning(
+        `Carrello aggiornato: pezzi ${direct ? "disponibili" : "al banco"} cambiati per ${changed.join(", ")}.`,
+      );
     }
-  }, [stockMap, hydrated]);
+  }, [stockMap, hydrated, direct]);
 
   const inCart = useMemo(() => Object.fromEntries(lines.map((l) => [l.productId, l.qty])), [lines]);
 
@@ -154,7 +172,19 @@ export function PosScreen({
           </div>
         ) : null}
         <div className="flex flex-col gap-4 px-4 py-5 sm:px-6">
-          {!loadDone ? (
+          {direct ? (
+            <div
+              role="status"
+              className="flex flex-col gap-0.5 rounded-md border border-linea bg-card px-3 py-2 text-sm"
+            >
+              <p className="font-semibold">Vendita diretta</p>
+              <p className="text-muted-foreground">
+                Nessun mercatino attivo: le vendite scalano la giacenza del magazzino e si pagano in
+                contanti o con PayPal.
+              </p>
+            </div>
+          ) : null}
+          {!direct && !loadDone ? (
             <div
               role="status"
               className="flex flex-wrap items-center gap-3 rounded-md border border-ambra/30 bg-ambra-chiara px-3 py-2 text-sm"
@@ -171,7 +201,7 @@ export function PosScreen({
               </Link>
             </div>
           ) : null}
-          {onlineWarning ? (
+          {!direct && onlineWarning ? (
             <div
               role="alert"
               className="flex items-start gap-3 rounded-md border border-mattone/30 bg-mattone-chiaro px-3 py-2 text-sm"
@@ -186,9 +216,19 @@ export function PosScreen({
               </p>
             </div>
           ) : null}
-          <GoalBar income={goal.income} spent={goal.spent} />
-          <AlertsBanner alerts={alerts} onHandled={() => void refresh()} />
-          <ProductGrid products={products} inCart={hydrated ? inCart : {}} onAdd={addProduct} />
+          {direct ? null : (
+            <>
+              <GoalBar income={goal.income} spent={goal.spent} />
+              <AlertsBanner alerts={alerts} onHandled={() => void refresh()} />
+            </>
+          )}
+          {direct && hydrated ? <CustomProduct /> : null}
+          <ProductGrid
+            products={products}
+            inCart={hydrated ? inCart : {}}
+            onAdd={addProduct}
+            direct={direct}
+          />
         </div>
         {/* Telefono: riepilogo del carrello sempre a portata di pollice */}
         {totals.pieces > 0 ? (
@@ -212,7 +252,8 @@ export function PosScreen({
       </div>
       {hydrated ? (
         <CartPanel
-          eventId={event.id}
+          eventId={cartKey}
+          direct={direct}
           stockOf={(id) => stockMap.get(id) ?? null}
           canSell={canSell}
           onSold={() => void refresh()}

@@ -638,6 +638,23 @@ Nuova sezione **Costi** per capire quanto rende ogni tipo di prodotto (candela, 
 
 ---
 
+## Step 33 – Vendita diretta in cassa ✅
+
+Vendite fuori da mercatini e sito (amici, consegne a mano): si fanno in cassa **solo a mercatino spento**, con i prodotti veri, e scalano la giacenza di WooCommerce.
+
+- [x] Migrazione 0021: tabella `sales` ricostruita (stessi dati e numeri) con `payment` che accetta anche `paypal` e la nuova colonna `channel` (`mercatino` | `diretta`)
+- [x] **Cassa senza evento attivo** in modalità "Vendita diretta": voce del menu sempre attiva; prodotti con la giacenza totale di WooCommerce (niente pezzi al banco), quelli senza giacenza sempre vendibili; con un evento attivo la cassa resta com'è
+- [x] **Prodotto personalizzato** (solo in vendita diretta): nome e prezzo liberi, nessuna giacenza scalata, per i prodotti appena fatti che non sono in magazzino né sul sito
+- [x] Pagamento **contanti o PayPal** (conferma "pagamento ricevuto" come per SumUp); al mercatino restano contanti e SumUp
+- [x] **Data della vendita** facoltativa (oggi di base, si può scegliere un giorno passato fino a un anno fa)
+- [x] Sul server: vendita diretta rifiutata se nel frattempo è stato attivato un evento; giacenza scritta sotto `withStockLock`; su Brevo l'evento del contatto è "Vendita diretta"
+- [x] **Statistiche**: riga "Vendite dirette" per anno (lordo e numero di vendite) nel lordo dell'anno e nel grafico; le vendite dirette non diventano eventi né mercatini
+- [x] Test: piano della vendita diretta, prodotto personalizzato, validazione (pagamento, data, evento attivo), migrazione con i dati esistenti, statistiche
+- [x] Verificato con screenshot a 390 e 1440 px (senza confermare vendite: niente scritture su WooCommerce)
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

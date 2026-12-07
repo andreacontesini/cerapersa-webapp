@@ -19,10 +19,13 @@ export function ProductGrid({
   products,
   inCart,
   onAdd,
+  direct = false,
 }: {
   products: PosProduct[];
   inCart: Record<number, number>;
   onAdd: (p: PosProduct) => void;
+  /** Vendita diretta: pezzi in magazzino invece che al banco */
+  direct?: boolean;
 }) {
   const [category, setCategory] = useState(ALL);
   const [query, setQuery] = useState("");
@@ -102,7 +105,9 @@ export function ProductGrid({
         <p className="py-10 text-center text-muted-foreground">
           {q
             ? `Nessun prodotto corrisponde a "${query.trim()}".`
-            : "Nessun prodotto al banco: carica i pezzi dalla pagina Carico."}
+            : direct
+              ? "Nessun prodotto disponibile."
+              : "Nessun prodotto al banco: carica i pezzi dalla pagina Carico."}
         </p>
       ) : (
         [...groups].map(([cat, items]) => (
@@ -122,6 +127,7 @@ export function ProductGrid({
                   inCart={inCart[p.id] ?? 0}
                   onSelect={() => onAdd(p)}
                   productUrl={p.productUrl}
+                  direct={direct}
                 />
               ))}
             </div>
@@ -137,7 +143,8 @@ export function ProductGrid({
             onChange={(e) => setShowAll(e.target.checked)}
             className="size-3.5 accent-antracite"
           />
-          Mostra anche i prodotti non al banco ({hidden})
+          {direct ? "Mostra anche i prodotti esauriti" : "Mostra anche i prodotti non al banco"} (
+          {hidden})
         </label>
       ) : null}
     </div>

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createTestDb } from "./db/sqlite-test";
 import type { EventRow, EventTotals } from "./events-repo";
-import { buildStats, listArchive } from "./stats";
+import { backfillEventsFromSales, listEvents, totalsByEvent } from "./events-repo";
+import { buildStats, directSalesByYear, listArchive } from "./stats";
 
 const ev = (id: string, date: string, status: EventRow["status"] = "closed"): EventRow => ({
   id,
@@ -55,6 +56,7 @@ describe("statistiche", () => {
       appEventsCount: 4,
       archiveGross: 0,
       onlineGross: 0,
+      directGross: 0,
     });
   });
 
@@ -90,6 +92,7 @@ describe("statistiche", () => {
       appEventsCount: 1,
       archiveGross: 290000,
       onlineGross: 70000,
+      directGross: 0,
     });
   });
 
@@ -108,5 +111,56 @@ describe("statistiche", () => {
       [2025, "Conto vendita", 50, null],
       [2024, "Mercatini", 100, 5],
     ]);
+  });
+
+  it("vendite dirette: riga per anno nel lordo, mai mercatini né eventi", async () => {
+    const db = createTestDb();
+    const add = (id: string, at: string, total: number, channel: string, status = "completed") =>
+      db.raw
+        .prepare(
+          `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents,
+             discount_cents, total_cents, stock_plan, status, channel)
+           VALUES (?, ?, ?, ?, 'contanti', ?, 0, ?, '{}', ?, ?)`,
+        )
+        .run(
+          id,
+          channel === "diretta" ? "diretta" : "e1",
+          channel === "diretta" ? "Vendita diretta" : "Mercatino",
+          at,
+          total,
+          total,
+          status,
+          channel,
+        );
+    add("m1", "2026-05-01T10:00:00Z", 3000, "mercatino");
+    add("d1", "2026-06-01T12:00:00Z", 2400, "diretta");
+    add("d2", "2026-07-01T12:00:00Z", 500, "diretta");
+    add("d3", "2026-07-02T12:00:00Z", 900, "diretta", "cancelled");
+    // 31/12 alle 23:30 UTC è già il 1° gennaio in Italia
+    add("d4", "2025-12-31T23:30:00Z", 1000, "diretta");
+
+    await backfillEventsFromSales(db);
+    const events = await listEvents(db);
+    expect(events.map((e) => e.id)).toEqual(["e1"]);
+    const totals = await totalsByEvent(db);
+    expect([...totals.keys()]).toEqual(["e1"]);
+    const direct = await directSalesByYear(db);
+    expect(direct).toEqual([{ year: 2026, grossCents: 3900, salesCount: 3 }]);
+
+    const stats = buildStats(events, totals, [], [], direct);
+    expect(stats.years[0].gross).toBe(6900);
+    expect(stats.years[0].eventsCount).toBe(1);
+    expect(stats.years[0].extras).toEqual([
+      {
+        kind: "direct",
+        label: "Vendite dirette",
+        gross: 3900,
+        eventsCount: null,
+        ordersCount: null,
+        salesCount: 3,
+        note: null,
+      },
+    ]);
+    expect(stats.overall.directGross).toBe(3900);
   });
 });

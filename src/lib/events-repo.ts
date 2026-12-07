@@ -155,7 +155,7 @@ export async function totalsByEvent(db: D1Database): Promise<Map<string, EventTo
   const [{ results: sales }, { results: spent }] = await Promise.all([
     db
       .prepare(
-        "SELECT event_id, SUM(total_cents) AS income, COUNT(*) AS n FROM sales WHERE status = 'completed' GROUP BY event_id",
+        "SELECT event_id, SUM(total_cents) AS income, COUNT(*) AS n FROM sales WHERE status = 'completed' AND channel = 'mercatino' GROUP BY event_id",
       )
       .all<{ event_id: string; income: number; n: number }>(),
     db
@@ -174,13 +174,14 @@ export async function totalsByEvent(db: D1Database): Promise<Map<string, EventTo
 /**
  * Eventi che hanno vendite o spese ma non sono nella tabella eventi (chiusi con versioni
  * precedenti): vengono aggiunti come conclusi, con nome e data della prima vendita.
+ * Le vendite dirette non sono di un evento: restano fuori.
  */
 export async function backfillEventsFromSales(db: D1Database) {
   const { results } = await db
     .prepare(
       `SELECT s.event_id AS id, MAX(s.event_name) AS name, MIN(s.created_at) AS first_at
        FROM sales s LEFT JOIN events e ON e.id = s.event_id
-       WHERE e.id IS NULL GROUP BY s.event_id`,
+       WHERE e.id IS NULL AND s.channel = 'mercatino' GROUP BY s.event_id`,
     )
     .all<{ id: string; name: string; first_at: string }>();
   for (const r of results) {

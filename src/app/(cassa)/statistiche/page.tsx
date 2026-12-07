@@ -5,7 +5,13 @@ import { getDb } from "@/lib/db/server";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
 import { formatEuro } from "@/lib/money";
 import { getOnlineStats, orderNetCents, type OnlineOrder } from "@/lib/online-stats";
-import { buildStats, listArchive, type StatsExtra, type StatsYear } from "@/lib/stats";
+import {
+  buildStats,
+  directSalesByYear,
+  listArchive,
+  type StatsExtra,
+  type StatsYear,
+} from "@/lib/stats";
 import { formatEventDateShort, formatTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { OnlineOrdersRow, type OrderView } from "./online-orders-row";
@@ -25,13 +31,14 @@ export default async function StatistichePage() {
   await connection();
   const db = getDb();
   await backfillEventsFromSales(db);
-  const [events, totals, archive, online] = await Promise.all([
+  const [events, totals, archive, online, direct] = await Promise.all([
     listEvents(db),
     totalsByEvent(db),
     listArchive(db),
     getOnlineStats(db),
+    directSalesByYear(db),
   ]);
-  const stats = buildStats(events, totals, archive, online.years);
+  const stats = buildStats(events, totals, archive, online.years, direct);
   const { overall } = stats;
   const archiveMarkets = overall.eventsCount - overall.appEventsCount;
   const updatedText =
@@ -45,6 +52,7 @@ export default async function StatistichePage() {
     return {
       year: y.year,
       cassa: y.events.reduce((s, e) => s + e.gross, 0),
+      diretta: sum("direct"),
       archivio: sum("archive"),
       online: sum("online"),
       markets: y.eventsCount,
@@ -72,6 +80,7 @@ export default async function StatistichePage() {
               {archiveMarkets > 0
                 ? ` (${overall.appEventsCount} in cassa, ${archiveMarkets} d'archivio)`
                 : ""}
+              {overall.directGross > 0 ? ` · dirette ${euro(overall.directGross)}` : ""}
               {overall.onlineGross > 0 ? ` · online ${euro(overall.onlineGross)}` : ""}
             </span>
           </div>
@@ -131,6 +140,7 @@ function extraDetail(x: StatsExtra): string | null {
   const parts = [
     x.eventsCount !== null ? markets(x.eventsCount) : null,
     x.ordersCount !== null ? `${x.ordersCount} ${x.ordersCount === 1 ? "ordine" : "ordini"}` : null,
+    x.salesCount ? `${x.salesCount} ${x.salesCount === 1 ? "vendita" : "vendite"}` : null,
     x.note,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : null;

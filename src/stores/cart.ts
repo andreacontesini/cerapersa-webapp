@@ -8,7 +8,10 @@ interface CartState {
   lines: CartLine[];
   payment: PaymentMethod | null;
   cashReceivedCents: number | null;
+  /** Pagamento SumUp o PayPal confermato a mano */
   sumupConfirmed: boolean;
+  /** Vendita diretta: giorno della vendita (AAAA-MM-GG); vuoto = oggi */
+  soldOn: string;
   /** Email del cliente (facoltativa), per agganciare la vendita su WooCommerce */
   customerEmail: string;
   customerFirstName: string;
@@ -18,6 +21,8 @@ interface CartState {
 
   bindEvent: (eventId: string) => void;
   add: (p: { id: number; name: string; priceCents: number }) => void;
+  /** Vendita diretta: prodotto personalizzato (titolo e prezzo liberi, senza giacenza) */
+  addCustom: (p: { name: string; priceCents: number }) => void;
   setQty: (productId: number, qty: number) => void;
   remove: (productId: number) => void;
   setDiscount: (productId: number, discount: Discount | null) => void;
@@ -25,6 +30,7 @@ interface CartState {
   setPayment: (payment: PaymentMethod) => void;
   setCashReceived: (cents: number | null) => void;
   setSumupConfirmed: (ok: boolean) => void;
+  setSoldOn: (day: string) => void;
   setCustomerEmail: (email: string) => void;
   setCustomerName: (first: string, last: string) => void;
   ensureSaleId: () => string;
@@ -36,6 +42,7 @@ const empty = {
   payment: null,
   cashReceivedCents: null,
   sumupConfirmed: false,
+  soldOn: "",
   customerEmail: "",
   customerFirstName: "",
   customerLastName: "",
@@ -74,6 +81,20 @@ export const useCart = create<CartState>()(
           ),
         );
       },
+      addCustom: ({ name, priceCents }) =>
+        set(
+          withLines([
+            ...get().lines,
+            {
+              // id negativo: non è un prodotto di WooCommerce (vedi customSaleProducts)
+              productId: -(1 + Math.floor(Math.random() * 1_000_000_000)),
+              name,
+              unitPriceCents: priceCents,
+              qty: 1,
+              discount: null,
+            },
+          ]),
+        ),
       setQty: (productId, qty) =>
         set(
           withLines(
@@ -91,6 +112,7 @@ export const useCart = create<CartState>()(
       setPayment: (payment) => set({ payment, sumupConfirmed: false }),
       setCashReceived: (cashReceivedCents) => set({ cashReceivedCents }),
       setSumupConfirmed: (sumupConfirmed) => set({ sumupConfirmed }),
+      setSoldOn: (soldOn) => set({ soldOn }),
       setCustomerEmail: (customerEmail) => set({ customerEmail }),
       setCustomerName: (customerFirstName, customerLastName) =>
         set({ customerFirstName, customerLastName }),
@@ -114,6 +136,7 @@ export const useCart = create<CartState>()(
         lines: s.lines,
         payment: s.payment,
         cashReceivedCents: s.cashReceivedCents,
+        soldOn: s.soldOn,
         customerEmail: s.customerEmail,
         customerFirstName: s.customerFirstName,
         customerLastName: s.customerLastName,

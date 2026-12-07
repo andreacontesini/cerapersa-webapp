@@ -52,6 +52,7 @@ const sale = (
     event_name: "Beauty Garden",
     created_at: "2026-12-06T09:05:00.000Z",
     payment: "contanti",
+    channel: "mercatino",
     subtotal_cents: 0,
     discount_cents: 0,
     total_cents: 0,

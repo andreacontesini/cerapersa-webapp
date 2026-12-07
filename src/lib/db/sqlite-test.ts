@@ -3,15 +3,41 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { D1Database, D1PreparedStatement } from "./d1";
 
-/** D1 finto per i test: SQLite in memoria con le migrazioni vere del progetto. */
-export function createTestDb(): D1Database & { raw: DatabaseSync } {
-  const raw = new DatabaseSync(":memory:");
-  const dir = join(process.cwd(), "migrations");
-  for (const f of readdirSync(dir)
+const MIGRATIONS_DIR = join(process.cwd(), "migrations");
+const migrationFiles = () =>
+  readdirSync(MIGRATIONS_DIR)
     .filter((x) => x.endsWith(".sql"))
-    .sort()) {
-    raw.exec(readFileSync(join(dir, f), "utf8"));
+    .sort();
+
+/** Applica una migrazione in una transazione, come D1 (così vale PRAGMA defer_foreign_keys). */
+export function applyMigration(raw: DatabaseSync, file: string) {
+  raw.exec("BEGIN");
+  try {
+    raw.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
+    raw.exec("COMMIT");
+  } catch (e) {
+    raw.exec("ROLLBACK");
+    throw e;
   }
+}
+
+/**
+ * D1 finto per i test: SQLite in memoria con le migrazioni vere del progetto.
+ * before: si ferma prima della migrazione indicata (per provarla su dati già presenti).
+ */
+export function createTestDb(opts: { before?: string } = {}): D1Database & {
+  raw: DatabaseSync;
+  /** Applica le migrazioni rimaste (dopo before) */
+  migrateRest: () => void;
+} {
+  const raw = new DatabaseSync(":memory:");
+  const files = migrationFiles();
+  const stop = opts.before ? files.findIndex((f) => f.startsWith(opts.before!)) : files.length;
+  if (stop < 0) throw new Error(`Migrazione ${opts.before} non trovata`);
+  for (const f of files.slice(0, stop)) applyMigration(raw, f);
+  const migrateRest = () => {
+    for (const f of files.slice(stop)) applyMigration(raw, f);
+  };
   const prepare = (query: string, values: unknown[] = []): D1PreparedStatement => ({
     bind: (...v: unknown[]) => prepare(query, v),
     first: async <T>() => (raw.prepare(query).get(...(values as never[])) as T) ?? null,
@@ -26,6 +52,7 @@ export function createTestDb(): D1Database & { raw: DatabaseSync } {
   });
   return {
     raw,
+    migrateRest,
     prepare: (q) => prepare(q),
     batch: async (stmts) => {
       raw.exec("BEGIN");
