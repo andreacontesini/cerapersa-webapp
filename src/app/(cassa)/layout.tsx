@@ -4,6 +4,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { requireUser } from "@/lib/auth/server";
 import { getDb } from "@/lib/db/server";
 import { getActiveEvent } from "@/lib/event-stock-repo";
+import { navBadges, type NavBadges } from "@/lib/nav-badges";
 import { recentErrorCount } from "@/lib/system-log";
 
 // Tutte le pagine della cassa al momento della richiesta: su Cloudflare le pagine statiche
@@ -22,10 +23,13 @@ export default async function CassaLayout({ children }: LayoutProps<"/">) {
     recentErrorCount(db).catch(() => 0),
   ]);
   const hasEvent = activeEvent !== null;
+  // Pallini di avviso sulle voci del menu: un errore qui non deve fermare la pagina
+  const badges: NavBadges = await navBadges(db, activeEvent?.id ?? null).catch(() => ({}));
   return (
     <AppShell
       userName={user.display_name}
       hasEvent={hasEvent}
+      badges={badges}
       recentErrors={recentErrors}
       eventSlot={
         <Suspense fallback={<span className="text-xs text-muted-foreground">Evento…</span>}>

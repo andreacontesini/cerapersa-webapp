@@ -3,6 +3,7 @@ import { logout } from "@/app/login/actions";
 import { Button } from "@/components/ui/button";
 import { ConnectionStatus } from "./connection-status";
 import { LockButton } from "./lock-button";
+import type { NavBadges } from "@/lib/nav-badges";
 import { MainNav, MobileNav, SubNav } from "./main-nav";
 import { ScrollToTop } from "./scroll-to-top";
 import { SiteFooter } from "./site-footer";
@@ -18,9 +19,12 @@ export function AppShell({
   eventSlot,
   userName,
   hasEvent,
+  badges,
   recentErrors,
   children,
 }: {
+  /** Pallini di avviso sulle voci del menu */
+  badges: NavBadges;
   /** Errori nel registro nelle ultime 24 ore (pallino rosso sul menu dell'operatore) */
   recentErrors: number;
   /** C'è un evento attivo: senza, nel menu funziona solo Eventi */
@@ -38,7 +42,7 @@ export function AppShell({
         <div className="flex h-12 items-center gap-3 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] sm:px-6 md:gap-6">
           {/* Telefono: al posto del logo, l'evento attivo */}
           <div className="flex min-w-0 flex-1 md:hidden">{eventSlot}</div>
-          <MainNav hasEvent={hasEvent} />
+          <MainNav hasEvent={hasEvent} badges={badges} />
           <div className="flex min-w-0 items-center gap-1 md:ml-auto md:gap-3">
             <div className="hidden min-w-0 lg:flex">{eventSlot}</div>
             <ConnectionStatus />
@@ -64,14 +68,14 @@ export function AppShell({
           </div>
         ) : null}
         {/* Voci figlie della sezione aperta (Cassa: vendite dell'evento; Statistiche: costi) */}
-        <SubNav hasEvent={hasEvent} />
+        <SubNav hasEvent={hasEvent} badges={badges} />
       </header>
       <ScrollToTop />
       <main data-app-page className="flex flex-1 flex-col px-4 py-6 sm:px-6">
         {children}
       </main>
       <SiteFooter />
-      <MobileNav hasEvent={hasEvent} />
+      <MobileNav hasEvent={hasEvent} badges={badges} />
     </div>
   );
 }

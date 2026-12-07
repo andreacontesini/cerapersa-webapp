@@ -291,7 +291,7 @@ function YearSection({
               <tr key={e.id}>
                 <td className="py-2.5 pl-4">
                   <Link
-                    href={`/vendite?evento=${encodeURIComponent(e.id)}`}
+                    href={`/vendite?evento=${encodeURIComponent(e.id)}&da=statistiche`}
                     className="font-medium underline-offset-4 hover:underline"
                   >
                     {e.name}

@@ -2,8 +2,9 @@
 
 import { CalendarDays, ChartColumn, PackageOpen, ShoppingBasket } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { create } from "zustand";
+import type { NavBadges } from "@/lib/nav-badges";
 import { cn } from "@/lib/utils";
 
 /**
@@ -56,32 +57,80 @@ const visibleChildren = (s: Section, hasEvent: boolean): NavChild[] =>
 /** Sezioni nel menu: quelle che chiedono un evento solo con l'evento attivo. */
 const visibleSections = (hasEvent: boolean) => LINKS.filter((s) => !s.needsEvent || hasEvent);
 
-const isActive = (href: string, pathname: string) =>
-  href === "/" ? pathname === "/" : pathname.startsWith(href);
+const isActive = (href: string, path: string) =>
+  href === "/" ? path === "/" : path.startsWith(href);
 
 /** Sezione accesa: la sua pagina o una delle figlie. */
 const sectionHrefs = (s: Section) =>
   "children" in s ? s.children.map((c) => c.href) : [s.href as string];
 
 /**
+ * Percorso che decide la voce accesa. Il riepilogo di un evento (`/vendite?evento=…`) si apre da
+ * Eventi o dalle Statistiche (`&da=statistiche`): resta accesa la sezione di partenza, non
+ * "Vendite evento" (che è l'evento attivo).
+ */
+function useNavPath(): string {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  if (pathname.startsWith("/vendite") && params.get("evento")) {
+    return params.get("da") === "statistiche" ? "/statistiche" : "/eventi";
+  }
+  return pathname;
+}
+
+/**
+ * Voce toccata in attesa che la pagina cambi, condivisa da tutte le barre (intestazione, riga
+ * delle voci figlie, barra del telefono): così si accendono tutte insieme e nessuna resta indietro.
+ */
+const usePendingNav = create<{
+  pending: { href: string; from: string } | null;
+  setPending: (p: { href: string; from: string } | null) => void;
+}>((set) => ({ pending: null, setPending: (pending) => set({ pending }) }));
+
+/** Dopo questo tempo la voce toccata non vale più (navigazione annullata o non riuscita). */
+const PENDING_MS = 10_000;
+
+/**
  * Voce attiva: quella toccata si accende subito, senza aspettare che la nuova pagina sia
  * caricata (con WooCommerce lento può volerci un secondo e sembrerebbe un tocco a vuoto).
+ * Vale finché il percorso non cambia, al massimo 10 secondi; i clic con ⌘/Ctrl/Maiusc (nuova
+ * scheda o finestra) e quelli sulla pagina già aperta non cambiano nulla.
  */
 function useActiveHref() {
-  const pathname = usePathname();
-  const [pending, setPending] = useState<{ href: string; from: string } | null>(null);
-  // finché la pagina non cambia vale la voce toccata, poi di nuovo il percorso attuale
-  const target = pending && pending.from === pathname ? pending.href : null;
-  const isOn = (href: string) => (target ? href === target : isActive(href, pathname));
+  const path = useNavPath();
+  const { pending, setPending } = usePendingNav();
+  const target = pending && pending.from === path ? pending.href : null;
+  const isOn = (href: string) => (target ? href === target : isActive(href, path));
   return {
     isActive: isOn,
     isSectionActive: (s: Section) => sectionHrefs(s).some(isOn),
-    onNavigate: (href: string) => setPending({ href, from: pathname }),
+    onNavigate: (e: React.MouseEvent, href: string) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      if (href === path) return;
+      const next = { href, from: path };
+      setPending(next);
+      window.setTimeout(() => {
+        if (usePendingNav.getState().pending === next) setPending(null);
+      }, PENDING_MS);
+    },
   };
 }
 
+/** Pallino di avviso accanto a una voce del menu. */
+function Dot({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("size-2 shrink-0 rounded-full bg-mattone ring-2 ring-crema", className)}
+    />
+  );
+}
+
+/** Testo per i lettori di schermo quando una voce ha un avviso. */
+const dotLabel = (label: string, on?: boolean) => (on ? `${label} (ci sono avvisi)` : undefined);
+
 /** Sezioni nell'intestazione (dal tablet in su). */
-export function MainNav({ hasEvent }: { hasEvent: boolean }) {
+export function MainNav({ hasEvent, badges }: { hasEvent: boolean; badges: NavBadges }) {
   const nav = useActiveHref();
   return (
     <nav aria-label="Sezioni" className="hidden self-stretch md:flex md:gap-1 lg:gap-2">
@@ -102,10 +151,14 @@ export function MainNav({ hasEvent }: { hasEvent: boolean }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            onClick={() => nav.onNavigate(href)}
+            aria-label={dotLabel(label, badges[href])}
+            onClick={(e) => nav.onNavigate(e, href)}
             className={className}
           >
-            <Icon aria-hidden className="size-4" strokeWidth={active ? 2.25 : 2} />
+            <span className="relative">
+              <Icon aria-hidden className="size-4" strokeWidth={active ? 2.25 : 2} />
+              {badges[href] ? <Dot className="absolute -top-0.5 -right-1" /> : null}
+            </span>
             {label}
           </Link>
         );
@@ -115,7 +168,7 @@ export function MainNav({ hasEvent }: { hasEvent: boolean }) {
 }
 
 /** Sul telefono: barra in basso, raggiungibile con il pollice. */
-export function MobileNav({ hasEvent }: { hasEvent: boolean }) {
+export function MobileNav({ hasEvent, badges }: { hasEvent: boolean; badges: NavBadges }) {
   const nav = useActiveHref();
   const sections = visibleSections(hasEvent);
   return (
@@ -138,10 +191,14 @@ export function MobileNav({ hasEvent }: { hasEvent: boolean }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                onClick={() => nav.onNavigate(href)}
+                aria-label={dotLabel(label, badges[href])}
+                onClick={(e) => nav.onNavigate(e, href)}
                 className={cn(className, "focus-visible:bg-black/[0.045]")}
               >
-                <Icon aria-hidden className="size-5" strokeWidth={active ? 2.25 : 1.9} />
+                <span className="relative">
+                  <Icon aria-hidden className="size-5" strokeWidth={active ? 2.25 : 1.9} />
+                  {badges[href] ? <Dot className="absolute -top-0.5 -right-1" /> : null}
+                </span>
                 {label}
               </Link>
             </li>
@@ -156,7 +213,7 @@ export function MobileNav({ hasEvent }: { hasEvent: boolean }) {
  * Voci figlie della sezione aperta, in una riga sotto l'intestazione (su tutti gli schermi).
  * Con la riga presente l'intestazione è più alta: `data-subnav` aggiorna --header-h (globals.css).
  */
-export function SubNav({ hasEvent }: { hasEvent: boolean }) {
+export function SubNav({ hasEvent, badges }: { hasEvent: boolean; badges: NavBadges }) {
   const nav = useActiveHref();
   const section = LINKS.find((s) => nav.isSectionActive(s));
   const children = section ? visibleChildren(section, hasEvent) : [];
@@ -174,7 +231,8 @@ export function SubNav({ hasEvent }: { hasEvent: boolean }) {
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            onClick={() => nav.onNavigate(href)}
+            aria-label={dotLabel(label, badges[href])}
+            onClick={(e) => nav.onNavigate(e, href)}
             className={cn(
               "relative flex items-center px-2.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:rounded-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
               "after:absolute after:inset-x-2.5 after:-bottom-px after:h-0.5 after:rounded-full",
@@ -184,6 +242,7 @@ export function SubNav({ hasEvent }: { hasEvent: boolean }) {
             )}
           >
             {label}
+            {badges[href] ? <Dot className="ml-1.5" /> : null}
           </Link>
         );
       })}
