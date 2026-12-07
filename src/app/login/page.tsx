@@ -7,7 +7,6 @@ import { LAST_USER_COOKIE, safeNextPath } from "@/lib/auth/session";
 import { hasUsers } from "@/lib/auth/users-repo";
 import { getDb } from "@/lib/db/server";
 import { getAuthEnv } from "@/lib/env";
-import { entryPath } from "@/lib/start-page";
 import { FirstRunForm, LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Accesso" };
@@ -20,11 +19,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   // Già dentro (sessione valida e non bloccata): niente modulo
   const user = await getSessionUser();
   if (user && !user.locked) {
-    redirect(
-      user.must_change_password
-        ? "/primo-accesso"
-        : await entryPath(getDb(), safeNextPath(nextPath)),
-    );
+    // Si entra dalla pagina richiesta, di base la Cassa (anche senza evento: vendite dirette)
+    redirect(user.must_change_password ? "/primo-accesso" : safeNextPath(nextPath));
   }
 
   if (!(await hasUsers(getDb()))) {
