@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Cerapersa – Cassa eventi",
-  "short_name": "Cassa",
+  "name": "Cerapersa",
+  "short_name": "Cerapersa",
   "description": "Cassa per i mercatini di Cera Persa, collegata al negozio online",
   "lang": "it",
   "start_url": "/",

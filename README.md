@@ -93,7 +93,8 @@ La cassa si installa come un'app: icona nel Dock, finestra propria senza barra d
 
 L'app installata con Safari ha cookie propri: al primo avvio si rifà l'accesso. Manifest e icone
 sono in `public/` (`manifest.webmanifest`, `icons/`, `apple-touch-icon.png`) e raggiungibili
-senza login.
+senza login. Le icone nascono dal simbolo (`public/brand/simbolo.svg`) su sfondo bianco: dopo
+averlo cambiato, rigenerarle con `node scripts/app-icons.mjs`.
 
 ## Registro
 

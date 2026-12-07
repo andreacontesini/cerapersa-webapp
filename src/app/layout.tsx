@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   // App installabile (Dock del Mac, schermata Home): file statici in public/, senza login
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "Cassa", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Cerapersa", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
