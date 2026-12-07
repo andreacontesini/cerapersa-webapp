@@ -665,6 +665,17 @@ Vendite fuori da mercatini e sito (amici, consegne a mano): si fanno in cassa **
 
 ---
 
+## Step 35 – Vendite dirette dalle Statistiche e carrello in due passaggi ✅
+
+- [x] La pagina **Vendite** torna solo per i mercatini: senza evento attivo è spenta nel menu e rimanda a Eventi
+- [x] **Statistiche**: la riga "Vendite dirette" di ogni anno si apre a tendina sull'elenco delle vendite; dai tre puntini si **elimina** una vendita (annullamento: i pezzi tornano in giacenza, la vendita sparisce dagli elenchi). Niente modifiche: per cambiarla si elimina e si rifà in cassa
+- [x] **Carrello in due passaggi**: prima solo i prodotti (tutto lo spazio per le righe) e "Vai al pagamento"; poi totale, cliente (campi sempre aperti), data della vendita diretta, pagamento e "Conferma vendita". Un prodotto aggiunto durante il pagamento riporta alle righe
+- [x] Test: vendite dirette valide per anno, l'eliminata sparisce dall'elenco
+- [x] Verificato con screenshot a 390 e 1440 px (vendita di prova con prodotto personalizzato nel database locale, poi tolta)
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

@@ -1,7 +1,17 @@
 "use client";
 
 import { retryWhileBusy } from "@/components/busy-retry";
-import { Check, ChevronDown, ChevronRight, Gift, Minus, Percent, Plus, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Gift,
+  Minus,
+  Percent,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import { useState, useTransition } from "react";
 import { confirmSale } from "@/app/(cassa)/actions";
 import { Button } from "@/components/ui/button";
@@ -71,13 +81,34 @@ export function CartPanel({
     direct,
   });
 
+  // Due passaggi: prima i prodotti, poi cliente e pagamento (a carrello vuoto si torna ai prodotti)
+  const [step, setStep] = useState<"prodotti" | "pagamento">("prodotti");
+  const paying = step === "pagamento" && cart.lines.length > 0;
+  // Un prodotto aggiunto durante il pagamento (dal Mac la griglia resta a portata): si torna alle
+  // righe, così si vede che cosa è cambiato
+  const [seenPieces, setSeenPieces] = useState(totals.pieces);
+  if (seenPieces !== totals.pieces) {
+    setSeenPieces(totals.pieces);
+    if (totals.pieces > seenPieces && step === "pagamento") setStep("prodotti");
+  }
+
   return (
     <aside
       aria-label="Carrello"
       className={cn("flex min-h-0 flex-col border-l border-linea bg-card", className)}
     >
       <div className="flex items-center justify-between gap-2 border-b border-linea px-4 py-3">
-        {onClose ? (
+        {paying ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-ml-2 size-10 md:size-8"
+            aria-label="Torna ai prodotti del carrello"
+            onClick={() => setStep("prodotti")}
+          >
+            <ChevronLeft aria-hidden className="size-5" />
+          </Button>
+        ) : onClose ? (
           <Button
             variant="ghost"
             size="icon"
@@ -89,188 +120,209 @@ export function CartPanel({
           </Button>
         ) : null}
         <h2 className="mr-auto text-md font-semibold">
-          Carrello
+          {paying ? "Pagamento" : "Carrello"}
           {totals.pieces > 0 ? (
             <span className="ml-1.5 text-sm font-normal text-muted-foreground">
               {totals.pieces} {totals.pieces === 1 ? "pezzo" : "pezzi"}
             </span>
           ) : null}
         </h2>
-        {/* Sempre al suo posto (invisibile a carrello vuoto): l'intestazione non cambia altezza */}
+        {/* Sempre al suo posto (invisibile a carrello vuoto o nel pagamento): l'intestazione non
+            cambia altezza */}
         <Button
           variant="ghost"
           size="xs"
           className={cn(
             "text-muted-foreground max-md:h-10 max-md:px-3",
-            cart.lines.length === 0 && "invisible",
+            (cart.lines.length === 0 || paying) && "invisible",
           )}
           onClick={cart.clear}
-          tabIndex={cart.lines.length === 0 ? -1 : undefined}
-          aria-hidden={cart.lines.length === 0 ? true : undefined}
+          tabIndex={cart.lines.length === 0 || paying ? -1 : undefined}
+          aria-hidden={cart.lines.length === 0 || paying ? true : undefined}
         >
           Svuota
         </Button>
       </div>
 
-      {/* Telefono: scorrono righe, totale, cliente e pagamento; "Conferma vendita" resta in fondo.
-          Sul Mac scorrono solo le righe. */}
-      <div className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto">
-        <div className="min-h-0 flex-1 overflow-y-auto max-md:flex-none max-md:overflow-visible">
-          {cart.lines.length === 0 ? (
-            <p className="px-4 py-10 text-center text-muted-foreground">
-              Tocca un prodotto per aggiungerlo.
-            </p>
-          ) : (
-            <ul className="divide-y divide-linea">
-              {cart.lines.map((l) => (
-                <CartRow key={l.productId} line={l} stock={stockOf(l.productId)} />
-              ))}
-            </ul>
-          )}
-        </div>
+      {paying ? (
+        <>
+          {/* Passaggio 2: cliente, data e pagamento; "Conferma vendita" resta in fondo */}
+          <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
+            <div className="flex items-baseline gap-2 rounded-md border border-linea px-3 py-2.5">
+              <span className="text-sm text-muted-foreground">Totale</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-salvia-scura tabular-nums">
+                {totals.discount > 0 ? `sconti −${formatEuro(totals.discount)}` : ""}
+              </span>
+              <span className="text-xl font-semibold tabular-nums">{formatEuro(totals.total)}</span>
+            </div>
 
-        <div className="flex flex-col gap-3 border-t border-linea px-4 pt-4 pb-3 md:pb-0">
-          {/* Sconti sulla stessa riga del totale: nessuna riga in più, niente spostamenti */}
-          <div className="flex items-baseline gap-2">
-            <span className="text-sm text-muted-foreground">Totale</span>
-            <span className="min-w-0 flex-1 truncate text-xs text-salvia-scura tabular-nums">
-              {totals.discount > 0 ? `sconti −${formatEuro(totals.discount)}` : ""}
-            </span>
-            <span className="text-xl font-semibold tabular-nums">{formatEuro(totals.total)}</span>
+            <CustomerFields />
+
+            {direct ? <SaleDate /> : null}
+
+            <div className="flex flex-col gap-3">
+              <Segmented
+                label="Metodo di pagamento"
+                value={cart.payment}
+                onChange={cart.setPayment}
+                disabled={free}
+                options={
+                  direct
+                    ? [
+                        { value: "contanti", label: "Contanti" },
+                        { value: "sumup", label: "SumUp" },
+                        { value: "paypal", label: "PayPal" },
+                      ]
+                    : [
+                        { value: "contanti", label: "Contanti" },
+                        { value: "sumup", label: "SumUp" },
+                      ]
+                }
+              />
+
+              {/* Contanti e SumUp nella stessa cella, sovrapposti: lo spazio è sempre quello del
+                  riquadro più alto, quindi scegliere o cambiare metodo non sposta niente */}
+              <div className="grid [&>*]:[grid-area:1/1]">
+                <PaymentPanel visible={cart.payment === "contanti" && !free}>
+                  <CashBox total={totals.total} />
+                </PaymentPanel>
+                <PaymentPanel visible={cart.payment === "sumup" && !free}>
+                  {direct ? (
+                    <DirectPaymentBox total={totals.total} method="SumUp" />
+                  ) : (
+                    <SumupBox total={totals.total} />
+                  )}
+                </PaymentPanel>
+                <PaymentPanel visible={cart.payment === "paypal" && !free}>
+                  <DirectPaymentBox total={totals.total} method="PayPal" />
+                </PaymentPanel>
+                {cart.payment === null || free ? (
+                  <p className="flex items-center justify-center rounded-md border border-dashed border-linea px-4 text-center text-sm text-muted-foreground">
+                    {free
+                      ? "Solo omaggi: niente da incassare."
+                      : direct
+                        ? "Scegli Contanti, SumUp o PayPal."
+                        : "Scegli Contanti o SumUp."}
+                  </p>
+                ) : null}
+              </div>
+            </div>
           </div>
 
-          {/* Una riga che si apre a richiesta (spenta a carrello vuoto); a ogni nuovo carrello
-              riparte chiusa, se non ci sono già dati */}
-          <CustomerEmail
-            key={cart.lines.length === 0 ? "vuoto" : "pieno"}
-            disabled={cart.lines.length === 0}
-          />
-
-          {direct ? <SaleDate disabled={cart.lines.length === 0} /> : null}
-
-          <Segmented
-            label="Metodo di pagamento"
-            value={cart.payment}
-            onChange={cart.setPayment}
-            disabled={cart.lines.length === 0 || free}
-            options={
-              direct
-                ? [
-                    { value: "contanti", label: "Contanti" },
-                    { value: "sumup", label: "SumUp" },
-                    { value: "paypal", label: "PayPal" },
-                  ]
-                : [
-                    { value: "contanti", label: "Contanti" },
-                    { value: "sumup", label: "SumUp" },
-                  ]
-            }
-          />
-
-          {/* Contanti e SumUp nella stessa cella, sovrapposti: lo spazio è sempre quello del
-              riquadro più alto, quindi scegliere o cambiare metodo non sposta niente */}
-          <div className="grid [&>*]:[grid-area:1/1]">
-            <PaymentPanel visible={cart.payment === "contanti" && cart.lines.length > 0 && !free}>
-              <CashBox total={totals.total} />
-            </PaymentPanel>
-            <PaymentPanel visible={cart.payment === "sumup" && cart.lines.length > 0 && !free}>
-              {direct ? (
-                <DirectPaymentBox total={totals.total} method="SumUp" />
+          <div className="flex flex-col gap-2 border-t border-linea px-4 pt-3 pb-4 max-md:shadow-[0_-4px_12px_rgb(59_55_56/0.06)]">
+            <Button
+              size="xl"
+              className="w-full"
+              disabled={blocker !== null || pending}
+              onClick={() => {
+                setSaleError(null);
+                const saleId = cart.ensureSaleId();
+                const snapshot: CompletedSale = {
+                  saleNumber: 0,
+                  totalCents: totals.total,
+                  payment: payment!,
+                  changeCents:
+                    !free && cart.payment === "contanti"
+                      ? changeDue(totals.total, cart.cashReceivedCents)
+                      : null,
+                  email: cart.customerEmail.trim() || null,
+                  soldOn:
+                    direct && cart.soldOn && cart.soldOn !== isoDateInRome() ? cart.soldOn : null,
+                };
+                startTransition(async () => {
+                  const res = await retryWhileBusy(() =>
+                    withProgress("Registrazione vendita", EXPECTED_MS.sale, () =>
+                      confirmSale({
+                        saleId,
+                        eventId: direct ? DIRECT_EVENT_ID : eventId,
+                        ...(direct ? { channel: "diretta", soldOn: cart.soldOn || undefined } : {}),
+                        payment,
+                        customerEmail: cart.customerEmail,
+                        customerFirstName: cart.customerFirstName,
+                        customerLastName: cart.customerLastName,
+                        cashReceivedCents:
+                          !free && cart.payment === "contanti" ? cart.cashReceivedCents : null,
+                        expectedTotalCents: totals.total,
+                        lines: cart.lines,
+                      }),
+                    ),
+                  );
+                  if (!res.ok) {
+                    setSaleError(res.error);
+                    return;
+                  }
+                  setDone({ ...snapshot, saleNumber: res.sale.saleNumber });
+                  cart.clear();
+                  setStep("prodotti");
+                  onSold();
+                });
+              }}
+            >
+              {pending ? (
+                "Registrazione in corso…"
               ) : (
-                <SumupBox total={totals.total} />
+                <>
+                  Conferma vendita
+                  {/* Il totale resta visibile anche quando sopra si scorre */}
+                  {totals.total > 0 ? (
+                    <span className="font-normal opacity-80">· {formatEuro(totals.total)}</span>
+                  ) : null}
+                </>
               )}
-            </PaymentPanel>
-            <PaymentPanel visible={cart.payment === "paypal" && cart.lines.length > 0 && !free}>
-              <DirectPaymentBox total={totals.total} method="PayPal" />
-            </PaymentPanel>
-            {cart.payment === null || cart.lines.length === 0 || free ? (
-              <p className="flex items-center justify-center rounded-md border border-dashed border-linea px-4 text-center text-sm text-muted-foreground">
-                {cart.lines.length === 0
-                  ? direct
-                    ? "Qui il resto da dare in contanti."
-                    : "Qui il resto o la conferma di SumUp."
-                  : free
-                    ? "Solo omaggi: niente da incassare."
-                    : direct
-                      ? "Scegli Contanti, SumUp o PayPal."
-                      : "Scegli Contanti o SumUp."}
+            </Button>
+            {saleError ? (
+              <p
+                role="alert"
+                className="rounded-md bg-mattone-chiaro px-3 py-2 text-sm text-mattone"
+              >
+                {saleError} Il carrello è intatto: puoi riprovare.
               </p>
             ) : null}
+            {/* Riga sempre riservata: il motivo del blocco compare senza spostare il pulsante */}
+            <p className="h-4 text-center text-xs text-muted-foreground">{blocker ?? ""}</p>
           </div>
-        </div>
-      </div>
+        </>
+      ) : (
+        <>
+          {/* Passaggio 1: solo i prodotti, con tutto lo spazio per le righe */}
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            {cart.lines.length === 0 ? (
+              <p className="px-4 py-10 text-center text-muted-foreground">
+                Tocca un prodotto per aggiungerlo.
+              </p>
+            ) : (
+              <ul className="divide-y divide-linea">
+                {cart.lines.map((l) => (
+                  <CartRow key={l.productId} line={l} stock={stockOf(l.productId)} />
+                ))}
+              </ul>
+            )}
+          </div>
 
-      <div className="flex flex-col gap-2 px-4 pt-3 pb-4 max-md:border-t max-md:border-linea max-md:shadow-[0_-4px_12px_rgb(59_55_56/0.06)]">
-        <Button
-          size="xl"
-          className="w-full"
-          disabled={blocker !== null || pending}
-          onClick={() => {
-            setSaleError(null);
-            const saleId = cart.ensureSaleId();
-            const snapshot: CompletedSale = {
-              saleNumber: 0,
-              totalCents: totals.total,
-              payment: payment!,
-              changeCents:
-                !free && cart.payment === "contanti"
-                  ? changeDue(totals.total, cart.cashReceivedCents)
-                  : null,
-              email: cart.customerEmail.trim() || null,
-              soldOn: direct && cart.soldOn && cart.soldOn !== isoDateInRome() ? cart.soldOn : null,
-            };
-            startTransition(async () => {
-              const res = await retryWhileBusy(() =>
-                withProgress("Registrazione vendita", EXPECTED_MS.sale, () =>
-                  confirmSale({
-                    saleId,
-                    eventId: direct ? DIRECT_EVENT_ID : eventId,
-                    ...(direct ? { channel: "diretta", soldOn: cart.soldOn || undefined } : {}),
-                    payment,
-                    customerEmail: cart.customerEmail,
-                    customerFirstName: cart.customerFirstName,
-                    customerLastName: cart.customerLastName,
-                    cashReceivedCents:
-                      !free && cart.payment === "contanti" ? cart.cashReceivedCents : null,
-                    expectedTotalCents: totals.total,
-                    lines: cart.lines,
-                  }),
-                ),
-              );
-              if (!res.ok) {
-                setSaleError(res.error);
-                return;
-              }
-              setDone({ ...snapshot, saleNumber: res.sale.saleNumber });
-              cart.clear();
-              onSold();
-            });
-          }}
-        >
-          {pending ? (
-            "Registrazione in corso…"
-          ) : (
-            <>
-              Conferma vendita
-              {/* Telefono: il totale resta visibile anche quando sopra si scorre */}
-              {totals.total > 0 ? (
-                <span className="font-normal opacity-80 md:hidden">
-                  · {formatEuro(totals.total)}
-                </span>
-              ) : null}
-            </>
-          )}
-        </Button>
-        {saleError ? (
-          <p role="alert" className="rounded-md bg-mattone-chiaro px-3 py-2 text-sm text-mattone">
-            {saleError} Il carrello è intatto: puoi riprovare.
-          </p>
-        ) : null}
-        {/* Riga sempre riservata: il motivo del blocco compare senza spostare il pulsante */}
-        <p className="h-4 text-center text-xs text-muted-foreground">
-          {blocker && cart.lines.length > 0 ? blocker : ""}
-        </p>
-      </div>
+          <div className="flex flex-col gap-3 border-t border-linea px-4 pt-3 pb-4 max-md:shadow-[0_-4px_12px_rgb(59_55_56/0.06)]">
+            {/* Sconti sulla stessa riga del totale: nessuna riga in più, niente spostamenti */}
+            <div className="flex items-baseline gap-2">
+              <span className="text-sm text-muted-foreground">Totale</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-salvia-scura tabular-nums">
+                {totals.discount > 0 ? `sconti −${formatEuro(totals.discount)}` : ""}
+              </span>
+              <span className="text-xl font-semibold tabular-nums">{formatEuro(totals.total)}</span>
+            </div>
+            <Button
+              size="xl"
+              className="w-full"
+              disabled={cart.lines.length === 0}
+              onClick={() => {
+                setSaleError(null);
+                setStep("pagamento");
+              }}
+            >
+              Vai al pagamento
+              <ChevronRight aria-hidden />
+            </Button>
+          </div>
+        </>
+      )}
       {done ? (
         <SaleDone
           sale={done}
@@ -711,17 +763,16 @@ function DirectPaymentBox({ total, method }: { total: number; method: "SumUp" | 
 }
 
 /** Vendita diretta: il giorno della vendita, oggi se non si cambia (es. una consegna di ieri). */
-function SaleDate({ disabled }: { disabled: boolean }) {
+function SaleDate() {
   const { soldOn, setSoldOn } = useCart();
   const today = isoDateInRome();
   return (
-    <label className="flex items-center justify-between gap-3 text-xs">
+    <label className="flex items-center justify-between gap-3 text-sm">
       <span className="font-medium">Data della vendita</span>
       <Input
         type="date"
         value={soldOn || today}
         max={today}
-        disabled={disabled}
         onChange={(e) => setSoldOn(e.target.value === today ? "" : e.target.value)}
         className="w-auto"
       />
@@ -729,94 +780,60 @@ function SaleDate({ disabled }: { disabled: boolean }) {
   );
 }
 
-function CustomerEmail({ disabled = false }: { disabled?: boolean }) {
+/** Dati del cliente, facoltativi: con l'email il cliente entra in Brevo. */
+function CustomerFields() {
   const { customerEmail, customerFirstName, customerLastName, setCustomerEmail, setCustomerName } =
     useCart();
-  const name = [customerFirstName, customerLastName]
-    .map((v) => v.trim())
-    .filter(Boolean)
-    .join(" ");
-  const email = customerEmail.trim();
-  const filled = Boolean(name || email);
-  // Parte chiusa: si apre solo quando serve (o se ci sono già dati)
-  const [open, setOpen] = useState(filled);
   const [touched, setTouched] = useState(false);
-  const invalid = email !== "" && !isValidEmail(customerEmail);
-  const isOpen = open && !disabled;
+  const invalid = customerEmail.trim() !== "" && !isValidEmail(customerEmail);
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <button
-        type="button"
-        disabled={disabled}
-        aria-expanded={isOpen}
-        aria-controls="customer-fields"
-        onClick={() => setOpen((o) => !o)}
-        className="-mx-1 flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1 text-left text-xs outline-none hover:bg-black/[0.04] focus-visible:ring-3 focus-visible:ring-ring/40 disabled:opacity-60 max-md:h-10"
-      >
-        <ChevronRight
-          aria-hidden
-          className={cn("size-3.5 shrink-0 transition-transform", isOpen && "rotate-90")}
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="mb-1.5 text-sm">
+        <span className="font-medium">Cliente</span>{" "}
+        <span className="text-muted-foreground">facoltativo</span>
+      </legend>
+      <div className="grid grid-cols-2 gap-1.5">
+        <Input
+          value={customerFirstName}
+          placeholder="Nome"
+          aria-label="Nome del cliente"
+          autoComplete="off"
+          maxLength={60}
+          onChange={(e) => setCustomerName(e.target.value, customerLastName)}
         />
-        <span className="shrink-0 font-medium">Cliente</span>
-        <span
-          className={cn("min-w-0 truncate", invalid ? "text-mattone" : "text-muted-foreground")}
-        >
-          {invalid
-            ? "email da correggere"
-            : filled
-              ? [name, email].filter(Boolean).join(", ")
-              : "facoltativo, per Brevo"}
-        </span>
-      </button>
-      {isOpen ? (
-        <div id="customer-fields" className="flex flex-col gap-1.5">
-          <div className="grid grid-cols-2 gap-1.5">
-            <Input
-              value={customerFirstName}
-              placeholder="Nome"
-              aria-label="Nome del cliente"
-              autoComplete="off"
-              maxLength={60}
-              onChange={(e) => setCustomerName(e.target.value, customerLastName)}
-              className="md:h-8"
-            />
-            <Input
-              value={customerLastName}
-              placeholder="Cognome"
-              aria-label="Cognome del cliente"
-              autoComplete="off"
-              maxLength={60}
-              onChange={(e) => setCustomerName(customerFirstName, e.target.value)}
-              className="md:h-8"
-            />
-          </div>
-          <Input
-            id="customer-email"
-            type="email"
-            inputMode="email"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={customerEmail}
-            placeholder="Email"
-            aria-label="Email cliente"
-            aria-invalid={invalid && touched ? true : undefined}
-            aria-describedby="customer-email-hint"
-            onChange={(e) => setCustomerEmail(e.target.value)}
-            onBlur={() => setTouched(true)}
-            className="md:h-8"
-          />
-          <p
-            id="customer-email-hint"
-            className={cn("text-xs", invalid && touched ? "text-mattone" : "text-muted-foreground")}
-          >
-            {invalid && touched
-              ? "Indirizzo non valido: correggilo o lascialo vuoto."
-              : "Con l'email il cliente viene aggiunto a Brevo."}
-          </p>
-        </div>
-      ) : null}
-    </div>
+        <Input
+          value={customerLastName}
+          placeholder="Cognome"
+          aria-label="Cognome del cliente"
+          autoComplete="off"
+          maxLength={60}
+          onChange={(e) => setCustomerName(customerFirstName, e.target.value)}
+        />
+      </div>
+      <Input
+        id="customer-email"
+        type="email"
+        inputMode="email"
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        value={customerEmail}
+        placeholder="Email"
+        aria-label="Email cliente"
+        aria-invalid={invalid && touched ? true : undefined}
+        aria-describedby="customer-email-hint"
+        onChange={(e) => setCustomerEmail(e.target.value)}
+        onBlur={() => setTouched(true)}
+      />
+      <p
+        id="customer-email-hint"
+        className={cn("text-xs", invalid && touched ? "text-mattone" : "text-muted-foreground")}
+      >
+        {invalid && touched
+          ? "Indirizzo non valido: correggilo o lascialo vuoto."
+          : "Con l'email il cliente viene aggiunto a Brevo."}
+      </p>
+    </fieldset>
   );
 }

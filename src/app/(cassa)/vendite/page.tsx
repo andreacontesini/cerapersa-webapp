@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
 import { getCatalog } from "@/lib/catalog-cache";
@@ -8,9 +8,9 @@ import { getDb } from "@/lib/db/server";
 import { eventBalance, giftsGiven, listExpenses, productsSold } from "@/lib/expenses-repo";
 import { formatEuro } from "@/lib/money";
 import { getEvent } from "@/lib/events-repo";
-import { directSaleYears, listDirectSales, listSales } from "@/lib/sales-repo";
-import { formatEventDate, isoDateInRome } from "@/lib/time";
-import { cn } from "@/lib/utils";
+import { listSales } from "@/lib/sales-repo";
+import { NO_EVENT_PAGE } from "@/lib/start-page";
+import { formatEventDate } from "@/lib/time";
 import { EventSummary } from "./event-summary";
 import { SalesList } from "./sales-list";
 
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Vendite" };
 
 export default async function VenditePage({ searchParams }: PageProps<"/vendite">) {
   await connection();
-  const { evento, anno } = await searchParams;
+  const { evento } = await searchParams;
   const db = getDb();
   const { event: active } = await getCatalog();
 
@@ -31,12 +31,9 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
         ? { ...active.event, readOnly: false }
         : null;
 
-  // Né evento attivo né riepilogo di un evento concluso: le vendite dirette dell'anno
-  if (!shown) {
-    const thisYear = Number(isoDateInRome().slice(0, 4));
-    const y = typeof anno === "string" && /^\d{4}$/.test(anno) ? Number(anno) : thisYear;
-    return <DirectSales year={y >= 2020 && y <= thisYear ? y : thisYear} />;
-  }
+  // Né evento attivo né riepilogo di un evento concluso: si parte dalla pagina Eventi (le vendite
+  // dirette si vedono ed eliminano dalle Statistiche)
+  if (!shown) redirect(NO_EVENT_PAGE);
 
   const [sales, expenses] = await Promise.all([
     listSales(db, shown.id),
@@ -139,88 +136,5 @@ function SoldTable({ sold }: { sold: ReturnType<typeof productsSold> }) {
         </table>
       </div>
     </section>
-  );
-}
-
-/** Senza evento attivo: le vendite dirette di un anno (Step 34). */
-async function DirectSales({ year }: { year: number }) {
-  const db = getDb();
-  const [sales, years] = await Promise.all([listDirectSales(db, year), directSaleYears(db)]);
-  const thisYear = Number(isoDateInRome().slice(0, 4));
-  const allYears = [...new Set([thisYear, year, ...years])].sort((a, b) => b - a);
-  const balance = eventBalance(
-    sales.map((s) => s.sale),
-    [],
-  );
-  const sold = productsSold(sales);
-  const totals = [
-    { label: "Contanti", cents: balance.cash },
-    { label: "SumUp", cents: balance.sumup },
-    { label: "PayPal", cents: balance.paypal },
-  ];
-
-  return (
-    <div className="flex max-w-6xl flex-col gap-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold">Vendite dirette {year}</h1>
-          <p className="text-sm text-muted-foreground">
-            Vendite fatte in cassa a mercatino spento, fuori da mercatini e sito.
-          </p>
-        </div>
-        {allYears.length > 1 ? (
-          <nav aria-label="Anno" className="flex flex-wrap gap-1.5">
-            {allYears.map((y) => (
-              <Link
-                key={y}
-                href={y === thisYear ? "/vendite" : `/vendite?anno=${y}`}
-                aria-current={y === year ? "page" : undefined}
-                className={cn(
-                  "flex h-10 items-center rounded-full border border-linea px-3.5 text-sm tabular-nums md:h-8",
-                  y === year
-                    ? "border-antracite bg-antracite text-crema"
-                    : "bg-card hover:bg-muted",
-                )}
-              >
-                {y}
-              </Link>
-            ))}
-          </nav>
-        ) : null}
-      </header>
-
-      <section aria-label="Riepilogo" className="grid grid-cols-2 gap-2 md:grid-cols-5">
-        <div className="col-span-2 rounded-lg border border-linea bg-card p-3 md:col-span-1">
-          <p className="text-xs text-muted-foreground">Incassato</p>
-          <p className="text-xl font-semibold tabular-nums">{formatEuro(balance.income)}</p>
-        </div>
-        <div className="rounded-lg border border-linea bg-card p-3">
-          <p className="text-xs text-muted-foreground">Vendite</p>
-          <p className="text-xl font-semibold tabular-nums">
-            {balance.salesCount}
-            {balance.cancelledCount > 0 ? (
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                + {balance.cancelledCount} annullate
-              </span>
-            ) : null}
-          </p>
-        </div>
-        {totals.map((t) => (
-          <div key={t.label} className="rounded-lg border border-linea bg-card p-3">
-            <p className="text-xs text-muted-foreground">{t.label}</p>
-            <p className="text-xl font-semibold tabular-nums">{formatEuro(t.cents)}</p>
-          </div>
-        ))}
-      </section>
-
-      <SoldTable sold={sold} />
-
-      <section aria-labelledby="elenco-vendite" className="flex flex-col gap-2">
-        <h2 id="elenco-vendite" className="text-sm font-semibold">
-          Vendite
-        </h2>
-        <SalesList sales={sales} direct />
-      </section>
-    </div>
   );
 }

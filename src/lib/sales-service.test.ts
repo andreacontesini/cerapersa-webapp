@@ -7,9 +7,8 @@ import type { WooEnv } from "./env";
 import type { SaleInput } from "./sale";
 import { createFirstUser, createUser } from "./auth/users-repo";
 import {
-  directSaleYears,
   getSale,
-  listDirectSales,
+  listDirectSalesByYear,
   listSales,
   setPayment,
   validSalesCount,
@@ -247,12 +246,11 @@ describe("vendita diretta (a mercatino spento)", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(await directSaleYears(db)).toEqual([2026, 2025]);
-    const list = await listDirectSales(db, 2026);
-    expect(list.map((s) => s.sale.event_number)).toEqual([3, 2]);
-    expect((await listDirectSales(db, 2025)).map((s) => s.sale.event_number)).toEqual([1]);
-    // le vendite del mercatino non compaiono
-    expect(await listDirectSales(db, 2024)).toEqual([]);
+    const byYear = await listDirectSalesByYear(db);
+    expect(Object.keys(byYear)).toEqual(["2025", "2026"]);
+    expect(byYear[2026].map((s) => s.sale.event_number)).toEqual([3, 2]);
+    expect(byYear[2025].map((s) => s.sale.event_number)).toEqual([1]);
+    expect(byYear[2026][0].lines.map((l) => l.name)).toEqual(["Ambra"]);
   });
 
   it("annullamento senza evento attivo: la giacenza torna, le righe personalizzate no", async () => {
@@ -271,6 +269,8 @@ describe("vendita diretta (a mercatino spento)", () => {
     expect(plan).toEqual({ "1": { stock: 5 } });
     expect(woo.stock()).toBe(5);
     expect((await getSale(db, input.saleId))!.sale.status).toBe("cancelled");
+    // Eliminata: sparisce dalla tendina delle statistiche
+    expect(await listDirectSalesByYear(db)).toEqual({});
   });
 
   it("cambio pagamento fra contanti, SumUp e PayPal", async () => {

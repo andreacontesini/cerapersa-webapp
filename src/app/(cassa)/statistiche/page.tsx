@@ -4,7 +4,9 @@ import { connection } from "next/server";
 import { getDb } from "@/lib/db/server";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
 import { formatEuro } from "@/lib/money";
+import { PAYMENT_LABELS } from "@/lib/direct-sales";
 import { getOnlineStats, orderNetCents, type OnlineOrder } from "@/lib/online-stats";
+import { listDirectSalesByYear, type SaleWithLines } from "@/lib/sales-repo";
 import {
   buildStats,
   directSalesByYear,
@@ -12,8 +14,9 @@ import {
   type StatsExtra,
   type StatsYear,
 } from "@/lib/stats";
-import { formatEventDateShort, formatTime } from "@/lib/time";
+import { formatEventDateShort, formatTime, isoDateInRome } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { DirectSalesRow, type DirectSaleView } from "./direct-sales-row";
 import { OnlineOrdersRow, type OrderView } from "./online-orders-row";
 import { OnlineRefresh } from "./online-refresh";
 import { StatsCharts, type ChartYear } from "./stats-charts";
@@ -31,12 +34,13 @@ export default async function StatistichePage() {
   await connection();
   const db = getDb();
   await backfillEventsFromSales(db);
-  const [events, totals, archive, online, direct] = await Promise.all([
+  const [events, totals, archive, online, direct, directSales] = await Promise.all([
     listEvents(db),
     totalsByEvent(db),
     listArchive(db),
     getOnlineStats(db),
     directSalesByYear(db),
+    listDirectSalesByYear(db),
   ]);
   const stats = buildStats(events, totals, archive, online.years, direct);
   const { overall } = stats;
@@ -127,7 +131,12 @@ export default async function StatistichePage() {
             </p>
           ) : (
             stats.years.map((y) => (
-              <YearSection key={y.year} y={y} orders={online.orders[y.year] ?? []} />
+              <YearSection
+                key={y.year}
+                y={y}
+                orders={online.orders[y.year] ?? []}
+                directSales={(directSales[y.year] ?? []).map(toDirectSaleView)}
+              />
             ))
           )}
         </div>
@@ -167,7 +176,36 @@ const toOrderView = (o: OnlineOrder): OrderView => ({
   status: o.status === "refunded" && o.refundedCents > 0 ? null : (STATUS_LABEL[o.status] ?? null),
 });
 
-function YearSection({ y, orders }: { y: StatsYear; orders: OnlineOrder[] }) {
+function lineText(l: SaleWithLines["lines"][number]): string {
+  const base = `${l.qty} × ${l.name}`;
+  if (!l.discount_type || l.discount_cents === 0) return base;
+  if (l.discount_type === "percent" && l.discount_value === 100) return `${base} (omaggio)`;
+  return `${base} (−${l.discount_type === "percent" ? `${l.discount_value}%` : formatEuro(l.discount_cents)})`;
+}
+
+const toDirectSaleView = ({ sale, lines }: SaleWithLines): DirectSaleView => ({
+  id: sale.id,
+  number: sale.event_number,
+  date: formatEventDateShort(isoDateInRome(new Date(sale.created_at))),
+  operator: sale.created_by_name,
+  customer:
+    [sale.customer_first_name, sale.customer_last_name].filter(Boolean).join(" ") ||
+    sale.customer_email ||
+    null,
+  payment: PAYMENT_LABELS[sale.payment],
+  totalCents: sale.total_cents,
+  lines: lines.map(lineText),
+});
+
+function YearSection({
+  y,
+  orders,
+  directSales,
+}: {
+  y: StatsYear;
+  orders: OnlineOrder[];
+  directSales: DirectSaleView[];
+}) {
   const hasExtras = y.extras.length > 0;
   return (
     <section className="flex flex-col gap-3">
@@ -244,6 +282,17 @@ function YearSection({ y, orders }: { y: StatsYear; orders: OnlineOrder[] }) {
             ))}
             {y.extras.map((x, i) => {
               const detail = extraDetail(x);
+              if (x.kind === "direct") {
+                return (
+                  <DirectSalesRow
+                    key={`${x.kind}-${i}`}
+                    label={x.label}
+                    detail={detail}
+                    grossText={euro(x.gross)}
+                    sales={directSales}
+                  />
+                );
+              }
               if (x.kind === "online") {
                 return (
                   <OnlineOrdersRow
