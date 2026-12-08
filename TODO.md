@@ -51,9 +51,10 @@ Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli in
 - [x] Safari non ha un modo ufficiale per spegnerla (nessun meta o attributo): decide il suo script interno (`ReaderArticleFinder`) guardando la pagina
 - [x] Verifica con lo script vero di Safari (estratto dal Mac ed eseguito nel browser di prova): su accesso, Cassa, Eventi, Statistiche, Vendite evento, Costi, Registro e Account, a 390 e 1440 px, **nessuna pagina risulta leggibile**, anche con molte voci lunghe nel Registro; un finto articolo invece sì (il controllo funziona)
 - [x] Prevenzione: tolti gli `<article>` dalle schede dei Costi (Safari li tratta come articoli)
-- [ ] ⚠️ Capire in quale pagina e in quale situazione compare (Safari o app dal Dock, con quali dati): con i dati di prova non si riproduce
-- [ ] Verificato su Safari per Mac nella pagina segnalata: l'icona della modalità lettura non compare e ⌘⇧R non fa nulla
-- [ ] Commit e push
+- [x] Compare **su tutte le pagine dell'app installata nel Dock**: l'app (Web App di Safari) ha nel menu Vista "Mostra modalità Lettura" con ⌘⇧R, che in Chrome è "ricarica" (facile premerla per abitudine)
+- [x] `ReaderShortcut` nel layout radice: ⌘⇧R viene fermata prima del menu e ricarica la pagina come in Chrome (test della scorciatoia)
+- [x] Commit e push
+- [ ] Verificato da Andrea nell'app dal Dock dopo il deploy: ⌘⇧R ricarica la pagina e non apre più la modalità Lettura (resta solo la voce di menu, che non si può togliere)
 
 **Fatto quando**: su Safari per Mac nessuna pagina della cassa si apre in modalità lettura.
 

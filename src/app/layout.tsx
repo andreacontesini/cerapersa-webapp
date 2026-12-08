@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { Suspense } from "react";
 import { BootSplash } from "@/components/boot/boot-splash";
+import { ReaderShortcut } from "@/components/boot/reader-shortcut";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -37,6 +38,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-full flex-col">
         {/* Solo all'apertura: il layout radice resta montato nei cambi pagina */}
         <BootSplash />
+        {/* ⌘⇧R ricarica la pagina invece di aprire la modalità Lettura di Safari */}
+        <ReaderShortcut />
         {/* Suspense: la schermata di avvio arriva subito, la pagina segue appena è pronta */}
         <Suspense>{children}</Suspense>
         <Toaster position="top-center" richColors={false} />
