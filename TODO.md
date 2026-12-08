@@ -84,6 +84,35 @@ Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli in
 
 ---
 
+## Step 39 – Prenotazioni (solo a mercatino spento)
+
+Un cliente vuole dei pezzi che sono in magazzino ma li ritira più avanti: i pezzi si mettono da parte e non si vendono più né sul sito né in cassa.
+
+Decisioni prese:
+
+- Solo **a mercatino spento**, come le vendite dirette: con un evento attivo non si creano, non si modificano e non si ritirano (si possono solo vedere e annullare)
+- Solo **prodotti in magazzino** con giacenza WooCommerce: niente prodotti personalizzati né pezzi da produrre
+- **La prenotazione scala subito la giacenza WooCommerce** (il sito non li vende più); nessun ordine su WooCommerce, tutto su D1
+- Niente acconti; niente ritiro a un mercatino
+- **Il Carico non considera le prenotazioni**: si basa sempre sulla giacenza effettiva, che le prenotazioni hanno già scalato
+- Nelle Statistiche la prenotazione conta solo quando è ritirata (diventa una vendita diretta)
+
+Da fare:
+
+- [ ] D1: tabelle `reservations` (cliente, nota, data prevista di ritiro facoltativa, stato `aperta`/`ritirata`/`annullata`, operatore, vendita collegata) e `reservation_lines`; piano di giacenza salvato come per le vendite (nuovo tentativo senza doppi scalamenti)
+- [ ] **Creazione dalla Cassa**: nel carrello della vendita diretta, accanto a "Conferma vendita", il pulsante **"Prenota"**; nome del cliente obbligatorio, data di ritiro e nota facoltative; tutto dentro `withStockLock`
+- [ ] **Modifica**: dall'elenco, "Modifica" riapre la prenotazione nel carrello (prodotti e quantità); al salvataggio si scala o si rimette in giacenza solo la differenza (pezzi aggiunti o tolti). Se nel frattempo la giacenza non basta, la modifica si ferma con un messaggio chiaro
+- [ ] **Ritiro**: "Ritirata" la trasforma in una vendita diretta (stesso flusso del pagamento: contanti, SumUp, PayPal o "pagherà più avanti") senza scalare di nuovo la giacenza
+- [ ] **Annullamento**: i pezzi tornano nella giacenza WooCommerce (anche con un evento attivo)
+- [ ] **Dove si vede**: voce figlia **Cassa → Prenotazioni** con le prenotazioni aperte (cliente, prodotti, data di ritiro); pallino rosso sul menu quando una data di ritiro è passata; in cassa, sulle schede dei prodotti, "N prenotati"
+- [ ] Test: creazione, modifica in più e in meno, ritiro senza doppio scalamento, annullamento, rifiuto con evento attivo, nuovo tentativo dopo un errore di WooCommerce
+- [ ] Verificato con screenshot a 390 e 1440 px (prove in locale sul prodotto di test con `WOO_WRITE_ALLOWLIST`)
+- [ ] Commit e push
+
+**Fatto quando**: una prenotazione toglie i pezzi dal sito e dalla cassa, si modifica, si ritira come vendita diretta o si annulla rimettendo i pezzi, e il Carico non ne tiene conto.
+
+---
+
 ## Idee da valutare
 
 Proposte non ancora decise; diventano step solo dopo il via.
