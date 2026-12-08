@@ -43,13 +43,15 @@ Cose da fare dopo la versione 1.0. Quello che è già stato fatto, con le scelte
 
 ---
 
-## Step 38 – Niente modalità lettura di Safari
+## Step 38 – Niente modalità lettura di Safari 🔄
 
 Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli indirizzi) sulle pagine che gli sembrano articoli: nella cassa non serve e mostra le pagine senza grafica né pulsanti.
 
-- [ ] ⚠️ Safari non ha un'opzione ufficiale per spegnerla: decide da solo guardando la pagina (testo in paragrafi, `<article>`, titoli). Si prova a non sembrare un articolo: niente `<article>`/struttura da articolo nelle pagine, testi descrittivi non in paragrafi lunghi, contenuto principale come applicazione (`role="application"` o simili solo se non peggiora l'accessibilità). Verificare pagina per pagina quali la attivano oggi
-- [ ] Nell'app installata dal Dock (finestra senza barra degli indirizzi) la modalità lettura non è a portata: controllare se ⌘⇧R funziona anche lì
-- [ ] Verificato su Safari per Mac: l'icona della modalità lettura non compare in nessuna pagina e ⌘⇧R non fa nulla
+- [x] Safari non ha un modo ufficiale per spegnerla (nessun meta o attributo): decide il suo script interno (`ReaderArticleFinder`) guardando la pagina
+- [x] Verifica con lo script vero di Safari (estratto dal Mac ed eseguito nel browser di prova): su accesso, Cassa, Eventi, Statistiche, Vendite evento, Costi, Registro e Account, a 390 e 1440 px, **nessuna pagina risulta leggibile**, anche con molte voci lunghe nel Registro; un finto articolo invece sì (il controllo funziona)
+- [x] Prevenzione: tolti gli `<article>` dalle schede dei Costi (Safari li tratta come articoli)
+- [ ] ⚠️ Capire in quale pagina e in quale situazione compare (Safari o app dal Dock, con quali dati): con i dati di prova non si riproduce
+- [ ] Verificato su Safari per Mac nella pagina segnalata: l'icona della modalità lettura non compare e ⌘⇧R non fa nulla
 - [ ] Commit e push
 
 **Fatto quando**: su Safari per Mac nessuna pagina della cassa si apre in modalità lettura.
