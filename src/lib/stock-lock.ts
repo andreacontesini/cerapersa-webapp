@@ -10,7 +10,7 @@ import type { D1Database } from "./db/d1";
  * StockBusyError (la cassa mostra l'avviso e riprova da sola).
  */
 
-export type LockOperation = "sale" | "cancel" | "load" | "close" | "online";
+export type LockOperation = "sale" | "cancel" | "load" | "close" | "online" | "reservation";
 
 /**
  * Scadenza: se un'operazione si interrompe (dispositivo spento, rete persa) il blocco si
@@ -27,6 +27,7 @@ const OPERATION_TEXT: Record<LockOperation, string> = {
   load: "salvando il carico",
   close: "chiudendo l'evento",
   online: "registrando un ordine online",
+  reservation: "salvando una prenotazione",
 };
 
 export class StockBusyError extends Error {

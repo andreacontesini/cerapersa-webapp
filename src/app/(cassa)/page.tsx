@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db/server";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getEventGoal } from "@/lib/expenses-repo";
 import { hasEventLoad } from "@/lib/event-stock-repo";
+import { reservedByProduct } from "@/lib/reservations";
 
 export const metadata: Metadata = { title: "Cassa" };
 
@@ -26,7 +27,15 @@ export default async function CassaPage() {
 
   // Nessun mercatino attivo: la cassa fa vendite dirette (giacenza del magazzino)
   if (snap.event.status !== "active") {
-    return <PosScreen event={null} initialProducts={snap.products} initialAlerts={[]} />;
+    const reserved = await reservedByProduct(db).catch(() => ({}));
+    return (
+      <PosScreen
+        event={null}
+        initialProducts={snap.products}
+        initialAlerts={[]}
+        initialReserved={reserved}
+      />
+    );
   }
 
   const [alerts, loadDone, goal] = await Promise.all([

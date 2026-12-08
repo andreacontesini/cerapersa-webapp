@@ -18,6 +18,8 @@ export interface ProductTileProps {
   productUrl?: string | null;
   /** Vendita diretta: i pezzi sono quelli in magazzino, non al banco */
   direct?: boolean;
+  /** Vendita diretta: pezzi messi da parte nelle prenotazioni (già fuori dalla giacenza) */
+  reserved?: number;
 }
 
 /** Pezzi al banco: un segmento per pezzo, così si vede subito cosa sta finendo. */
@@ -48,6 +50,7 @@ export function ProductTile({
   onSelect,
   productUrl,
   direct = false,
+  reserved = 0,
 }: ProductTileProps) {
   const available = eventStock === null ? null : Math.max(0, eventStock - inCart);
   const soldOut = available === 0;
@@ -114,6 +117,12 @@ export function ProductTile({
           )}
         >
           {available === 1 ? (direct ? "Ultimo pezzo" : "Ultimo pezzo al banco") : stockLabel}
+          {reserved > 0 ? (
+            <span className="font-normal text-ambra">
+              {" "}
+              · {reserved} {reserved === 1 ? "prenotato" : "prenotati"}
+            </span>
+          ) : null}
         </span>
       </span>
     </button>

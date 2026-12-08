@@ -697,6 +697,22 @@ Vendite fuori da mercatini e sito (amici, consegne a mano): si fanno in cassa **
 
 ---
 
+## Step 39 – Prenotazioni (solo a mercatino spento) ✅
+
+- [x] D1: tabella `reservations` (migrazione 0023) con righe in JSON, stato `open`/`picked_up`/`cancelled`, operatori e vendita collegata; piani di giacenza salvati prima di scrivere (creazione, modifica, annullamento): un nuovo tentativo completa senza scalare due volte
+- [x] **Creazione dalla Cassa**: nel carrello della vendita diretta "Prenota per un cliente" (non con prodotti personalizzati); nome obbligatorio, giorno di ritiro e nota facoltativi; dentro `withStockLock` (operazione "prenotazione")
+- [x] **Modifica**: "Modifica" riapre la prenotazione nel carrello (i suoi pezzi contano come disponibili); al salvataggio si scala o si rimette solo la differenza, con messaggio chiaro se la giacenza non basta
+- [x] **Ritiro**: "Ritirata: vai al pagamento" la porta nel carrello con i pezzi bloccati; diventa una vendita diretta (anche "pagherà più avanti") senza riscrivere la giacenza; annullando poi la vendita i pezzi tornano
+- [x] **Annullamento**: con conferma, i pezzi tornano in giacenza, anche a mercatino attivo
+- [x] **Dove si vede**: Cassa → Prenotazioni (cliente, prodotti, totale, ritiro, nota); pallino rosso quando un giorno di ritiro è passato (anche sulla sezione Cassa); in cassa "N prenotati" sulle schede
+- [x] Il Carico non le considera (usa la giacenza effettiva)
+- [x] Test: creazione, modifica in più e in meno, ritiro senza doppio scalamento, ritiro con carrello diverso o ripetuto, annullamento, rifiuto con evento attivo, nuovi tentativi dopo errori di WooCommerce
+- [x] Verificato con screenshot a 390 e 1440 px (prenotazione inserita solo nel database locale, nessuna scrittura su WooCommerce; poi tolta)
+- [x] Worker: 1,87 MiB su 3 MiB
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

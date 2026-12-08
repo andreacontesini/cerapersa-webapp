@@ -29,6 +29,7 @@ export function PosScreen({
   initialAlerts,
   loadDone = true,
   initialGoal = { income: 0, spent: 0 },
+  initialReserved = {},
 }: {
   /** null = nessun mercatino attivo: la cassa fa vendite dirette */
   event: CpEvent | null;
@@ -38,6 +39,8 @@ export function PosScreen({
   loadDone?: boolean;
   /** Incassato e spese dell'evento: obiettivo "spese coperte" */
   initialGoal?: { income: number; spent: number };
+  /** Vendita diretta: pezzi prenotati per prodotto */
+  initialReserved?: Record<number, number>;
 }) {
   const direct = event === null;
   const eventId = event?.id ?? null;
@@ -46,7 +49,18 @@ export function PosScreen({
     (list: PosProduct[]) => (direct ? directSaleView(list) : list),
     [direct],
   );
-  const [products, setProducts] = useState(() => view(initialProducts));
+  const [baseProducts, setProducts] = useState(() => view(initialProducts));
+  const [reserved, setReserved] = useState(initialReserved);
+  // Prenotazione in modifica o da ritirare: i suoi pezzi sono già fuori dalla giacenza, quindi
+  // per questo carrello contano come disponibili
+  const reservation = useCart((s) => (direct ? s.reservation : null));
+  const products = useMemo(() => {
+    const extra = reservation?.originalQty;
+    if (!extra) return baseProducts;
+    return baseProducts.map((p) =>
+      extra[p.id] && p.eventStock !== null ? { ...p, eventStock: p.eventStock + extra[p.id] } : p,
+    );
+  }, [baseProducts, reservation]);
   const [alerts, setAlerts] = useState(initialAlerts);
   const [onlineWarning, setOnlineWarning] = useState<string | null>(null);
   const [goal, setGoal] = useState(initialGoal);
@@ -93,6 +107,7 @@ export function PosScreen({
         alerts: AlertRow[];
         onlineWarning?: string | null;
         goal?: { income: number; spent: number } | null;
+        reserved?: Record<number, number>;
         event: { status: string; event?: CpEvent };
       };
       setSync(true);
@@ -106,6 +121,7 @@ export function PosScreen({
       setAlerts(data.alerts ?? []);
       setOnlineWarning(data.onlineWarning ?? null);
       if (data.goal) setGoal(data.goal);
+      setReserved(data.reserved ?? {});
     } catch {
       setSync(false);
     } finally {
@@ -147,6 +163,12 @@ export function PosScreen({
   const inCart = useMemo(() => Object.fromEntries(lines.map((l) => [l.productId, l.qty])), [lines]);
 
   const addProduct = (p: PosProduct) => {
+    if (reservation?.mode === "pickup") {
+      toast.info("Durante il ritiro i pezzi non si cambiano.", {
+        description: "Per aggiungerne o toglierne esci e usa Modifica in Prenotazioni.",
+      });
+      return;
+    }
     if (remainingToAdd(p.eventStock, inCart[p.id] ?? 0) === 0) return;
     add({ id: p.id, name: p.name, priceCents: p.priceCents });
   };
@@ -232,6 +254,7 @@ export function PosScreen({
             inCart={hydrated ? inCart : {}}
             onAdd={addProduct}
             direct={direct}
+            reserved={direct ? reserved : undefined}
           />
         </div>
         {/* Telefono: riepilogo del carrello sempre a portata di pollice */}

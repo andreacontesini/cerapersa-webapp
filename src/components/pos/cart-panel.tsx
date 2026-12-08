@@ -2,6 +2,7 @@
 
 import { retryWhileBusy } from "@/components/busy-retry";
 import {
+  Bookmark,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -41,6 +42,7 @@ import { cn } from "@/lib/utils";
 import { useCart } from "@/stores/cart";
 import { withProgress } from "@/components/progress-toast";
 import { EXPECTED_MS } from "@/lib/progress";
+import { ReservationBanner, ReservationStep } from "./reservation-cart";
 
 export function CartPanel({
   eventId,
@@ -84,9 +86,20 @@ export function CartPanel({
     payLater: later,
   });
 
-  // Due passaggi: prima i prodotti, poi cliente e pagamento (a carrello vuoto si torna ai prodotti)
-  const [step, setStep] = useState<"prodotti" | "pagamento">("prodotti");
-  const paying = step === "pagamento" && cart.lines.length > 0;
+  // Prenotazione aperta nel carrello: modifica dei pezzi o ritiro
+  const reservation = direct ? cart.reservation : null;
+  const editingReservation = reservation?.mode === "edit";
+  const pickup = reservation?.mode === "pickup";
+  // Le prenotazioni sono solo di prodotti del magazzino
+  const hasCustom = cart.lines.some((l) => l.productId < 0);
+
+  // Due passaggi: prima i prodotti, poi cliente e pagamento (a carrello vuoto si torna ai prodotti).
+  // Vendita diretta: al posto del pagamento si può prenotare
+  const [step, setStep] = useState<"prodotti" | "pagamento" | "prenotazione">("prodotti");
+  const paying = step === "pagamento" && cart.lines.length > 0 && !editingReservation;
+  const reserving =
+    direct && step === "prenotazione" && cart.lines.length > 0 && !pickup && !hasCustom;
+  const secondStep = paying || reserving;
   // Un prodotto aggiunto durante il pagamento (dal Mac la griglia resta a portata): si torna alle
   // righe, così si vede che cosa è cambiato
   const [seenPieces, setSeenPieces] = useState(totals.pieces);
@@ -101,7 +114,7 @@ export function CartPanel({
       className={cn("flex min-h-0 flex-col border-l border-linea bg-card", className)}
     >
       <div className="flex items-center justify-between gap-2 border-b border-linea px-4 py-3">
-        {paying ? (
+        {secondStep ? (
           <Button
             variant="ghost"
             size="icon"
@@ -123,14 +136,14 @@ export function CartPanel({
           </Button>
         ) : null}
         <h2 className="mr-auto text-md font-semibold">
-          {paying ? "Pagamento" : "Carrello"}
+          {paying ? "Pagamento" : reserving ? "Prenotazione" : "Carrello"}
           {totals.pieces > 0 ? (
             <span className="ml-1.5 text-sm font-normal text-muted-foreground">
               {totals.pieces} {totals.pieces === 1 ? "pezzo" : "pezzi"}
             </span>
           ) : null}
         </h2>
-        {paying ? (
+        {secondStep ? (
           // Nel pagamento al posto di "Svuota": solo la cifra del totale
           <span className="text-lg leading-6 font-semibold tabular-nums">
             {formatEuro(totals.total)}
@@ -142,18 +155,29 @@ export function CartPanel({
             size="xs"
             className={cn(
               "text-muted-foreground max-md:h-10 max-md:px-3",
-              cart.lines.length === 0 && "invisible",
+              (cart.lines.length === 0 || reservation) && "invisible",
             )}
             onClick={cart.clear}
-            tabIndex={cart.lines.length === 0 ? -1 : undefined}
-            aria-hidden={cart.lines.length === 0 ? true : undefined}
+            tabIndex={cart.lines.length === 0 || reservation ? -1 : undefined}
+            aria-hidden={cart.lines.length === 0 || reservation ? true : undefined}
           >
             Svuota
           </Button>
         )}
       </div>
 
-      {paying ? (
+      {reservation ? <ReservationBanner reservation={reservation} /> : null}
+
+      {reserving ? (
+        <ReservationStep
+          canSell={canSell}
+          onSaved={() => {
+            setStep("prodotti");
+            onSold();
+            onClose?.();
+          }}
+        />
+      ) : paying ? (
         <>
           {/* Passaggio 2: cliente, data e pagamento; "Conferma vendita" resta in fondo */}
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
@@ -249,6 +273,7 @@ export function CartPanel({
                               channel: "diretta",
                               soldOn: cart.soldOn || undefined,
                               payLater: later,
+                              ...(pickup ? { reservationId: reservation!.id } : {}),
                             }
                           : {}),
                         payment,
@@ -310,7 +335,12 @@ export function CartPanel({
             ) : (
               <ul className="divide-y divide-linea">
                 {cart.lines.map((l) => (
-                  <CartRow key={l.productId} line={l} stock={stockOf(l.productId)} />
+                  <CartRow
+                    key={l.productId}
+                    line={l}
+                    stock={stockOf(l.productId)}
+                    lockQty={pickup}
+                  />
                 ))}
               </ul>
             )}
@@ -325,18 +355,49 @@ export function CartPanel({
               </span>
               <span className="text-xl font-semibold tabular-nums">{formatEuro(totals.total)}</span>
             </div>
-            <Button
-              size="xl"
-              className="w-full"
-              disabled={cart.lines.length === 0}
-              onClick={() => {
-                setSaleError(null);
-                setStep("pagamento");
-              }}
-            >
-              Vai al pagamento
-              <ChevronRight aria-hidden />
-            </Button>
+            {editingReservation ? (
+              <Button
+                size="xl"
+                className="w-full"
+                disabled={cart.lines.length === 0}
+                onClick={() => setStep("prenotazione")}
+              >
+                Avanti
+                <ChevronRight aria-hidden />
+              </Button>
+            ) : (
+              <Button
+                size="xl"
+                className="w-full"
+                disabled={cart.lines.length === 0}
+                onClick={() => {
+                  setSaleError(null);
+                  setStep("pagamento");
+                }}
+              >
+                {pickup ? "Vai al pagamento del ritiro" : "Vai al pagamento"}
+                <ChevronRight aria-hidden />
+              </Button>
+            )}
+            {direct && !reservation ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="w-full"
+                  disabled={cart.lines.length === 0 || hasCustom}
+                  onClick={() => setStep("prenotazione")}
+                >
+                  <Bookmark aria-hidden />
+                  Prenota per un cliente
+                </Button>
+                {hasCustom ? (
+                  <p className="text-center text-xs text-muted-foreground">
+                    I prodotti personalizzati non si possono prenotare.
+                  </p>
+                ) : null}
+              </>
+            ) : null}
           </div>
         </>
       )}
@@ -429,7 +490,16 @@ function SaleDone({ sale, onNext }: { sale: CompletedSale; onNext: () => void })
   );
 }
 
-function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
+function CartRow({
+  line,
+  stock,
+  lockQty = false,
+}: {
+  line: CartLine;
+  stock: number | null;
+  /** Ritiro di una prenotazione: i pezzi non si cambiano (si cambiano con Modifica) */
+  lockQty?: boolean;
+}) {
   const { setQty, remove, setDiscount } = useCart();
   const [editing, setEditing] = useState(false);
   const canAddMore = remainingToAdd(stock, line.qty) !== 0;
@@ -470,6 +540,7 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
           size="icon-xs"
           className="max-md:size-10"
           aria-label={`Un pezzo in meno di ${line.name}`}
+          disabled={lockQty}
           onClick={() => setQty(line.productId, line.qty - 1)}
         >
           <Minus aria-hidden />
@@ -485,7 +556,7 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
           size="icon-xs"
           className="max-md:size-10"
           aria-label={`Un pezzo in più di ${line.name}`}
-          disabled={!canAddMore}
+          disabled={!canAddMore || lockQty}
           onClick={() => setQty(line.productId, line.qty + 1)}
         >
           <Plus aria-hidden />
@@ -524,6 +595,7 @@ function CartRow({ line, stock }: { line: CartLine; stock: number | null }) {
           size="icon-xs"
           className="max-md:size-10"
           aria-label={`Togli ${line.name} dal carrello`}
+          disabled={lockQty}
           onClick={() => remove(line.productId)}
         >
           <Trash2 aria-hidden />

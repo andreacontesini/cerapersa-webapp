@@ -28,6 +28,8 @@ export const saleInputSchema = z
     soldOn: z.string().max(10).optional(),
     /** Solo vendite dirette: il cliente pagherà più avanti (resta "in attesa di pagamento") */
     payLater: z.boolean().optional().default(false),
+    /** Solo vendite dirette: ritiro di una prenotazione (i pezzi sono già fuori dalla giacenza) */
+    reservationId: z.uuid().optional(),
     customerEmail: z.string().max(254).optional().default(""),
     customerFirstName: z.string().max(60).optional().default(""),
     customerLastName: z.string().max(60).optional().default(""),
@@ -58,6 +60,10 @@ export const saleInputSchema = z
   .refine((v) => !v.payLater || v.channel === "diretta", {
     message: "Il pagamento in futuro c'è solo nelle vendite dirette.",
     path: ["payLater"],
+  })
+  .refine((v) => !v.reservationId || v.channel === "diretta", {
+    message: "Le prenotazioni si ritirano solo nelle vendite dirette.",
+    path: ["reservationId"],
   });
 
 export type SaleInput = z.infer<typeof saleInputSchema>;

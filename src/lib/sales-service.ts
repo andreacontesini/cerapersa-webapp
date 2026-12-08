@@ -18,6 +18,7 @@ import {
   type StockPlan,
 } from "./sale";
 import { claimCancelPlan, getSale, insertSale } from "./sales-repo";
+import { getReservation, parseLines, qtyByProduct, reservationDelta } from "./reservations";
 import { batchUpdateProducts, PRODUCT_FIELDS, wooGetAll } from "./woo/client";
 import { assertWriteAllowed, isTestMode } from "./woo/guard";
 import type { WooProduct } from "./woo/types";
@@ -41,7 +42,7 @@ export interface SaleResult {
  * Solo i prodotti WooCommerce del carrello, appena letti: più veloce che rileggere tutto il
  * catalogo. I prodotti creati solo per l'evento (id negativi) non si chiedono a WooCommerce.
  */
-async function fetchLineProducts(allIds: number[], env: WooEnv): Promise<WooProduct[]> {
+export async function fetchLineProducts(allIds: number[], env: WooEnv): Promise<WooProduct[]> {
   const ids = wooIds(allIds);
   if (ids.length === 0) return [];
   return wooGetAll<WooProduct>(
@@ -56,7 +57,7 @@ async function fetchLineProducts(allIds: number[], env: WooEnv): Promise<WooProd
  * banco e segno di completamento su D1 in un'unica transazione. Valori assoluti: ritentare non
  * cambia il risultato.
  */
-async function applyStockPlan(
+export async function applyStockPlan(
   plan: StockPlan,
   eventId: string,
   db: D1Database,
@@ -111,6 +112,9 @@ export async function registerSale(
     : { id: event!.id, name: event!.name };
   const testMode = isTestMode(env.WOO_WRITE_ALLOWLIST);
   const catalogOpts = { testProductId: env.WOO_TEST_PRODUCT_ID, testMode };
+  const reserved = input.reservationId
+    ? await pickupReservation(input.reservationId, input.lines, db)
+    : null;
   let products;
   if (direct) {
     // Niente pezzi al banco: conta solo la giacenza totale di WooCommerce
@@ -118,7 +122,12 @@ export async function registerSale(
     const custom = customSaleProducts(input.lines);
     if (custom.errors.length > 0) throw new SaleError(custom.errors.join(" "));
     products = [
-      ...directCatalog(buildCatalog(raw, catalogOpts, new Map(), [])),
+      // Ritiro: i pezzi prenotati sono già fuori dalla giacenza, si contano come disponibili
+      ...directCatalog(buildCatalog(raw, catalogOpts, new Map(), [])).map((p) =>
+        reserved?.has(p.id) && p.manageStock
+          ? { ...p, stockTotal: (p.stockTotal ?? 0) + reserved.get(p.id)! }
+          : p,
+      ),
       ...custom.products,
     ];
   } else {
@@ -129,6 +138,8 @@ export async function registerSale(
 
   const plan = planSale(input, products);
   if (plan.errors.length > 0) throw new SaleError(plan.errors.join(" "));
+  // Ritiro di una prenotazione: la giacenza è già stata scalata, non si riscrive
+  if (reserved) plan.stockPlan = {};
 
   try {
     await insertSale(db, {
@@ -165,6 +176,7 @@ export async function registerSale(
     env,
     db.prepare("UPDATE sales SET stock_applied = 1 WHERE id = ?").bind(input.saleId),
   );
+  if (input.reservationId) await markPickedUp(db, input.reservationId, input.saleId, userId);
   const saved = await getSale(db, input.saleId);
   return {
     saleNumber: saved!.sale.event_number,
@@ -172,6 +184,44 @@ export async function registerSale(
     resumed: false,
     stockPlan: plan.stockPlan,
   };
+}
+
+/**
+ * Ritiro di una prenotazione: deve essere aperta, con la giacenza già scritta, e la vendita deve
+ * avere gli stessi prodotti e pezzi. Restituisce i pezzi prenotati per prodotto.
+ */
+async function pickupReservation(
+  id: string,
+  lines: SaleInput["lines"],
+  db: D1Database,
+): Promise<Map<number, number>> {
+  const r = await getReservation(db, id);
+  if (!r || r.status !== "open") {
+    throw new SaleError("Prenotazione non trovata: forse è già stata ritirata o annullata.");
+  }
+  if (r.stock_applied !== 1 || r.edit_plan || r.cancel_plan) {
+    throw new SaleError(
+      "La prenotazione ha una modifica non completata: aprila da Prenotazioni e salvala di nuovo.",
+    );
+  }
+  const reserved = parseLines(r.lines);
+  if (reservationDelta(reserved, lines).size > 0) {
+    throw new SaleError(
+      "Il carrello non corrisponde alla prenotazione: per cambiarla usa Modifica da Prenotazioni.",
+    );
+  }
+  return qtyByProduct(reserved);
+}
+
+/** Segna la prenotazione come ritirata, collegata alla vendita diretta. */
+async function markPickedUp(db: D1Database, id: string, saleId: string, userId: number | null) {
+  await db
+    .prepare(
+      `UPDATE reservations SET status = 'picked_up', sale_id = ?, closed_at = ?, closed_by = ?
+       WHERE id = ? AND status = 'open'`,
+    )
+    .bind(saleId, new Date().toISOString(), userId, id)
+    .run();
 }
 
 async function resume(
@@ -197,6 +247,9 @@ async function resume(
       env,
       db.prepare("UPDATE sales SET stock_applied = 1 WHERE id = ?").bind(sale.id),
     );
+  }
+  if (input.reservationId && sale.status === "completed") {
+    await markPickedUp(db, input.reservationId, sale.id, sale.created_by ?? null);
   }
   return {
     saleNumber: sale.event_number,

@@ -7,6 +7,7 @@ import { getEventGoal } from "@/lib/expenses-repo";
 import { EnvError, getWooEnv } from "@/lib/env";
 import { getOnlineStatus, runOnlineChecks } from "@/lib/online-sync";
 import { getCatalog, refreshCatalog } from "@/lib/catalog-cache";
+import { reservedByProduct } from "@/lib/reservations";
 import { WooError } from "@/lib/woo/errors";
 
 // Sempre dati freschi: le giacenze cambiano a ogni vendita
@@ -28,6 +29,8 @@ export async function GET() {
           getEventGoal(db, event.event.id),
         ])
       : [[], null, null];
+    // Vendita diretta: pezzi prenotati per prodotto ("N prenotati" sulle schede)
+    const reserved = active ? {} : await reservedByProduct(db).catch(() => ({}));
     // Invii a Brevo non riusciti: si ritentano in background
     runInBackground("Nuovo tentativo Brevo", () => retryBrevoSync(db));
     // Rete di sicurezza degli ordini online (al massimo ogni 90 s, vedi online-sync.ts)
@@ -44,6 +47,7 @@ export async function GET() {
         alerts,
         onlineWarning: online?.warning ?? null,
         goal,
+        reserved,
         testMode,
         fetchedAt: new Date(fetchedAt).toISOString(),
       },

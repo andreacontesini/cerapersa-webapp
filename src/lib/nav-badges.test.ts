@@ -8,6 +8,7 @@ describe("pallini del menu", () => {
       "/": false,
       "/eventi": false,
       "/statistiche": false,
+      "/prenotazioni": false,
     });
   });
 

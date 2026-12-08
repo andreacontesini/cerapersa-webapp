@@ -1,6 +1,23 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { CartLine, Discount, PaymentMethod } from "@/lib/cart";
+import { DIRECT_EVENT_ID } from "@/lib/direct-sales";
+
+/** Prenotazione aperta nel carrello: modifica dei pezzi o ritiro (vendita diretta). */
+export interface CartReservation {
+  id: string;
+  number: number;
+  mode: "edit" | "pickup";
+  /** Pezzi prenotati per prodotto: sono già fuori dalla giacenza, la cassa li conta disponibili */
+  originalQty: Record<number, number>;
+}
+
+/** Dati della prenotazione (nuova o in modifica). */
+export interface ReservationDetails {
+  customerName: string;
+  note: string;
+  pickupOn: string;
+}
 
 interface CartState {
   /** Evento a cui appartiene il carrello: se cambia, il carrello si svuota */
@@ -20,6 +37,9 @@ interface CartState {
   customerLastName: string;
   /** Id della vendita in corso: lo stesso a ogni nuovo tentativo, nuovo dopo una vendita riuscita */
   saleId: string | null;
+  /** Prenotazione in modifica o da ritirare (null = vendita o nuova prenotazione) */
+  reservation: CartReservation | null;
+  reservationDetails: ReservationDetails;
 
   bindEvent: (eventId: string) => void;
   add: (p: { id: number; name: string; priceCents: number }) => void;
@@ -37,6 +57,9 @@ interface CartState {
   setCustomerEmail: (email: string) => void;
   setCustomerName: (first: string, last: string) => void;
   ensureSaleId: () => string;
+  setReservationDetails: (d: Partial<ReservationDetails>) => void;
+  /** Carica una prenotazione nel carrello (il carrello di prima si perde) */
+  loadReservation: (r: CartReservation & { lines: CartLine[] } & ReservationDetails) => void;
   clear: () => void;
 }
 
@@ -51,6 +74,8 @@ const empty = {
   customerFirstName: "",
   customerLastName: "",
   saleId: null as string | null,
+  reservation: null as CartReservation | null,
+  reservationDetails: { customerName: "", note: "", pickupOn: "" } as ReservationDetails,
 };
 
 /** Ogni modifica alle righe cambia il totale: la conferma SumUp va rifatta. */
@@ -128,6 +153,23 @@ export const useCart = create<CartState>()(
         set({ saleId });
         return saleId;
       },
+      setReservationDetails: (d) =>
+        set({ reservationDetails: { ...get().reservationDetails, ...d } }),
+      loadReservation: ({ lines, customerName, note, pickupOn, ...reservation }) => {
+        // Ritiro: il nome del cliente passa nei dati della vendita
+        const [first = "", ...rest] = customerName.trim().split(/\s+/);
+        set({
+          ...empty,
+          // Prenotazioni solo a mercatino spento: il carrello è quello della vendita diretta
+          eventId: DIRECT_EVENT_ID,
+          lines,
+          reservation,
+          reservationDetails: { customerName, note, pickupOn },
+          ...(reservation.mode === "pickup"
+            ? { customerFirstName: first, customerLastName: rest.join(" ") }
+            : {}),
+        });
+      },
       clear: () => set(empty),
     }),
     {
@@ -147,6 +189,8 @@ export const useCart = create<CartState>()(
         customerFirstName: s.customerFirstName,
         customerLastName: s.customerLastName,
         saleId: s.saleId,
+        reservation: s.reservation,
+        reservationDetails: s.reservationDetails,
       }),
     },
   ),

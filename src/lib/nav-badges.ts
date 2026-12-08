@@ -1,5 +1,7 @@
 import type { D1Database } from "./db/d1";
 import { getOnlineStatus } from "./online-sync";
+import { hasOverdueReservations } from "./reservations";
+import { isoDateInRome } from "./time";
 
 /**
  * Pallini di avviso sulle voci del menu, per percorso della voce (sezione e voce figlia con lo
@@ -7,12 +9,13 @@ import { getOnlineStatus } from "./online-sync";
  * - Cassa: avvisi degli ordini online da gestire al banco (evento attivo)
  * - Eventi: controllo degli ordini online non riuscito o webhook da sistemare (evento attivo)
  * - Statistiche: vendite dirette in attesa di pagamento
+ * - Prenotazioni: prenotazioni aperte con il giorno di ritiro già passato
  */
 export type NavBadges = Partial<Record<string, boolean>>;
 
 /** Solo letture su D1, in parallelo: si calcola a ogni pagina della cassa. */
 export async function navBadges(db: D1Database, activeEventId: string | null): Promise<NavBadges> {
-  const [alerts, online, awaiting] = await Promise.all([
+  const [alerts, online, awaiting, overdue] = await Promise.all([
     activeEventId
       ? db
           .prepare(
@@ -28,11 +31,13 @@ export async function navBadges(db: D1Database, activeEventId: string | null): P
            AND pay_later = 1 AND paid_at IS NULL LIMIT 1`,
       )
       .first(),
+    hasOverdueReservations(db, isoDateInRome()),
   ]);
   return {
     "/": alerts !== null,
     "/eventi":
       online !== null && (online.ordersError !== null || Boolean(online.webhooks?.problem)),
     "/statistiche": awaiting !== null,
+    "/prenotazioni": overdue,
   };
 }

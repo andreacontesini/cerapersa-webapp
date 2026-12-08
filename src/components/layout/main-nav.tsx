@@ -31,6 +31,7 @@ const LINKS = [
     children: [
       { href: "/", label: "Cassa" },
       { href: "/vendite", label: "Vendite evento", needsEvent: true },
+      { href: "/prenotazioni", label: "Prenotazioni" },
     ] as NavChild[],
   },
   { href: "/eventi", label: "Eventi", icon: CalendarDays, needsEvent: false },
@@ -126,6 +127,10 @@ function Dot({ className }: { className?: string }) {
   );
 }
 
+/** Pallino della sezione: il suo o quello di una voce figlia visibile. */
+const sectionDot = (s: Section, badges: NavBadges, hasEvent: boolean) =>
+  Boolean(badges[s.href]) || visibleChildren(s, hasEvent).some((c) => badges[c.href]);
+
 /** Testo per i lettori di schermo quando una voce ha un avviso. */
 const dotLabel = (label: string, on?: boolean) => (on ? `${label} (ci sono avvisi)` : undefined);
 
@@ -151,13 +156,15 @@ export function MainNav({ hasEvent, badges }: { hasEvent: boolean; badges: NavBa
             key={href}
             href={href}
             aria-current={active ? "page" : undefined}
-            aria-label={dotLabel(label, badges[href])}
+            aria-label={dotLabel(label, sectionDot(section, badges, hasEvent))}
             onClick={(e) => nav.onNavigate(e, href)}
             className={className}
           >
             <span className="relative">
               <Icon aria-hidden className="size-4" strokeWidth={active ? 2.25 : 2} />
-              {badges[href] ? <Dot className="absolute -top-0.5 -right-1" /> : null}
+              {sectionDot(section, badges, hasEvent) ? (
+                <Dot className="absolute -top-0.5 -right-1" />
+              ) : null}
             </span>
             {label}
           </Link>
@@ -191,13 +198,15 @@ export function MobileNav({ hasEvent, badges }: { hasEvent: boolean; badges: Nav
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                aria-label={dotLabel(label, badges[href])}
+                aria-label={dotLabel(label, sectionDot(section, badges, hasEvent))}
                 onClick={(e) => nav.onNavigate(e, href)}
                 className={cn(className, "focus-visible:bg-black/[0.045]")}
               >
                 <span className="relative">
                   <Icon aria-hidden className="size-5" strokeWidth={active ? 2.25 : 1.9} />
-                  {badges[href] ? <Dot className="absolute -top-0.5 -right-1" /> : null}
+                  {sectionDot(section, badges, hasEvent) ? (
+                    <Dot className="absolute -top-0.5 -right-1" />
+                  ) : null}
                 </span>
                 {label}
               </Link>

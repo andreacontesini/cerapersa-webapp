@@ -20,8 +20,11 @@ export function ProductGrid({
   inCart,
   onAdd,
   direct = false,
+  reserved = {},
 }: {
   products: PosProduct[];
+  /** Vendita diretta: pezzi prenotati per prodotto */
+  reserved?: Record<number, number>;
   inCart: Record<number, number>;
   onAdd: (p: PosProduct) => void;
   /** Vendita diretta: pezzi in magazzino invece che al banco */
@@ -128,6 +131,7 @@ export function ProductGrid({
                   onSelect={() => onAdd(p)}
                   productUrl={p.productUrl}
                   direct={direct}
+                  reserved={reserved[p.id] ?? 0}
                 />
               ))}
             </div>
