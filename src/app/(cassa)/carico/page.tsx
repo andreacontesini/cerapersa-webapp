@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { Metadata } from "next";
+import { Page, PageHeader } from "@/components/layout/page";
 import { getWooEnv } from "@/lib/env";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
@@ -53,17 +54,21 @@ export default async function CaricoPage() {
   }));
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
-      <header className="flex flex-col gap-1 print:hidden">
-        <h1 className="text-xl font-semibold">Carico per {event.name}</h1>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Indica quanti pezzi porti al mercatino. Il totale su WooCommerce non cambia: se un cliente
-          compra online un pezzo che non c&apos;è a casa, la cassa ti avvisa di metterlo da parte.
-        </p>
-      </header>
+    <Page className="max-w-4xl">
+      <PageHeader
+        className="print:hidden"
+        title={`Carico per ${event.name}`}
+        description={
+          <>
+            Indica quanti pezzi porti al mercatino. Il totale su WooCommerce non cambia: se un
+            cliente compra online un pezzo che non c&apos;è a casa, la cassa ti avvisa di metterlo
+            da parte.
+          </>
+        }
+      />
 
       {snap.testMode ? (
-        <p className="rounded-md border border-linea bg-muted px-3 py-2 text-xs print:hidden">
+        <p className="rounded-md border border-linea bg-muted px-4 py-3 text-xs print:hidden">
           Modalità test: puoi caricare solo il prodotto di test. Gli altri prodotti sono in sola
           lettura.
         </p>
@@ -80,6 +85,6 @@ export default async function CaricoPage() {
       />
 
       <CloseEvent eventName={event.name} remaining={remaining} summary={summary} />
-    </div>
+    </Page>
   );
 }

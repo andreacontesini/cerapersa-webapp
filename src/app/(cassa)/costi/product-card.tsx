@@ -127,7 +127,7 @@ export function ProductCard({
 
   if (editing) {
     return (
-      <article className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4">
+      <article className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4 md:p-5">
         <h2 className="text-lg font-semibold">Modifica {p.name}</h2>
         <ProductForm analysis={a} items={items} onDone={() => setEditing(false)} />
       </article>
@@ -135,7 +135,7 @@ export function ProductCard({
   }
 
   return (
-    <article className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4">
+    <article className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4 md:p-5">
       <header className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-lg font-semibold">{p.name}</h2>
@@ -221,7 +221,7 @@ export function NewProduct({ items }: { items: CostItem[] }) {
     );
   }
   return (
-    <article className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4">
+    <article className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4 md:p-5">
       <h2 className="text-lg font-semibold">Nuovo prodotto</h2>
       <ProductForm analysis={null} items={items} onDone={() => setOpen(false)} />
     </article>

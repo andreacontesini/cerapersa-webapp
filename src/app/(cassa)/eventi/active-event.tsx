@@ -41,7 +41,7 @@ export function ActiveEvent({
     });
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-5">
+    <section className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4 md:p-5">
       {editing ? (
         <EventForm
           mode="edit"
@@ -87,7 +87,7 @@ export function ActiveEvent({
             </div>
           </div>
           {confirming ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-md bg-mattone-chiaro px-4 py-2 text-sm">
+            <div className="flex flex-wrap items-center gap-2 rounded-md bg-mattone-chiaro px-4 py-3 text-sm">
               <span className="flex-1">
                 Riportare {event.name} tra i prossimi eventi?{" "}
                 {loadedPieces > 0

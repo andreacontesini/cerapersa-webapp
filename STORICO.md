@@ -685,6 +685,18 @@ Vendite fuori da mercatini e sito (amici, consegne a mano): si fanno in cassa **
 
 ---
 
+## Step 37 – Spazi fra gli elementi più ariosi e coerenti ✅
+
+- [x] Scala di spazi fissa in `src/components/layout/page.tsx`: fra sezioni 24 px sul telefono e 32 px dal tablet; titolo di sezione → contenuto 12 px; schede 16 px (20 px dal tablet); righe degli elenchi almeno `py-2.5`; testo che va insieme 2–6 px
+- [x] Componenti comuni `Page`, `PageHeader` e `Section` usati in Eventi, Carico, Vendite evento, Statistiche, Costi, Registro e Account
+- [x] Riquadri, avvisi e righe allargati dove erano stretti: tendine delle Statistiche (vendite dirette e ordini online), riepilogo e schede delle vendite, prova generale, operatori, messaggi di errore
+- [x] La Cassa (griglia e carrello) e le pagine di accesso restano com'erano
+- [x] Testo di "Prepara il mercatino" aggiornato al nuovo menu; data del riepilogo di nuovo con la maiuscola
+- [x] Verificato con screenshot a 390 e 1440 px di tutte le pagine (dati di prova nel database locale, poi tolti)
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

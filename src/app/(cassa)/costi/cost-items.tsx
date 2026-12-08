@@ -245,7 +245,7 @@ function ItemForm({
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-md bg-mattone-chiaro px-3 py-2 text-sm text-mattone">
+        <p role="alert" className="rounded-md bg-mattone-chiaro px-4 py-3 text-sm text-mattone">
           {error}
         </p>
       ) : null}

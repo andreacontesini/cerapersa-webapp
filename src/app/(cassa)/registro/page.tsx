@@ -1,5 +1,6 @@
 import { CircleAlert, CircleX, Info } from "lucide-react";
 import type { Metadata } from "next";
+import { Page, PageHeader } from "@/components/layout/page";
 import Link from "next/link";
 import { getDb } from "@/lib/db/server";
 import { LOG_RETENTION_DAYS, listSystemLog, type LogLevel, type LogSource } from "@/lib/system-log";
@@ -85,16 +86,13 @@ export default async function RegistroPage({ searchParams }: PageProps<"/registr
     );
 
   return (
-    <div className="flex max-w-4xl flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Registro</h1>
-        <p className="text-sm text-muted-foreground">
-          Cosa succede dietro le quinte: ordini online, webhook, invii a Brevo, controlli periodici
-          ed errori. Si tengono gli ultimi {LOG_RETENTION_DAYS} giorni.
-        </p>
-      </header>
+    <Page className="max-w-4xl">
+      <PageHeader
+        title="Registro"
+        description={`Cosa succede dietro le quinte: ordini online, webhook, invii a Brevo, controlli periodici ed errori. Si tengono gli ultimi ${LOG_RETENTION_DAYS} giorni.`}
+      />
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3">
         <nav aria-label="Gravità" className="flex flex-wrap gap-1">
           {LEVELS.map((l) => (
             <Link
@@ -172,6 +170,6 @@ export default async function RegistroPage({ searchParams }: PageProps<"/registr
           </Link>
         </div>
       ) : null}
-    </div>
+    </Page>
   );
 }

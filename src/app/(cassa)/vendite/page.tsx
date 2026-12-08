@@ -1,5 +1,6 @@
 import { Download } from "lucide-react";
 import type { Metadata } from "next";
+import { Page, PageHeader, Section } from "@/components/layout/page";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Button } from "@/components/ui/button";
@@ -46,30 +47,30 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
   );
 
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold">
-            {shown.readOnly ? "Riepilogo di" : "Vendite di"} {shown.name}
-          </h1>
-          <p className="text-sm text-muted-foreground first-letter:uppercase">
+    <Page className="max-w-6xl">
+      <PageHeader
+        title={`${shown.readOnly ? "Riepilogo di" : "Vendite di"} ${shown.name}`}
+        description={
+          <span className="inline-block first-letter:uppercase">
             {formatEventDate(shown.date)}
             {shown.readOnly ? ", evento concluso" : ""}
-          </p>
-        </div>
-        {/* File Excel da salvare su Drive: si apre come Google Fogli */}
-        <Button
-          variant="outline"
-          size="sm"
-          className="self-start max-sm:h-10"
-          render={<a href={`/api/events/${encodeURIComponent(shown.id)}/export`} download />}
-          nativeButton={false}
-          title="Riepilogo, prodotti venduti e vendite in un file da aprire con Google Fogli o Excel"
-        >
-          <Download aria-hidden />
-          Scarica Excel
-        </Button>
-      </header>
+          </span>
+        }
+        actions={
+          // File Excel da salvare su Drive: si apre come Google Fogli
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start max-sm:h-10"
+            render={<a href={`/api/events/${encodeURIComponent(shown.id)}/export`} download />}
+            nativeButton={false}
+            title="Riepilogo, prodotti venduti e vendite in un file da aprire con Google Fogli o Excel"
+          >
+            <Download aria-hidden />
+            Scarica Excel
+          </Button>
+        }
+      />
 
       <EventSummary
         balance={balance}
@@ -80,13 +81,10 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
 
       <SoldTable sold={sold} />
 
-      <section aria-labelledby="elenco-vendite" className="flex flex-col gap-2">
-        <h2 id="elenco-vendite" className="text-sm font-semibold">
-          Vendite
-        </h2>
+      <Section id="elenco-vendite" title="Vendite">
         <SalesList sales={sales} readOnly={shown.readOnly} />
-      </section>
-    </div>
+      </Section>
+    </Page>
   );
 }
 
@@ -94,10 +92,7 @@ export default async function VenditePage({ searchParams }: PageProps<"/vendite"
 function SoldTable({ sold }: { sold: ReturnType<typeof productsSold> }) {
   if (sold.length === 0) return null;
   return (
-    <section aria-labelledby="prodotti-venduti" className="flex flex-col gap-2">
-      <h2 id="prodotti-venduti" className="text-sm font-semibold">
-        Prodotti venduti
-      </h2>
+    <Section id="prodotti-venduti" title="Prodotti venduti">
       <div className="overflow-x-auto rounded-lg border border-linea bg-card">
         <table className="w-full text-sm">
           <thead>
@@ -116,9 +111,9 @@ function SoldTable({ sold }: { sold: ReturnType<typeof productsSold> }) {
           <tbody className="divide-y divide-linea">
             {sold.map((p) => (
               <tr key={p.productId}>
-                <td className="py-2 pr-2 pl-4">{p.name}</td>
-                <td className="py-2 text-right tabular-nums">{p.qty}</td>
-                <td className="py-2 pr-4 text-right tabular-nums">{formatEuro(p.totalCents)}</td>
+                <td className="py-2.5 pr-2 pl-4">{p.name}</td>
+                <td className="py-2.5 text-right tabular-nums">{p.qty}</td>
+                <td className="py-2.5 pr-4 text-right tabular-nums">{formatEuro(p.totalCents)}</td>
               </tr>
             ))}
           </tbody>
@@ -135,6 +130,6 @@ function SoldTable({ sold }: { sold: ReturnType<typeof productsSold> }) {
           </tfoot>
         </table>
       </div>
-    </section>
+    </Section>
   );
 }

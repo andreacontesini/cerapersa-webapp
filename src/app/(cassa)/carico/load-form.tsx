@@ -216,7 +216,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate, salesCou
         ) : null}
 
         {[...groups].map(([category, items]) => (
-          <section key={category} className="flex flex-col gap-2">
+          <section key={category} className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold text-muted-foreground">{category}</h2>
             <div className="overflow-hidden rounded-lg border border-linea bg-card">
               <div className="hidden grid-cols-[1fr_5rem_5rem_13rem] gap-4 border-b border-linea px-4 py-2 text-xs text-muted-foreground sm:grid">

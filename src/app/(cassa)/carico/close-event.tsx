@@ -40,7 +40,7 @@ export function CloseEvent({
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-5 print:hidden">
+    <section className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4 md:p-5 print:hidden">
       <div className="flex flex-col gap-1">
         <h2 className="text-md font-semibold">Fine evento</h2>
         <p className="text-sm text-muted-foreground">

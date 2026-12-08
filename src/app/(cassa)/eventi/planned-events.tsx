@@ -136,7 +136,7 @@ function PlannedRow({
         />
       ) : null}
       {mode === "delete" ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-md bg-mattone-chiaro px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-md bg-mattone-chiaro px-4 py-3 text-sm">
           <span className="flex-1">Eliminare {event.name}?</span>
           <Button size="sm" variant="outline" disabled={pending} onClick={back}>
             No

@@ -54,14 +54,14 @@ function Row({
       <th
         scope="row"
         className={cn(
-          "py-2 pr-3 text-left font-normal",
+          "py-2.5 pr-3 text-left font-normal",
           muted && "text-muted-foreground",
           strong && "font-semibold",
         )}
       >
         {label}
       </th>
-      <td className={cn("py-2 text-right tabular-nums", strong && "font-semibold")}>{value}</td>
+      <td className={cn("py-2.5 text-right tabular-nums", strong && "font-semibold")}>{value}</td>
       {actionColumn ? <td className="w-9 py-1 pl-1 text-right md:w-8">{children}</td> : null}
     </tr>
   );
@@ -127,7 +127,7 @@ export function EventSummary({
         Riepilogo
       </h2>
 
-      <div className="rounded-lg border border-linea bg-card px-4 py-3">
+      <div className="rounded-lg border border-linea bg-card p-4">
         <h3 className="pb-1 text-sm font-semibold">Incassi</h3>
         <table className="w-full text-sm">
           <tbody>
@@ -166,7 +166,7 @@ export function EventSummary({
         </table>
       </div>
 
-      <div className="rounded-lg border border-linea bg-card px-4 py-3">
+      <div className="rounded-lg border border-linea bg-card p-4">
         <h3 className="pb-1 text-sm font-semibold">Spese</h3>
         <table className="w-full text-sm">
           <tbody>
@@ -320,7 +320,7 @@ export function EventSummary({
         )}
       </div>
 
-      <div className="flex flex-col justify-between gap-3 rounded-lg border border-linea bg-card px-4 py-3">
+      <div className="flex flex-col justify-between gap-3 rounded-lg border border-linea bg-card p-4">
         <h3 className="text-sm font-semibold">Bilancio</h3>
         <table className="w-full text-sm">
           <tbody>

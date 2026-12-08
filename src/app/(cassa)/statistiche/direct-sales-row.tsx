@@ -62,7 +62,7 @@ export function DirectSalesRow({
             aria-controls={panelId}
             disabled={sales.length === 0}
             onClick={() => setOpen((v) => !v)}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-black/[0.035] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none"
+            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-black/[0.035] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none"
           >
             <span className="flex min-w-0 flex-col">
               <span className="font-medium">
@@ -96,7 +96,7 @@ export function DirectSalesRow({
       </tr>
       {open ? (
         <tr id={panelId}>
-          <td colSpan={3} className="bg-muted/60 px-4 py-2">
+          <td colSpan={3} className="bg-muted/60 px-4 py-3">
             <ul className="divide-y divide-linea">
               {sales.map((s) => (
                 <DirectSaleItem key={s.id} sale={s} />
@@ -147,7 +147,7 @@ function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
     });
 
   return (
-    <li className={cn("flex flex-col gap-2 py-1.5 text-sm", pending && "opacity-60")}>
+    <li className={cn("flex flex-col gap-3 py-3 text-sm", pending && "opacity-60")}>
       <div className="flex items-start gap-3">
         <span className="min-w-0 flex-1">
           {/* Titolo: cliente e data; sotto, in piccolo, pagamento e prodotti */}
@@ -210,7 +210,7 @@ function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
         </DropdownMenu>
       </div>
       {paying ? (
-        <div className="flex flex-col gap-3 rounded-md bg-ambra-chiara p-3">
+        <div className="flex flex-col gap-3 rounded-md bg-ambra-chiara p-4">
           <p>Pagamento di {formatEuro(sale.totalCents)} ottenuto con:</p>
           <Segmented
             label="Metodo di pagamento ricevuto"
@@ -242,7 +242,7 @@ function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
         </div>
       ) : null}
       {confirming ? (
-        <div className="flex flex-col gap-2 rounded-md bg-mattone-chiaro p-3 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-3 rounded-md bg-mattone-chiaro p-4 sm:flex-row sm:items-center">
           <p className="flex-1">
             Eliminare la vendita diretta n. {sale.number} da {formatEuro(sale.totalCents)}? I pezzi
             tornano in giacenza.

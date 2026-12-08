@@ -49,7 +49,7 @@ export function SalesList({
   return (
     <>
       {/* Telefono: una scheda per vendita */}
-      <ul className="flex flex-col gap-2 md:hidden">
+      <ul className="flex flex-col gap-3 md:hidden">
         {sales.map((s) => (
           <SaleCard key={s.sale.id} item={s} readOnly={readOnly} />
         ))}
@@ -274,7 +274,7 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
   return (
     <li
       className={cn(
-        "flex flex-col gap-2 rounded-lg border border-linea bg-card p-3",
+        "flex flex-col gap-3 rounded-lg border border-linea bg-card p-4",
         cancelled && "opacity-45",
         pending && "opacity-60",
       )}
@@ -359,7 +359,7 @@ function SaleCard({ item, readOnly }: { item: SaleWithLines; readOnly: boolean }
         </p>
       ) : null}
       {confirming ? (
-        <div className="flex flex-col gap-2 rounded-md bg-mattone-chiaro p-3 text-sm">
+        <div className="flex flex-col gap-3 rounded-md bg-mattone-chiaro p-4 text-sm">
           <p>{cancelQuestion}</p>
           <div className="flex gap-2">
             <Button

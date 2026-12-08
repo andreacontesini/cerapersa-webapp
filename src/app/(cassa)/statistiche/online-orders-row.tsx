@@ -50,7 +50,7 @@ export function OnlineOrdersRow({
             aria-controls={panelId}
             disabled={orders.length === 0}
             onClick={() => setOpen((v) => !v)}
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left outline-none hover:bg-black/[0.035] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none"
+            className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left outline-none hover:bg-black/[0.035] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none"
           >
             <span className="flex min-w-0 flex-col">
               <span className="font-medium">{label}</span>
@@ -77,10 +77,10 @@ export function OnlineOrdersRow({
       </tr>
       {open ? (
         <tr id={panelId}>
-          <td colSpan={3} className="bg-muted/60 px-4 py-2">
+          <td colSpan={3} className="bg-muted/60 px-4 py-3">
             <ul className="divide-y divide-linea">
               {orders.map((o) => (
-                <li key={o.id} className="flex items-baseline gap-3 py-1.5 text-sm">
+                <li key={o.id} className="flex items-baseline gap-3 py-2.5 text-sm">
                   <span className="w-14 shrink-0 text-muted-foreground tabular-nums">
                     #{o.number}
                   </span>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Page, PageHeader } from "@/components/layout/page";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db/server";
@@ -68,21 +69,17 @@ export default async function StatistichePage() {
   });
 
   return (
-    <div className="flex w-full flex-col gap-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Statistiche</h1>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale
-          effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni
-          settimana. Netto: lordo meno le spese, solo per i mercatini in cassa.
-        </p>
-      </header>
+    <Page>
+      <PageHeader
+        title="Statistiche"
+        description="Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni settimana. Netto: lordo meno le spese, solo per i mercatini in cassa."
+      />
 
       {awaiting.length > 0 ? (
         <section
           role="status"
           aria-label="Pagamenti in attesa"
-          className="flex max-w-3xl flex-col gap-1 rounded-lg bg-ambra-chiara px-4 py-3 text-sm"
+          className="flex max-w-3xl flex-col gap-1.5 rounded-lg bg-ambra-chiara p-4 text-sm"
         >
           <p className="font-semibold text-ambra">
             {awaiting.length === 1
@@ -108,9 +105,9 @@ export default async function StatistichePage() {
         </section>
       ) : null}
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,48rem)_minmax(20rem,1fr)] lg:items-start">
+      <div className="grid gap-6 md:gap-8 lg:grid-cols-[minmax(0,48rem)_minmax(20rem,1fr)] lg:items-start">
         <section aria-label="Totale complessivo" className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1 rounded-lg border border-linea bg-card px-4 py-3">
+          <div className="flex flex-col gap-1.5 rounded-lg border border-linea bg-card p-4">
             <span className="text-sm text-muted-foreground">Lordo complessivo</span>
             <span className="text-2xl font-semibold tabular-nums">{euro(overall.gross)}</span>
             <span className="text-xs text-muted-foreground">
@@ -122,7 +119,7 @@ export default async function StatistichePage() {
               {overall.onlineGross > 0 ? ` · online ${euro(overall.onlineGross)}` : ""}
             </span>
           </div>
-          <div className="flex flex-col gap-1 rounded-lg border border-linea bg-card px-4 py-3">
+          <div className="flex flex-col gap-1.5 rounded-lg border border-linea bg-card p-4">
             <span className="text-sm text-muted-foreground">Netto complessivo (spese escluse)</span>
             {overall.appEventsCount > 0 ? (
               <>
@@ -157,7 +154,7 @@ export default async function StatistichePage() {
           <StatsCharts years={chartYears} />
         </aside>
 
-        <div className="flex flex-col gap-8 lg:col-start-1">
+        <div className="flex flex-col gap-6 md:gap-8 lg:col-start-1">
           <OnlineRefresh needsRefresh={online.needsRefresh} updatedText={updatedText} />
           {stats.years.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -175,7 +172,7 @@ export default async function StatistichePage() {
           )}
         </div>
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -275,13 +272,13 @@ function YearSection({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-linea text-left text-xs text-muted-foreground">
-              <th scope="col" className="py-2 pl-4 font-normal">
+              <th scope="col" className="py-2.5 pl-4 font-normal">
                 Voce
               </th>
-              <th scope="col" className="w-24 py-2 text-right font-normal sm:w-28">
+              <th scope="col" className="w-24 py-2.5 text-right font-normal sm:w-28">
                 Lordo
               </th>
-              <th scope="col" className="w-24 py-2 pr-4 text-right font-normal sm:w-28">
+              <th scope="col" className="w-24 py-2.5 pr-4 text-right font-normal sm:w-28">
                 Netto
               </th>
             </tr>

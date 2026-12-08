@@ -70,7 +70,7 @@ export function GettingStarted({
           Prepara il mercatino
         </h2>
         <p className="text-sm text-muted-foreground">
-          Tre passaggi, poi si vende. Carico, Cassa e Vendite si aprono appena un evento è attivo.
+          Tre passaggi, poi si vende. Carico e Vendite evento compaiono appena un evento è attivo.
         </p>
       </div>
 
@@ -162,7 +162,7 @@ export function ActivateConfirm({
   onConfirm: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md bg-salvia-chiara px-4 py-2 text-sm">
+    <div className="flex flex-wrap items-center gap-2 rounded-md bg-salvia-chiara px-4 py-3 text-sm">
       <span className="flex-1">
         Attivare {name} ({longDate})? Da quel momento Carico, Cassa e Vendite lavorano su questo
         evento.

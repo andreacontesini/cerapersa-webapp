@@ -54,7 +54,7 @@ export function ClosedEvents({ events }: { events: ClosedEventView[] }) {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold">Eventi conclusi</h2>
+      <h2 className="text-base font-semibold">Eventi conclusi</h2>
       <div className="overflow-x-auto rounded-lg border border-linea bg-card">
         <table className="w-full text-sm">
           <thead>

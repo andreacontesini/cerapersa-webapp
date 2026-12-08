@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { CARD_PADDING, Page, PageHeader, Section } from "@/components/layout/page";
+import { cn } from "@/lib/utils";
 import { connection } from "next/server";
 import { getCatalog } from "@/lib/catalog-cache";
 import { getDb } from "@/lib/db/server";
@@ -59,13 +61,11 @@ export default async function EventiPage() {
   const closed = events.filter((e) => e.status === "closed").reverse();
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Eventi</h1>
-        <p className="text-sm text-muted-foreground">
-          Prepara i prossimi mercatini e scegli quale attivare. Un solo evento attivo alla volta.
-        </p>
-      </header>
+    <Page className="max-w-3xl">
+      <PageHeader
+        title="Eventi"
+        description="Prepara i prossimi mercatini e scegli quale attivare. Un solo evento attivo alla volta."
+      />
 
       {state.status === "none" ? (
         <GettingStarted
@@ -83,13 +83,13 @@ export default async function EventiPage() {
       ) : null}
 
       {testMode ? (
-        <p className="rounded-md border border-linea bg-muted px-3 py-2 text-xs">
+        <p className="rounded-md border border-linea bg-muted px-4 py-3 text-xs">
           Modalità test: in cassa si possono caricare e vendere solo i prodotti di test.
         </p>
       ) : null}
 
       {active ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           <ActiveEvent
             event={active}
             longDate={formatEventDate(active.date)}
@@ -107,22 +107,21 @@ export default async function EventiPage() {
         </div>
       ) : null}
 
-      <section id="prossimi-eventi" className="flex scroll-mt-28 flex-col gap-3">
-        <h2 className="text-sm font-semibold">Prossimi eventi</h2>
+      <Section id="prossimi-eventi" title="Prossimi eventi" className="scroll-mt-28">
         <PlannedEvents events={planned} activeExists={state.status !== "none"} />
-      </section>
+      </Section>
 
-      <section
+      <Section
         id="nuovo-evento"
-        className="flex scroll-mt-28 flex-col gap-3 rounded-lg border border-linea bg-card p-5"
+        title="Nuovo evento"
+        className={cn("scroll-mt-28 rounded-lg border border-linea bg-card", CARD_PADDING)}
       >
-        <h2 className="text-sm font-semibold">Nuovo evento</h2>
         <EventForm
           mode="create"
           defaultDate={isoDateInRome()}
           canActivate={state.status === "none"}
         />
-      </section>
+      </Section>
 
       <ClosedEvents
         events={closed.map((e) => {
@@ -137,6 +136,6 @@ export default async function EventiPage() {
           };
         })}
       />
-    </div>
+    </Page>
   );
 }
