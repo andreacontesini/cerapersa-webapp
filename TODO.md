@@ -60,6 +60,21 @@ Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli in
 
 ---
 
+## Step 42 – Formule e ordini materie prime 🔄
+
+Nuova pagina **Produzione** sotto Statistiche: materie prime con giacenza e link, formule, quanto si può produrre, registrazione della produzione e lista della spesa stampabile. Diventa la fonte dei dati da cui Costi ricava i costi (medie per categoria). Design: [docs/superpowers/specs/2026-12-09-produzione-materie-prime-design.md](docs/superpowers/specs/2026-12-09-produzione-materie-prime-design.md).
+
+- [x] Design concordato con Andrea e spec scritta
+- [ ] Spec rivista da Andrea
+- [ ] Piano di implementazione
+- [ ] Migrazione 0025, logica, repository, pagina, adeguamento di Costi, pagina stampabile
+- [ ] Test, verifiche e screenshot a 390 e 1440 px
+- [ ] Commit e push
+
+**Fatto quando**: inserite una volta le giacenze, ogni produzione le scala da sola; la pagina mostra per ogni formula e fragranza i pezzi realizzabili con il collo di bottiglia; da un piano di produzione si ottiene una lista della spesa stampabile per fornitore in confezioni acquistabili; Costi ricava i costi da queste materie prime.
+
+---
+
 ## Idee da valutare
 
 Proposte non ancora decise; diventano step solo dopo il via.
