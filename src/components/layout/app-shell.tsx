@@ -67,7 +67,7 @@ export function AppShell({
             {eventSlot}
           </div>
         ) : null}
-        {/* Voci figlie della sezione aperta (Cassa: vendite dell'evento; Statistiche: costi) */}
+        {/* Voci figlie della sezione aperta (Cassa: vendite dell'evento; Statistiche: margini e produzione) */}
         <SubNav hasEvent={hasEvent} badges={badges} />
       </header>
       <ScrollToTop />

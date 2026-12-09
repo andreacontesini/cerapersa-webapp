@@ -6,19 +6,21 @@ Data: 2026-12-09 · Stato: approvato a voce da Andrea, in attesa di revisione de
 
 Sapere sempre quanta materia prima c'è e quante candele, spray (e pacchetti di palo santo) di ogni profumo si possono produrre; preparare gli ordini ai fornitori senza dimenticare nulla; tenere aggiornate le giacenze a ogni produzione.
 
-**Fatto quando**: inserite una volta le giacenze, ogni produzione registrata le scala da sola; la pagina mostra per ogni formula e fragranza i pezzi realizzabili con il collo di bottiglia; da un piano di produzione si ottiene una lista della spesa stampabile, per fornitore, in confezioni acquistabili; la pagina Costi ricava i suoi costi da queste materie prime.
+**Fatto quando**: inserite una volta le giacenze, ogni produzione registrata le scala da sola; la pagina mostra per ogni formula e fragranza i pezzi realizzabili con il collo di bottiglia; da un piano di produzione si ottiene una lista della spesa stampabile, per fornitore, in confezioni acquistabili; la pagina Margini (ex Costi) ricava i suoi costi da queste materie prime.
 
 ## Decisioni prese con Andrea
 
-1. La nuova sezione è **la fonte dei dati** delle materie prime e delle formule; **Costi le legge** e per le righe generiche usa la media della categoria.
+1. La nuova sezione è **la fonte dei dati** delle materie prime e delle formule; **Margini (ex Costi) le legge** e per le righe generiche usa la media della categoria.
 2. Registrare una produzione **scala solo le materie prime**: nessuna scrittura su WooCommerce (eventuale collegamento in uno step futuro).
 3. La lista della spesa nasce da un **piano di produzione**; in più la pagina mostra sempre **quanto si può produrre con la giacenza attuale**.
 4. Lista della spesa come **pagina stampabile / PDF** (stampa di Safari), nessuna nuova dipendenza.
 5. Arrivo merce con **carico manuale per voce** e **correzione della giacenza**; ogni movimento resta nello storico.
+6. **Arrotondamento prudente**: ogni quantità ricavata dalle formule (fabbisogno di una produzione o di un piano, quantità scalate dalla giacenza, lista della spesa) si arrotonda **per eccesso all'unità intera** (g, ml, pz, stick), sul totale della voce: meglio che avanzi un po' di fragranza che rischiare di non averne. I pezzi realizzabili si arrotondano invece **per difetto**.
+7. La pagina **Costi si rinomina Margini** (voce di menu, titolo, rotta `/margini`); `/costi` rimanda a `/margini` così i collegamenti salvati funzionano ancora.
 
 ## Pagina e menu
 
-- Rotta `/produzione`, titolo "Formule e ordini materie prime". Voce figlia di **Statistiche** accanto a Costi, etichetta **Produzione**; visibile anche senza evento attivo.
+- Rotta `/produzione`, titolo "Formule e ordini materie prime". Voce figlia di **Statistiche** accanto a Margini, etichetta **Produzione**; visibile anche senza evento attivo.
 - Usa `Page`, `PageHeader`, `Section` (`src/components/layout/page.tsx`) e le preferenze UI in vigore (pulsanti outline sui riquadri colorati, input da 16 px, nessuno spostamento di layout ai clic).
 - Sezioni, in quest'ordine:
   1. **Quanto posso produrre**
@@ -32,14 +34,18 @@ Sapere sempre quanta materia prima c'è e quante candele, spray (e pacchetti di 
 ## Dati – migrazione 0025
 
 ### `cost_items` = anagrafica materie prime
+
 Colonne aggiunte:
-- `category TEXT NOT NULL DEFAULT 'altro'` con CHECK fra: `fragranza`, `cera`, `bicchiere`, `stoppino`, `adesivo_stoppino`, `tubo`, `flyer`, `contenitore_spray`, `acqua`, `alcool`, `palo_santo`, `altro`. Etichette italiane in `src/lib/materials.ts`.
+
+- `category TEXT NOT NULL DEFAULT 'altro'` con CHECK fra: `fragranza`, `packaging`, `accessori`, `altro` (Fragranze, Packaging, Accessori, Altro: scelta di Andrea). Etichette italiane in `src/lib/material-categories.ts`.
 - `stock_qty REAL NOT NULL DEFAULT 0`: giacenza nell'unità della voce (`g`, `ml`, `pz`, `stick`); può essere negativa (vedi Produzione).
 
-La migrazione assegna la categoria alle voci esistenti tramite `code` (`cera_soia_sp50` → cera, `fragranza` → fragranza, `alcool_96` → alcool, `acqua_demineralizzata` → acqua, `bicchiere_30cl` → bicchiere, `stoppino_e_adesivo` → stoppino, `tubo_cartone_candela` → tubo, `bottiglia_spray_250ml` → contenitore_spray, `palo_santo_stick` → palo_santo); le altre restano `altro`. Gli adesivi e i flyer, oggi non presenti come voci separate, li aggiunge Andrea dall'app.
+La migrazione assegna la categoria alle voci esistenti tramite `code` (`fragranza` → fragranza; `bicchiere_30cl`, `tubo_cartone_candela`, `bottiglia_spray_250ml` → packaging; `stoppino_e_adesivo` → accessori); le altre restano `altro`. Gli adesivi e i flyer, oggi non presenti come voci separate, li aggiunge Andrea dall'app.
 
 ### `cost_recipe_lines` ricostruita (formule)
+
 Nuova forma:
+
 - `id INTEGER PRIMARY KEY AUTOINCREMENT`
 - `product_id` → `cost_products(id) ON DELETE CASCADE`
 - `item_id` → `cost_items(id)`, nullable
@@ -53,6 +59,7 @@ Copia delle righe esistenti: le righe che puntano alla voce con `code = 'fragran
 Nella prima versione solo la categoria `fragranza` si usa come riga generica nell'interfaccia delle formule; il modello accetta qualsiasi categoria per non dover migrare di nuovo.
 
 ### `material_movements` (nuova)
+
 - `id`, `item_id` → `cost_items(id) ON DELETE CASCADE`, `delta REAL NOT NULL` (con segno, nell'unità della voce)
 - `reason TEXT NOT NULL CHECK (reason IN ('arrivo','correzione','produzione','annullo_produzione'))`
 - `production_id` → `productions(id)`, nullable
@@ -60,6 +67,7 @@ Nella prima versione solo la categoria `fragranza` si usa come riga generica nel
 - Indice su `(created_at)` e su `(item_id)`. Tenuto per sempre (volumi minimi).
 
 ### `productions` (nuova)
+
 - `id`, `product_id` → `cost_products(id)`, `fragrance_item_id` → `cost_items(id)` nullable (formule senza riga di categoria fragranza, es. palo santo)
 - `qty INTEGER NOT NULL CHECK (qty > 0)`
 - `created_at`, `created_by`, `cancelled_at`, `cancelled_by`
@@ -84,7 +92,7 @@ Ogni scrittura registra l'operatore (`currentUser()`) come nel resto dell'app. I
 - **Formule**: crea (nome, descrizione, prezzo di vendita, righe), modifica righe e quantità, elimina (con conferma, solo se nessuna produzione la usa). Il prezzo di vendita si modifica in Costi.
 - Nessuna scrittura su WooCommerce: niente `withStockLock`. Errori imprevisti nelle azioni → `systemLog()` come nel resto dell'app.
 
-## Pagina Costi
+## Pagina Margini (ex Costi)
 
 - Legge le stesse tabelle; le schede dei prodotti mostrano le righe in sola lettura, con le righe di categoria come "Fragranza (media di N)" al costo medio.
 - Tolta la sezione modificabile delle voci di costo e la modifica delle ricette; al loro posto un collegamento "Modifica materie prime e formule in Produzione". Restano prezzo di vendita, nome/descrizione, tasse e margini, eliminazione del prodotto.

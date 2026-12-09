@@ -2,6 +2,10 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // La pagina Costi si chiama Margini (Step 42): i collegamenti salvati portano alla nuova
+  async redirects() {
+    return [{ source: "/costi", destination: "/margini", permanent: true }];
+  },
   // cacheComponents e partialPrefetching disattivati: non ancora supportati da OpenNext su Cloudflare
   // e non necessari (la cassa mostra sempre dati in tempo reale da WooCommerce).
   turbopack: {

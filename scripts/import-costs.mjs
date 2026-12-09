@@ -47,6 +47,16 @@ const ITEM_NAMES = {
   palo_santo_stick: "Palo santo (stick)",
 };
 const UNITS = new Set(["g", "ml", "pz", "stick"]);
+// Categorie delle materie prime (Step 42): stessa tabella della migrazione 0025
+const ITEM_CATEGORIES = {
+  fragranza: "fragranza",
+  bicchiere_30cl: "packaging",
+  tubo_cartone_candela: "packaging",
+  bottiglia_spray_250ml: "packaging",
+  stoppino_e_adesivo: "accessori",
+};
+// Voce del JSON che nelle formule diventa la riga generica "fragranza scelta in produzione"
+const GENERIC_FRAGRANCE = "fragranza";
 
 const sql = (v) =>
   v === null || v === undefined
@@ -90,6 +100,7 @@ function toItem(code, v, isComponent) {
   return {
     code,
     name,
+    category: ITEM_CATEGORIES[code] ?? "altro",
     unit,
     packQty,
     packPrice,
@@ -149,8 +160,8 @@ const now = new Date().toISOString();
 const statements = [
   ...items.map(
     (i) =>
-      `INSERT INTO cost_items (code, name, unit, pack_qty, pack_price_cents, supplier, url, note, updated_at) ` +
-      `VALUES (${[i.code, i.name, i.unit, i.packQty, i.packPrice, i.supplier, i.url, i.note, now].map(sql).join(", ")}) ` +
+      `INSERT INTO cost_items (code, name, category, unit, pack_qty, pack_price_cents, supplier, url, note, updated_at) ` +
+      `VALUES (${[i.code, i.name, i.category, i.unit, i.packQty, i.packPrice, i.supplier, i.url, i.note, now].map(sql).join(", ")}) ` +
       `ON CONFLICT (code) DO NOTHING;`,
   ),
   ...products
@@ -158,11 +169,14 @@ const statements = [
     .flatMap((p) => [
       `INSERT INTO cost_products (code, name, description, sale_price_cents, sort, updated_at) ` +
         `VALUES (${[p.code, p.name, p.description, p.price, p.sort, now].map(sql).join(", ")});`,
-      ...p.lines.map(
-        (l) =>
-          `INSERT INTO cost_recipe_lines (product_id, item_id, qty) ` +
-          `SELECT p.id, i.id, ${sql(l.qty)} FROM cost_products p, cost_items i ` +
-          `WHERE p.code = ${sql(p.code)} AND i.code = ${sql(l.item)};`,
+      ...p.lines.map((l) =>
+        l.item === GENERIC_FRAGRANCE
+          ? `INSERT INTO cost_recipe_lines (product_id, category, qty) ` +
+            `SELECT p.id, 'fragranza', ${sql(l.qty)} FROM cost_products p ` +
+            `WHERE p.code = ${sql(p.code)};`
+          : `INSERT INTO cost_recipe_lines (product_id, item_id, qty) ` +
+            `SELECT p.id, i.id, ${sql(l.qty)} FROM cost_products p, cost_items i ` +
+            `WHERE p.code = ${sql(p.code)} AND i.code = ${sql(l.item)};`,
       ),
     ]),
 ];

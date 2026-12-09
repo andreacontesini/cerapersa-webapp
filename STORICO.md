@@ -748,6 +748,24 @@ Andrea ha i fogli Excel di ogni mercatino 2024–2026 (vendite per cliente, prod
 
 ---
 
+## Step 42 – Formule e ordini materie prime ✅
+
+Nuova pagina **Produzione** sotto Statistiche: materie prime con giacenza e link, formule, quanto si può produrre, registrazione della produzione e lista della spesa stampabile. Diventa la fonte dei dati da cui Margini (ex Costi, `/costi` rimanda lì) ricava i costi (medie per categoria). Design: [docs/superpowers/specs/2026-12-09-produzione-materie-prime-design.md](docs/superpowers/specs/2026-12-09-produzione-materie-prime-design.md).
+
+- [x] Design concordato con Andrea e spec scritta
+- [x] Spec rivista da Andrea
+- [x] Piano di implementazione
+- [x] Migrazione 0025, logica, repository, pagina, adeguamento di Costi (rinominata Margini), pagina stampabile
+- [x] Arrotondamento per eccesso, "Usato per altro", fragranza unica per candele e spray, palo santo a stick
+- [x] Pagina rifatta più semplice: Cosa posso produrre (schede con cosa blocca, "Ho prodotto…"), Da ordinare (griglia prodotti × fragranze, lista della spesa, PDF), Giacenze (campo che si salva da solo), Formule e Storico chiusi in fondo, guida finché le giacenze sono a zero
+- [x] Test, verifiche e screenshot a 390 e 1440 px, worker
+- [x] Categorie delle materie prime: Fragranze, Packaging, Accessori, Altro (scelta di Andrea)
+- [x] In produzione, con l'ok di Andrea: migrazione 0025 (le formule online erano già quelle giuste, nessuna importazione), commit e push
+
+**Fatto quando**: inserite una volta le giacenze, ogni produzione le scala da sola; la pagina mostra per ogni formula e fragranza i pezzi realizzabili con il collo di bottiglia; da un piano di produzione si ottiene una lista della spesa stampabile per fornitore in confezioni acquistabili; Margini ricava i costi da queste materie prime.
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

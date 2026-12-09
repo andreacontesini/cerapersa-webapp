@@ -6,7 +6,9 @@ import {
   maxDiscountPct,
   lineCostCents,
   parseCostItemInput,
-  parseCostProductInput,
+  categoryCost,
+  parseCostProductHead,
+  parseFormulaInput,
   parseCostSettingsInput,
   parsePercent,
   parseQty,
@@ -29,6 +31,8 @@ const item = (id: number, name: string, unit: CostItem["unit"], qty: number, cen
     supplier: null,
     url: null,
     note: null,
+    category: "altro" as const,
+    stock_qty: 0,
     updated_at: "2026-01-01T00:00:00Z",
     updated_by: null,
   }) satisfies CostItem;
@@ -94,9 +98,9 @@ describe("costi di produzione", () => {
   it("analisi del prodotto: prezzo consigliato, promozioni e stato", () => {
     const items = [item(1, "Cera", "g", 1000, 1000), item(2, "Vasetto", "pz", 4, 1200)];
     const recipe = [
-      { product_id: 7, item_id: 1, qty: 200 },
-      { product_id: 7, item_id: 2, qty: 1 },
-      { product_id: 8, item_id: 1, qty: 999 },
+      { product_id: 7, item_id: 1, category: null, qty: 200 },
+      { product_id: 7, item_id: 2, category: null, qty: 1 },
+      { product_id: 8, item_id: 1, category: null, qty: 999 },
     ];
     // costo 2 + 3 = 5 €; forfettario: tasse 10% del prezzo
     const ok = analyzeProduct(product(7, 2000), recipe, items, settings);
@@ -147,6 +151,7 @@ describe("costi di produzione", () => {
     expect(
       parseCostItemInput({
         name: " Legno ",
+        category: "altro",
         unit: "stick",
         packQty: "120",
         packPrice: "36,00",
@@ -158,6 +163,7 @@ describe("costi di produzione", () => {
       ok: true,
       value: {
         name: "Legno",
+        category: "altro",
         unit: "stick",
         packQty: 120,
         packPriceCents: 3600,
@@ -166,7 +172,8 @@ describe("costi di produzione", () => {
         note: null,
       },
     });
-    const base = { name: "X", unit: "g", packQty: "1", packPrice: "1" };
+    const base = { name: "X", category: "altro", unit: "g", packQty: "1", packPrice: "1" };
+    expect(parseCostItemInput({ ...base, category: "boh" }).ok).toBe(false);
     expect(parseCostItemInput({ ...base, name: "" }).ok).toBe(false);
     expect(parseCostItemInput({ ...base, unit: "kg" }).ok).toBe(false);
     expect(parseCostItemInput({ ...base, packQty: "0" }).ok).toBe(false);
@@ -174,14 +181,23 @@ describe("costi di produzione", () => {
     expect(parseCostItemInput({ ...base, url: "esempio.it" }).ok).toBe(false);
   });
 
-  it("valida prezzo e ricetta del prodotto", () => {
-    const head = { name: " Candela mini ", description: "" };
+  it("valida nome, descrizione e prezzo del prodotto", () => {
+    expect(parseCostProductHead({ name: " Candela ", description: "", price: "24,00" })).toEqual({
+      ok: true,
+      value: { name: "Candela", description: null, salePriceCents: 2400 },
+    });
+    expect(parseCostProductHead({ name: " ", description: "", price: "5" }).ok).toBe(false);
+    expect(parseCostProductHead({ name: "C", description: "", price: "0" }).ok).toBe(false);
+  });
+
+  it("valida la formula: righe su voce o categoria, vuote ignorate, doppioni rifiutati", () => {
     expect(
-      parseCostProductInput({
-        ...head,
-        price: "18",
+      parseFormulaInput({
+        name: " Candela mini ",
+        description: "",
         lines: [
-          { itemId: 1, qty: "150,5" },
+          { itemId: "1", qty: "150,5" },
+          { category: "fragranza", qty: "18,5" },
           { itemId: 2, qty: "" }, // tolta
         ],
       }),
@@ -190,26 +206,31 @@ describe("costi di produzione", () => {
       value: {
         name: "Candela mini",
         description: null,
-        salePriceCents: 1800,
-        lines: [{ itemId: 1, qty: 150.5 }],
+        lines: [
+          { itemId: 1, category: null, qty: 150.5 },
+          { itemId: null, category: "fragranza", qty: 18.5 },
+        ],
       },
     });
-    const line = [{ itemId: 1, qty: "1" }];
-    expect(parseCostProductInput({ ...head, name: " ", price: "5", lines: line }).ok).toBe(false);
-    expect(parseCostProductInput({ ...head, price: "0", lines: line }).ok).toBe(false);
-    expect(parseCostProductInput({ ...head, price: "5", lines: [{ itemId: 1, qty: "" }] }).ok).toBe(
-      false,
-    );
     expect(
-      parseCostProductInput({
-        ...head,
-        price: "5",
+      parseFormulaInput({
+        name: "C",
+        description: "",
         lines: [
-          { itemId: 1, qty: "1" },
-          { itemId: 1, qty: "2" },
+          { category: "fragranza", qty: "1" },
+          { category: "fragranza", qty: "2" },
         ],
-      }).ok,
-    ).toBe(false);
+      }),
+    ).toEqual({ ok: false, error: "La stessa voce compare due volte nella formula." });
+    expect(
+      parseFormulaInput({ name: "C", description: "", lines: [{ category: "altro", qty: "1" }] }),
+    ).toEqual({ ok: false, error: "Riga generica non valida." });
+    expect(
+      parseFormulaInput({ name: "C", description: "", lines: [{ itemId: 1, qty: "" }] }),
+    ).toEqual({
+      ok: false,
+      error: "La formula deve avere almeno una riga.",
+    });
   });
 
   it("valida le impostazioni", () => {
@@ -238,5 +259,64 @@ describe("costi di produzione", () => {
     expect(parseCostSettingsInput({ ...base, ...margins, targetMargin: "99" }).ok).toBe(false);
     expect(parseCostSettingsInput({ ...base, ...margins, promoMargin: "80" }).ok).toBe(false);
     expect(parseCostSettingsInput({ ...base, ...margins, regime: "ordinario" }).ok).toBe(false);
+  });
+});
+
+describe("righe di categoria (media)", () => {
+  const frag = (id: number, unit: "g" | "ml", packQty: number, price: number) => ({
+    ...item(id, `Fragranza ${id}`, unit, packQty, price),
+    category: "fragranza" as const,
+  });
+
+  it("media del costo per unità delle voci della categoria", () => {
+    const items = [
+      frag(1, "g", 100, 600),
+      frag(2, "g", 500, 2000),
+      item(3, "Cera", "g", 1000, 1000),
+    ];
+    expect(categoryCost(items, "fragranza")).toEqual({
+      ok: true,
+      unit: "g",
+      unitCostCents: 5, // (6 + 4) / 2
+      count: 2,
+    });
+  });
+
+  it("categoria vuota o con unità diverse: costo non calcolato", () => {
+    expect(categoryCost([], "fragranza")).toEqual({ ok: false, reason: "empty", unit: "g" });
+    expect(categoryCost([frag(1, "g", 100, 600), frag(2, "ml", 100, 600)], "fragranza")).toEqual({
+      ok: false,
+      reason: "mixed-units",
+      unit: "g",
+    });
+  });
+
+  it("l'analisi usa la media per la riga fragranza", () => {
+    const items = [
+      frag(1, "g", 100, 600),
+      frag(2, "g", 500, 2000),
+      item(3, "Vasetto", "pz", 1, 100),
+    ];
+    const recipe = [
+      { product_id: 7, item_id: null, category: "fragranza" as const, qty: 18 },
+      { product_id: 7, item_id: 3, category: null, qty: 1 },
+    ];
+    const a = analyzeProduct(product(7, 2000), recipe, items, settings);
+    expect(a.costCents).toBe(90 + 100);
+    expect(a.lines.find((l) => l.category === "fragranza")).toMatchObject({
+      key: "c:fragranza",
+      itemId: null,
+      name: "Fragranze (media di 2)",
+      unit: "g",
+      costCents: 90,
+      warning: null,
+    });
+  });
+
+  it("categoria vuota nell'analisi: avviso e costo zero", () => {
+    const recipe = [{ product_id: 7, item_id: null, category: "fragranza" as const, qty: 18 }];
+    const a = analyzeProduct(product(7, 2000), recipe, [], settings);
+    expect(a.lines[0]).toMatchObject({ costCents: 0, name: "Fragranze" });
+    expect(a.lines[0].warning).toMatch(/Nessuna voce/);
   });
 });
