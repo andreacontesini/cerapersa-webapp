@@ -69,6 +69,10 @@ export interface StatsYear {
   net: number;
   /** Mercatini dell'anno: in cassa più quelli d'archivio */
   eventsCount: number;
+  /** Lordo dei soli mercatini (in cassa e voci d'archivio con mercatini): base della media */
+  marketsGross: number;
+  /** Variazione del lordo sull'anno prima (0,12 = +12%); null senza l'anno prima */
+  change: number | null;
   /** Dal più recente */
   events: StatsEvent[];
   /** Vendite dirette, archivio, poi negozio online */
@@ -76,20 +80,6 @@ export interface StatsYear {
 }
 
 export interface Stats {
-  overall: {
-    gross: number;
-    net: number;
-    /** Mercatini in tutto: in cassa più quelli d'archivio */
-    eventsCount: number;
-    /** Mercatini registrati in cassa */
-    appEventsCount: number;
-    /** Lordo d'archivio compreso nel totale */
-    archiveGross: number;
-    /** Lordo del negozio online compreso nel totale */
-    onlineGross: number;
-    /** Lordo delle vendite dirette compreso nel totale */
-    directGross: number;
-  };
   /** Dal più recente */
   years: StatsYear[];
 }
@@ -111,7 +101,16 @@ export function buildStats(
   const yearEntry = (year: number) => {
     let y = years.get(year);
     if (!y) {
-      y = { year, gross: 0, net: 0, eventsCount: 0, events: [], extras: [] };
+      y = {
+        year,
+        gross: 0,
+        net: 0,
+        eventsCount: 0,
+        marketsGross: 0,
+        change: null,
+        events: [],
+        extras: [],
+      };
       years.set(year, y);
     }
     return y;
@@ -133,6 +132,7 @@ export function buildStats(
       net,
     });
     y.gross += t.income;
+    y.marketsGross += t.income;
     y.net += net;
     y.eventsCount += 1;
   }
@@ -161,6 +161,8 @@ export function buildStats(
       note: a.note,
     });
     y.gross += a.gross_cents;
+    // Conti vendita e voci senza mercatini restano fuori dalla media per mercatino
+    if (a.events_count) y.marketsGross += a.gross_cents;
     y.eventsCount += a.events_count ?? 0;
   }
   for (const o of online) {
@@ -180,21 +182,11 @@ export function buildStats(
 
   const list = [...years.values()].sort((a, b) => b.year - a.year);
   for (const y of list) y.events.sort((a, b) => b.date.localeCompare(a.date));
-  const sumExtras = (kind: StatsExtra["kind"]) =>
-    list.reduce(
-      (s, y) => s + y.extras.filter((x) => x.kind === kind).reduce((t, x) => t + x.gross, 0),
-      0,
-    );
+  for (const y of list) {
+    const prev = years.get(y.year - 1);
+    y.change = prev && prev.gross > 0 ? y.gross / prev.gross - 1 : null;
+  }
   return {
-    overall: {
-      gross: list.reduce((s, y) => s + y.gross, 0),
-      net: list.reduce((s, y) => s + y.net, 0),
-      eventsCount: list.reduce((s, y) => s + y.eventsCount, 0),
-      appEventsCount: list.reduce((s, y) => s + y.events.length, 0),
-      archiveGross: sumExtras("archive"),
-      onlineGross: sumExtras("online"),
-      directGross: sumExtras("direct"),
-    },
     years: list,
   };
 }

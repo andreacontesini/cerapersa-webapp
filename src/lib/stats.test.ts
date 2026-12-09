@@ -24,7 +24,7 @@ const entry = (year: number, label: string, gross_cents: number, events_count: n
 });
 
 describe("statistiche", () => {
-  it("totali per anno e complessivi, eventi dal più recente, quelli in programma esclusi", () => {
+  it("totali per anno e variazione sull'anno prima, eventi dal più recente, quelli in programma esclusi", () => {
     const stats = buildStats(
       [
         ev("a", "2025-11-10"),
@@ -49,15 +49,10 @@ describe("statistiche", () => {
       ["c", true],
       ["b", false],
     ]);
-    expect(stats.overall).toEqual({
-      gross: 92000,
-      net: 49000,
-      eventsCount: 4,
-      appEventsCount: 4,
-      archiveGross: 0,
-      onlineGross: 0,
-      directGross: 0,
-    });
+    expect(stats.years.map((y) => [y.marketsGross, y.change])).toEqual([
+      [42000, expect.closeTo(-0.16)],
+      [50000, null],
+    ]);
   });
 
   it("archivio (più voci per anno) e negozio online: solo nel lordo, mercatini contati dove indicati", () => {
@@ -85,15 +80,9 @@ describe("statistiche", () => {
       ["archive", "Conto vendita", 20000, null],
       ["online", "Negozio online", 40000, 9],
     ]);
-    expect(stats.overall).toEqual({
-      gross: 370000,
-      net: 8000,
-      eventsCount: 10,
-      appEventsCount: 1,
-      archiveGross: 290000,
-      onlineGross: 70000,
-      directGross: 0,
-    });
+    // Il conto vendita (senza mercatini) resta fuori dalla base della media per mercatino
+    expect(stats.years.map((y) => y.marketsGross)).toEqual([130000, 150000]);
+    expect(stats.years[0].change).toBeCloseTo(160000 / 210000 - 1);
   });
 
   it("la migrazione porta l'archivio annuale nelle voci, dal più recente", async () => {
@@ -149,6 +138,8 @@ describe("statistiche", () => {
 
     const stats = buildStats(events, totals, [], [], direct);
     expect(stats.years[0].gross).toBe(6900);
+    // Le vendite dirette non entrano nella media per mercatino
+    expect(stats.years[0].marketsGross).toBe(3000);
     expect(stats.years[0].eventsCount).toBe(1);
     expect(stats.years[0].extras).toEqual([
       {
@@ -161,6 +152,5 @@ describe("statistiche", () => {
         note: null,
       },
     ]);
-    expect(stats.overall.directGross).toBe(3900);
   });
 });

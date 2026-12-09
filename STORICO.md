@@ -713,6 +713,23 @@ Vendite fuori da mercatini e sito (amici, consegne a mano): si fanno in cassa **
 
 ---
 
+## Step 40 – Statistiche più chiare ✅
+
+Richiesta di Andrea: il totale di tutti gli anni non serve, né il netto complessivo; meglio i totali per anno, senza metterli in evidenza; grafici più curati.
+
+- [x] Tolte le schede "Lordo complessivo" e "Netto complessivo (spese escluse)" (e `overall` dalle statistiche): la pagina parte dai grafici e dagli anni
+- [x] Sotto ogni anno una riga piccola: **media per mercatino** (lordo dei soli mercatini, in cassa e voci d'archivio con mercatini, diviso i mercatini; conti vendita, vendite dirette e online esclusi) e **variazione sull'anno prima** ("finora" per l'anno in corso)
+- [x] Grafico "Lordo per anno": colonne di 24 px con l'estremità arrotondata, 2 px di bianco fra i pezzi, griglia a linea continua sottile, tacche "tonde" con il punto delle migliaia (compatte da 10.000 € in su); nel riquadro al passaggio la quota di ogni fonte in percentuale
+- [x] "Mercatini per anno" diventa **"Media per mercatino"** (un solo asse, niente doppia scala): colonne della media, numero di mercatini sotto l'anno, dettagli nel riquadro
+- [x] Colori delle fonti invariati: quelli della palette del marchio sono troppo spenti e non passano il validatore (croma); i quattro attuali sì
+- [x] Intestazione dell'anno su telefono sempre su più righe (prima andava a capo in modo diverso da un anno all'altro)
+- [x] Test: media per mercatino (conto vendita e vendite dirette esclusi) e variazione sull'anno prima
+- [x] Verificato con screenshot a 390 e 1440 px
+- [x] Worker: 1,87 MiB su 3 MiB
+- [x] Commit e push
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

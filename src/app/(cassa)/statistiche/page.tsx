@@ -24,11 +24,15 @@ import { StatsCharts, type ChartYear } from "./stats-charts";
 export const metadata: Metadata = { title: "Statistiche" };
 
 const euro = (cents: number) => formatEuro(cents).replace("-", "−");
+const euroWhole = (cents: number) =>
+  new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0, useGrouping: "always" }).format(
+    Math.round(cents / 100),
+  ) + " €";
 const markets = (n: number) => `${n} ${n === 1 ? "mercatino" : "mercatini"}`;
 
 /**
- * Dati di tutti i mercatini e del negozio online: totale complessivo, grafici, totali per anno
- * con mercatini in cassa, archivio e negozio online.
+ * Dati di tutti i mercatini e del negozio online: grafici e, per ogni anno, totali, media per
+ * mercatino e confronto con l'anno prima, con mercatini in cassa, archivio e negozio online.
  */
 export default async function StatistichePage() {
   await connection();
@@ -48,8 +52,7 @@ export default async function StatistichePage() {
     .flat()
     .filter(({ sale }) => sale.pay_later === 1 && sale.paid_at === null);
   const awaitingCents = awaiting.reduce((sum, { sale }) => sum + sale.total_cents, 0);
-  const { overall } = stats;
-  const archiveMarkets = overall.eventsCount - overall.appEventsCount;
+  const currentYear = Number(isoDateInRome(new Date()).slice(0, 4));
   const updatedText =
     online.fetchedAt !== null
       ? `${formatEventDateShort(new Date(online.fetchedAt).toISOString().slice(0, 10))} alle ${formatTime(new Date(online.fetchedAt))}`
@@ -65,6 +68,7 @@ export default async function StatistichePage() {
       archivio: sum("archive"),
       online: sum("online"),
       markets: y.eventsCount,
+      marketsGross: y.marketsGross,
     };
   });
 
@@ -106,55 +110,12 @@ export default async function StatistichePage() {
       ) : null}
 
       <div className="grid gap-6 md:gap-8 lg:grid-cols-[minmax(0,48rem)_minmax(20rem,1fr)] lg:items-start">
-        <section aria-label="Totale complessivo" className="grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5 rounded-lg border border-linea bg-card p-4">
-            <span className="text-sm text-muted-foreground">Lordo complessivo</span>
-            <span className="text-2xl font-semibold tabular-nums">{euro(overall.gross)}</span>
-            <span className="text-xs text-muted-foreground">
-              {markets(overall.eventsCount)}
-              {archiveMarkets > 0
-                ? ` (${overall.appEventsCount} in cassa, ${archiveMarkets} d'archivio)`
-                : ""}
-              {overall.directGross > 0 ? ` · dirette ${euro(overall.directGross)}` : ""}
-              {overall.onlineGross > 0 ? ` · online ${euro(overall.onlineGross)}` : ""}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1.5 rounded-lg border border-linea bg-card p-4">
-            <span className="text-sm text-muted-foreground">Netto complessivo (spese escluse)</span>
-            {overall.appEventsCount > 0 ? (
-              <>
-                <span
-                  className={cn(
-                    "text-2xl font-semibold tabular-nums",
-                    overall.net < 0 && "text-mattone",
-                  )}
-                >
-                  {euro(overall.net)}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Solo mercatini in cassa: archivio e negozio online non hanno le spese
-                </span>
-              </>
-            ) : (
-              <>
-                <span className="text-2xl font-semibold text-muted-foreground">—</span>
-                <span className="text-xs text-muted-foreground">
-                  Comparirà con il primo mercatino registrato in cassa
-                </span>
-              </>
-            )}
-          </div>
-        </section>
-
         {/* Dal Mac in su: tutta la colonna destra, ferma mentre si scorrono gli anni */}
-        <aside
-          aria-label="Grafici"
-          className="lg:sticky lg:top-16 lg:col-start-2 lg:row-span-2 lg:row-start-1"
-        >
+        <aside aria-label="Grafici" className="lg:sticky lg:top-16 lg:col-start-2 lg:row-start-1">
           <StatsCharts years={chartYears} />
         </aside>
 
-        <div className="flex flex-col gap-6 md:gap-8 lg:col-start-1">
+        <div className="flex flex-col gap-6 md:gap-8 lg:col-start-1 lg:row-start-1">
           <OnlineRefresh needsRefresh={online.needsRefresh} updatedText={updatedText} />
           {stats.years.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -165,6 +126,7 @@ export default async function StatistichePage() {
               <YearSection
                 key={y.year}
                 y={y}
+                current={y.year === currentYear}
                 orders={online.orders[y.year] ?? []}
                 directSales={(directSales[y.year] ?? []).map(toDirectSaleView)}
               />
@@ -228,25 +190,52 @@ const toDirectSaleView = ({ sale, lines }: SaleWithLines): DirectSaleView => ({
   lines: lines.map(lineText),
 });
 
+/** "+12%" o "−8%", arrotondato all'unità. */
+function percent(change: number): string {
+  const p = Math.round(change * 100);
+  return p === 0 ? "pari" : `${p > 0 ? "+" : "−"}${Math.abs(p)}%`;
+}
+
+/** Riga sotto l'anno: media per mercatino e variazione sull'anno prima. */
+function yearSummary(y: StatsYear, current: boolean): string | null {
+  const parts: string[] = [];
+  if (y.eventsCount > 0 && y.marketsGross > 0) {
+    // In euro interi: è una stima, i centesimi non aggiungono nulla
+    parts.push(`media ${euroWhole(y.marketsGross / y.eventsCount)} a mercatino`);
+  }
+  if (y.change !== null) {
+    const p = percent(y.change);
+    const vs = p === "pari" ? `pari al ${y.year - 1}` : `${p} sul ${y.year - 1}`;
+    parts.push(current ? `finora ${vs}` : vs);
+  }
+  return parts.length ? parts.join(" · ") : null;
+}
+
 function YearSection({
   y,
+  current,
   orders,
   directSales,
 }: {
   y: StatsYear;
+  current: boolean;
   orders: OnlineOrder[];
   directSales: DirectSaleView[];
 }) {
   const hasExtras = y.extras.length > 0;
+  const summary = yearSummary(y, current);
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h2 className="text-lg font-semibold">
-          {y.year}
-          <span className="ml-2 text-sm font-normal text-muted-foreground">
-            {markets(y.eventsCount)}
-          </span>
-        </h2>
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-lg font-semibold">
+            {y.year}
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              {markets(y.eventsCount)}
+            </span>
+          </h2>
+          {summary ? <p className="text-xs text-muted-foreground tabular-nums">{summary}</p> : null}
+        </div>
         <p className="flex gap-4 text-sm tabular-nums">
           <span>
             <span className="text-muted-foreground">Lordo </span>
