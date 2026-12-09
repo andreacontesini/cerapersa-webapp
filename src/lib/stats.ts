@@ -1,14 +1,15 @@
 import type { D1Database } from "./db/d1";
 import type { EventRow, EventTotals } from "./events-repo";
+import type { ArchiveMarketRow } from "./product-stats";
 
 /**
- * Statistiche: totale complessivo e totali per anno, con i mercatini registrati in cassa,
- * le voci d'archivio (mercatini di prima dell'app, conti vendita, ...) e il negozio online.
- * Mercatini in cassa: lordo = vendite valide dopo gli sconti (annullate escluse),
- * netto = lordo − spese, come nel riepilogo evento. Archivio e negozio online hanno solo il
- * lordo: il netto comprende solo i mercatini in cassa.
- * L'archivio si inserisce direttamente su D1 (tabella archive_entries): nella pagina non c'è
- * un modulo.
+ * Statistiche: totali per anno, con i mercatini registrati in cassa, i mercatini d'archivio
+ * (prima dell'app, uno per uno), le altre voci d'archivio (conti vendita, ...) e il negozio
+ * online. Mercatini in cassa: lordo = vendite valide dopo gli sconti (annullate escluse),
+ * netto = lordo − spese, come nel riepilogo evento. Mercatini d'archivio: netto solo con le
+ * spese annotate. Altre voci e negozio online hanno solo il lordo.
+ * L'archivio si inserisce direttamente su D1 (tabelle archive_markets e archive_entries):
+ * nella pagina non c'è un modulo.
  */
 
 export interface ArchiveEntryRow {
@@ -61,12 +62,24 @@ export interface StatsExtra {
   note: string | null;
 }
 
+/** Mercatino prima dell'app (Step 41): solo l'anno, spese solo se annotate. */
+export interface StatsArchiveMarket {
+  id: number;
+  name: string;
+  gross: number;
+  spent: number | null;
+  /** null senza spese annotate */
+  net: number | null;
+}
+
 export interface StatsYear {
   year: number;
   /** Tutto: mercatini in cassa, archivio e negozio online */
   gross: number;
-  /** Solo mercatini in cassa */
+  /** Mercatini in cassa e mercatini d'archivio con le spese annotate */
   net: number;
+  /** Almeno un mercatino con il netto noto */
+  hasNet: boolean;
   /** Mercatini dell'anno: in cassa più quelli d'archivio */
   eventsCount: number;
   /** Lordo dei soli mercatini (in cassa e voci d'archivio con mercatini): base della media */
@@ -75,6 +88,8 @@ export interface StatsYear {
   change: number | null;
   /** Dal più recente */
   events: StatsEvent[];
+  /** Mercatini d'archivio, per nome */
+  archiveMarkets: StatsArchiveMarket[];
   /** Vendite dirette, archivio, poi negozio online */
   extras: StatsExtra[];
 }
@@ -96,6 +111,10 @@ export function buildStats(
   >[],
   online: readonly OnlineYear[] = [],
   direct: readonly DirectYear[] = [],
+  archiveMarkets: readonly Pick<
+    ArchiveMarketRow,
+    "id" | "year" | "name" | "gross_cents" | "spent_cents"
+  >[] = [],
 ): Stats {
   const years = new Map<number, StatsYear>();
   const yearEntry = (year: number) => {
@@ -105,10 +124,12 @@ export function buildStats(
         year,
         gross: 0,
         net: 0,
+        hasNet: false,
         eventsCount: 0,
         marketsGross: 0,
         change: null,
         events: [],
+        archiveMarkets: [],
         extras: [],
       };
       years.set(year, y);
@@ -134,7 +155,26 @@ export function buildStats(
     y.gross += t.income;
     y.marketsGross += t.income;
     y.net += net;
+    y.hasNet = true;
     y.eventsCount += 1;
+  }
+  for (const m of archiveMarkets) {
+    const y = yearEntry(m.year);
+    const net = m.spent_cents === null ? null : m.gross_cents - m.spent_cents;
+    y.archiveMarkets.push({
+      id: m.id,
+      name: m.name,
+      gross: m.gross_cents,
+      spent: m.spent_cents,
+      net,
+    });
+    y.gross += m.gross_cents;
+    y.marketsGross += m.gross_cents;
+    y.eventsCount += 1;
+    if (net !== null) {
+      y.net += net;
+      y.hasNet = true;
+    }
   }
   for (const d of direct) {
     if (d.salesCount === 0) continue;
@@ -181,7 +221,10 @@ export function buildStats(
   }
 
   const list = [...years.values()].sort((a, b) => b.year - a.year);
-  for (const y of list) y.events.sort((a, b) => b.date.localeCompare(a.date));
+  for (const y of list) {
+    y.events.sort((a, b) => b.date.localeCompare(a.date));
+    y.archiveMarkets.sort((a, b) => a.name.localeCompare(b.name, "it"));
+  }
   for (const y of list) {
     const prev = years.get(y.year - 1);
     y.change = prev && prev.gross > 0 ? y.gross / prev.gross - 1 : null;

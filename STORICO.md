@@ -728,6 +728,24 @@ Richiesta di Andrea: il totale di tutti gli anni non serve, né il netto comples
 - [x] Worker: 1,87 MiB su 3 MiB
 - [x] Commit e push
 
+## Step 41 – Mercatini d'archivio dettagliati, prodotti e categorie ✅
+
+Andrea ha i fogli Excel di ogni mercatino 2024–2026 (vendite per cliente, prodotti scritti a mano, spese solo dal 2026): al posto della riga unica "Mercatini prima dell'app" ogni mercatino d'archivio diventa una riga, con i pezzi venduti per prodotto. I file restano fuori dal repository.
+
+- [x] D1 (migrazione 0024): `archive_markets` (anno, nome, lordo, spese facoltative) e `archive_market_items` (prodotto, categoria, pezzi); in `archive_entries` restano solo le voci senza mercatini (es. conto vendita)
+- [x] Importazione una tantum fuori dal repository: subtotali saltati, quantità dalle note, nomi ricondotti a quelli attuali (rinomine confermate dagli id dei prodotti negli ordini WooCommerce), pezzi senza nome esclusi
+- [x] Decorazioni (palline, sfere) escluse da pezzi e totali; Factory Market 2024 senza file: 250 € di lordo, nessun prodotto
+- [x] Solo l'anno per i mercatini d'archivio (nessuna data)
+- [x] Categorie: Candele, Spray, Altro (Palo Santo 3pz in Altro); in cassa e online dalla categoria WooCommerce; per i prodotti eliminati dal nome (African Tonka, Amber Bloom, Caramel Coffee: candele)
+- [x] Ordini online: si salvano anche i prodotti (`items`), riletti alla prima apertura
+- [x] Statistiche: mercatini d'archivio elencati nell'anno; netto dell'anno anche con le spese dei mercatini d'archivio
+- [x] Grafici in una fila (lordo per anno, media per mercatino, vendite per categoria), più alti, colonne di 40 px, colori terrosi validati; tabella "Prodotti venduti" con tutti i prodotti, filtri anno (di partenza quello in corso) e categoria (di partenza Candele), ordinamento
+- [x] Test, screenshot a 390 e 1440 px, worker
+- [x] In produzione, con l'ok di Andrea: migrazione 0024, commit e push, importazione dei mercatini
+- [x] Commit e push
+
+**Fatto quando**: le Statistiche mostrano i mercatini d'archivio uno per uno, i grafici e la tabella dei prodotti, con i dati importati in produzione.
+
 ---
 
 ## Controlli trasversali (in ogni step) 🆕

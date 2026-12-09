@@ -4,8 +4,17 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/lib/db/server";
 import { backfillEventsFromSales, listEvents, totalsByEvent } from "@/lib/events-repo";
+import { getCatalog } from "@/lib/catalog-cache";
 import { formatEuro } from "@/lib/money";
 import { getOnlineStats, orderNetCents, type OnlineOrder } from "@/lib/online-stats";
+import {
+  appProductSales,
+  archiveProductSales,
+  categoryGuess,
+  listArchiveMarkets,
+  mergeProductSales,
+  onlineProductSales,
+} from "@/lib/product-stats";
 import { listDirectSalesByYear, type SaleWithLines } from "@/lib/sales-repo";
 import {
   buildStats,
@@ -19,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { DirectSalesRow, type DirectSaleView } from "./direct-sales-row";
 import { OnlineOrdersRow, type OrderView } from "./online-orders-row";
 import { OnlineRefresh } from "./online-refresh";
+import { ProductsTable } from "./products-table";
 import { StatsCharts, type ChartYear } from "./stats-charts";
 
 export const metadata: Metadata = { title: "Statistiche" };
@@ -38,15 +48,35 @@ export default async function StatistichePage() {
   await connection();
   const db = getDb();
   await backfillEventsFromSales(db);
-  const [events, totals, archive, online, direct, directSales] = await Promise.all([
+  const [
+    events,
+    totals,
+    archive,
+    online,
+    direct,
+    directSales,
+    archiveMarkets,
+    archiveProducts,
+    catalog,
+  ] = await Promise.all([
     listEvents(db),
     totalsByEvent(db),
     listArchive(db),
     getOnlineStats(db),
     directSalesByYear(db),
     listDirectSalesByYear(db),
+    listArchiveMarkets(db),
+    archiveProductSales(db),
+    getCatalog(),
   ]);
-  const stats = buildStats(events, totals, archive, online.years, direct);
+  const stats = buildStats(events, totals, archive, online.years, direct, archiveMarkets);
+  // Prodotti non più nel catalogo: categoria dal nome, come nell'archivio
+  const guess = categoryGuess(archiveProducts);
+  const productSales = mergeProductSales(
+    archiveProducts,
+    await appProductSales(db, catalog.products, guess),
+    onlineProductSales(online.orders, catalog.products, guess),
+  );
   // Vendite dirette consegnate ma non ancora pagate (di tutti gli anni)
   const awaiting = Object.values(directSales)
     .flat()
@@ -63,7 +93,9 @@ export default async function StatistichePage() {
       y.extras.filter((x) => x.kind === kind).reduce((s, x) => s + x.gross, 0);
     return {
       year: y.year,
-      cassa: y.events.reduce((s, e) => s + e.gross, 0),
+      mercatini:
+        y.events.reduce((s, e) => s + e.gross, 0) +
+        y.archiveMarkets.reduce((s, m) => s + m.gross, 0),
       diretta: sum("direct"),
       archivio: sum("archive"),
       online: sum("online"),
@@ -76,7 +108,7 @@ export default async function StatistichePage() {
     <Page>
       <PageHeader
         title="Statistiche"
-        description="Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni settimana. Netto: lordo meno le spese, solo per i mercatini in cassa."
+        description="Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni settimana. Netto: lordo meno le spese, solo per i mercatini con le spese annotate (in cassa e d'archivio dal 2026). Mercatini d'archivio: dai fogli delle vendite, decorazioni escluse."
       />
 
       {awaiting.length > 0 ? (
@@ -109,13 +141,13 @@ export default async function StatistichePage() {
         </section>
       ) : null}
 
-      <div className="grid gap-6 md:gap-8 lg:grid-cols-[minmax(0,48rem)_minmax(20rem,1fr)] lg:items-start">
-        {/* Dal Mac in su: tutta la colonna destra, ferma mentre si scorrono gli anni */}
-        <aside aria-label="Grafici" className="lg:sticky lg:top-16 lg:col-start-2 lg:row-start-1">
-          <StatsCharts years={chartYears} />
-        </aside>
+      <section aria-label="Grafici">
+        <StatsCharts years={chartYears} products={productSales} />
+      </section>
 
-        <div className="flex flex-col gap-6 md:gap-8 lg:col-start-1 lg:row-start-1">
+      {/* Dal Mac in su: anni a sinistra, prodotti a destra */}
+      <div className="grid gap-6 md:gap-8 xl:grid-cols-2 xl:items-start">
+        <div className="flex flex-col gap-6 md:gap-8">
           <OnlineRefresh needsRefresh={online.needsRefresh} updatedText={updatedText} />
           {stats.years.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -133,6 +165,9 @@ export default async function StatistichePage() {
             ))
           )}
         </div>
+        {productSales.length > 0 ? (
+          <ProductsTable products={productSales} currentYear={currentYear} />
+        ) : null}
       </div>
     </Page>
   );
@@ -222,7 +257,9 @@ function YearSection({
   orders: OnlineOrder[];
   directSales: DirectSaleView[];
 }) {
-  const hasExtras = y.extras.length > 0;
+  // Netto parziale: alcune righe hanno solo il lordo
+  const partialNet =
+    y.hasNet && (y.extras.length > 0 || y.archiveMarkets.some((m) => m.net === null));
   const summary = yearSummary(y, current);
   return (
     <section className="flex flex-col gap-3">
@@ -243,15 +280,15 @@ function YearSection({
           </span>
           <span>
             <span className="text-muted-foreground">Netto </span>
-            {y.events.length > 0 ? (
+            {y.hasNet ? (
               <>
                 <span className={cn("font-semibold", y.net < 0 && "text-mattone")}>
                   {euro(y.net)}
                 </span>
-                {hasExtras ? <span className="text-muted-foreground">*</span> : null}
+                {partialNet ? <span className="text-muted-foreground">*</span> : null}
               </>
             ) : (
-              // Nessun mercatino in cassa: il netto non è noto
+              // Nessun mercatino con le spese: il netto non è noto
               <span className="text-muted-foreground">—</span>
             )}
           </span>
@@ -261,13 +298,13 @@ function YearSection({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-linea text-left text-xs text-muted-foreground">
-              <th scope="col" className="py-2.5 pl-4 font-normal">
+              <th scope="col" className="py-3 pl-4 font-normal">
                 Voce
               </th>
-              <th scope="col" className="w-24 py-2.5 text-right font-normal sm:w-28">
+              <th scope="col" className="w-24 py-3 text-right font-normal sm:w-28">
                 Lordo
               </th>
-              <th scope="col" className="w-24 py-2.5 pr-4 text-right font-normal sm:w-28">
+              <th scope="col" className="w-24 py-3 pr-4 text-right font-normal sm:w-28">
                 Netto
               </th>
             </tr>
@@ -298,6 +335,30 @@ function YearSection({
                 >
                   {euro(e.net)}
                 </td>
+              </tr>
+            ))}
+            {y.archiveMarkets.map((m) => (
+              <tr key={`archivio-${m.id}`}>
+                <td className="py-2.5 pl-4">
+                  <span className="font-medium">{m.name}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    d&apos;archivio
+                    {m.spent !== null ? ` · spese ${euro(m.spent)}` : ""}
+                  </span>
+                </td>
+                <td className="py-2.5 text-right tabular-nums">{euro(m.gross)}</td>
+                {m.net !== null ? (
+                  <td
+                    className={cn(
+                      "py-2.5 pr-4 text-right tabular-nums",
+                      m.net < 0 && "text-mattone",
+                    )}
+                  >
+                    {euro(m.net)}
+                  </td>
+                ) : (
+                  <td className="py-2.5 pr-4 text-right text-muted-foreground">—</td>
+                )}
               </tr>
             ))}
             {y.extras.map((x, i) => {
@@ -340,9 +401,10 @@ function YearSection({
           </tbody>
         </table>
       </div>
-      {hasExtras && y.events.length > 0 ? (
+      {partialNet ? (
         <p className="text-xs text-muted-foreground">
-          * Il netto comprende solo i mercatini in cassa: per le altre voci c&apos;è solo il lordo.
+          * Il netto comprende solo i mercatini con le spese: per le altre voci c&apos;è solo il
+          lordo.
         </p>
       ) : null}
     </section>

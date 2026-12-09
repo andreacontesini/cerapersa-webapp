@@ -25,6 +25,7 @@ const ORDER_FIELDS = [
   "payment_method_title",
   "billing.first_name",
   "billing.last_name",
+  "line_items",
 ].join(",");
 
 /** Ordine come arriva da WooCommerce (solo i campi chiesti). */
@@ -40,6 +41,14 @@ export interface WooOrderSummary {
   refunds?: { total: string }[];
   payment_method_title?: string;
   billing?: { first_name?: string; last_name?: string };
+  line_items?: { product_id?: number; name?: string; quantity?: number }[];
+}
+
+/** Prodotto di un ordine online (per i pezzi venduti delle Statistiche). */
+export interface OnlineOrderItem {
+  productId: number;
+  name: string;
+  qty: number;
 }
 
 export interface OnlineOrder {
@@ -59,6 +68,8 @@ export interface OnlineOrder {
   /** Come l'ha chiamato il negozio ("PayPal", "Carta di credito", ...) */
   paymentMethod: string | null;
   customer: string | null;
+  /** Prodotti dell'ordine (vuoto per le copie salvate prima dello Step 41) */
+  items: OnlineOrderItem[];
 }
 
 const cents = (v: string | undefined) => priceToCents(String(v ?? "0")) ?? 0;
@@ -80,7 +91,24 @@ export function parseOrder(o: WooOrderSummary): OnlineOrder {
     discountCents: Math.abs(cents(o.discount_total)),
     paymentMethod: o.payment_method_title?.trim() || null,
     customer: name || null,
+    items: (o.line_items ?? [])
+      .filter((l) => (l.quantity ?? 0) > 0)
+      .map((l) => ({
+        productId: l.product_id ?? 0,
+        name: (l.name ?? "").trim(),
+        qty: l.quantity!,
+      })),
   };
+}
+
+function parseItems(json: string | null): OnlineOrderItem[] {
+  if (!json) return [];
+  try {
+    const v = JSON.parse(json) as unknown;
+    return Array.isArray(v) ? (v as OnlineOrderItem[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -139,8 +167,8 @@ export async function refreshOnlineStats(
           .prepare(
             `INSERT OR REPLACE INTO online_shop_orders (id, year, number, created_at, status, total_cents,
                shipping_cents, tax_cents, refunded_cents, discount_cents,
-               payment_method, customer)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+               payment_method, customer, items)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .bind(
             o.id,
@@ -155,6 +183,7 @@ export async function refreshOnlineStats(
             o.discountCents,
             o.paymentMethod,
             o.customer,
+            JSON.stringify(o.items),
           ),
       ),
       db
@@ -200,6 +229,7 @@ interface OrderRow {
   discount_cents: number;
   payment_method: string | null;
   customer: string | null;
+  items: string | null;
 }
 
 /**
@@ -234,6 +264,7 @@ export async function getOnlineStats(
       discountCents: r.discount_cents,
       paymentMethod: r.payment_method,
       customer: r.customer,
+      items: parseItems(r.items),
     });
   }
   const fetchedAt = present.length

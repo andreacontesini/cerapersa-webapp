@@ -2,27 +2,30 @@
 
 import { useState } from "react";
 import { formatEuro } from "@/lib/money";
+import { CATEGORIES, type CategoryKey, type ProductSale } from "@/lib/product-stats";
 import { cn } from "@/lib/utils";
 
 /**
  * Grafici delle Statistiche, in HTML (niente librerie: il Worker resta leggero).
  * Colori verificati con il validatore della palette (contrasto e daltonismo) sul bianco
  * delle schede; testi sempre negli inchiostri del testo, mai nel colore della serie.
- * Segni sottili: colonne di 24 px al massimo con l'estremità arrotondata, 2 px di bianco fra
- * i pezzi, griglia a linea sottile continua.
+ * Quattro tinte terrose (petrolio, ocra, prugna, terracotta) per fonti e categorie, ognuna con
+ * la sua legenda. Colonne di 40 px con l'estremità arrotondata, 2 px di bianco fra i pezzi,
+ * griglia a linea sottile continua.
  */
 const SERIES = [
-  { key: "cassa", label: "Mercatini in cassa", color: "#3f8050" },
-  { key: "diretta", label: "Vendite dirette", color: "#cf5c8e" },
-  { key: "archivio", label: "Archivio e conti vendita", color: "#c8870f" },
-  { key: "online", label: "Negozio online", color: "#3a6fc0" },
+  { key: "mercatini", label: "Mercatini", color: "#00849c" },
+  { key: "archivio", label: "Conti vendita e altro", color: "#b98d3d" },
+  { key: "diretta", label: "Vendite dirette", color: "#7b5696" },
+  { key: "online", label: "Negozio online", color: "#b55f40" },
 ] as const;
 
 type Series = (typeof SERIES)[number];
 
 export interface ChartYear {
   year: number;
-  cassa: number;
+  /** Mercatini in cassa e d'archivio */
+  mercatini: number;
   diretta: number;
   archivio: number;
   online: number;
@@ -59,15 +62,16 @@ function niceScale(v: number): { max: number; ticks: number[] } {
 const share = (part: number, total: number) =>
   total > 0 ? `${Math.round((part / total) * 100)}%` : "—";
 
-export function StatsCharts({ years }: { years: ChartYear[] }) {
+export function StatsCharts({ years, products }: { years: ChartYear[]; products: ProductSale[] }) {
   // Dal più vecchio a sinistra
   const data = [...years].sort((a, b) => a.year - b.year);
   if (data.length === 0) return null;
   const present = SERIES.filter((s) => data.some((d) => d[s.key] > 0));
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <RevenueChart data={data} series={present} />
       {data.some((d) => d.markets > 0) ? <AverageChart data={data} /> : null}
+      {products.length > 0 ? <CategoryChart products={products} /> : null}
     </div>
   );
 }
@@ -82,7 +86,7 @@ function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-lg border border-linea bg-card p-4">
+    <section className="flex flex-col gap-4 rounded-lg border border-linea bg-card p-4 md:p-5">
       <div className="flex flex-col gap-0.5">
         <h2 className="text-sm font-semibold">{title}</h2>
         {subtitle ? <p className="text-xs text-muted-foreground">{subtitle}</p> : null}
@@ -93,7 +97,7 @@ function ChartCard({
 }
 
 /** Area del grafico: griglia a linea sottile sulle tacche, colonne per anno, anni sotto. */
-function Plot({
+function Plot<T extends { year: number }>({
   ticks,
   max,
   format,
@@ -106,14 +110,14 @@ function Plot({
   max: number;
   format: (v: number) => string;
   label: string;
-  data: ChartYear[];
+  data: T[];
   /** Seconda riga sotto l'anno (facoltativa) */
-  sub?: (d: ChartYear) => string;
+  sub?: (d: T) => string;
   children: React.ReactNode;
 }) {
   return (
     <div className="grid grid-cols-[auto_1fr] gap-x-3" role="img" aria-label={label}>
-      <div className="relative h-36 min-w-9 text-right text-[11px] text-muted-foreground tabular-nums lg:h-48">
+      <div className="relative h-52 min-w-9 text-right text-[11px] text-muted-foreground tabular-nums lg:h-60">
         {ticks.map((t) => (
           <span
             key={t}
@@ -124,7 +128,7 @@ function Plot({
           </span>
         ))}
       </div>
-      <div className="relative h-36 lg:h-48">
+      <div className="relative h-52 lg:h-60">
         {ticks.map((t) => (
           <div
             key={t}
@@ -200,7 +204,7 @@ function Slot({
   );
 }
 
-function Swatch({ color, className }: { color: string; className?: string }) {
+export function Swatch({ color, className }: { color: string; className?: string }) {
   return (
     <span
       aria-hidden
@@ -212,7 +216,7 @@ function Swatch({ color, className }: { color: string; className?: string }) {
 
 function RevenueChart({ data, series }: { data: ChartYear[]; series: Series[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const total = (d: ChartYear) => d.cassa + d.diretta + d.archivio + d.online;
+  const total = (d: ChartYear) => d.mercatini + d.diretta + d.archivio + d.online;
   const { max, ticks } = niceScale(Math.max(...data.map(total)));
   return (
     <ChartCard title="Lordo per anno" subtitle="Da dove arrivano gli incassi">
@@ -247,7 +251,7 @@ function RevenueChart({ data, series }: { data: ChartYear[]; series: Series[] })
               {/* Totale sulla colonna: l'unica etichetta diretta */}
               <span className="mb-1.5 text-[11px] font-medium tabular-nums">{euroShort(t)}</span>
               <span
-                className="flex w-6 flex-col-reverse gap-[2px] overflow-hidden rounded-t-[4px]"
+                className="flex w-10 flex-col-reverse gap-[2px] overflow-hidden rounded-t-[4px]"
                 style={{ height: `${(t / max) * 100}%` }}
               >
                 {shown.map((s) => (
@@ -322,7 +326,7 @@ function AverageChart({ data }: { data: ChartYear[] }) {
                 {d.markets > 0 ? euroShort(a) : "—"}
               </span>
               <span
-                className="w-6 rounded-t-[4px]"
+                className="w-10 rounded-t-[4px]"
                 style={{
                   height: `${(a / max) * 100}%`,
                   minHeight: a > 0 ? 2 : 0,
@@ -351,5 +355,152 @@ function AverageChart({ data }: { data: ChartYear[] }) {
         })}
       </Plot>
     </ChartCard>
+  );
+}
+
+/** Colori delle categorie (validati come quelli delle fonti), nell'ordine di CATEGORIES. */
+export const CATEGORY_COLOR: Record<CategoryKey, string> = {
+  candele: "#b55f40",
+  spray: "#00849c",
+  altro: "#b98d3d",
+};
+
+const pieces = (n: number) => `${n} ${n === 1 ? "pezzo" : "pezzi"}`;
+
+function CategoryLegend({ keys }: { keys: readonly CategoryKey[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {CATEGORIES.filter((c) => keys.includes(c.key)).map((c) => (
+        <li key={c.key} className="flex items-center gap-1.5">
+          <Swatch color={CATEGORY_COLOR[c.key]} />
+          {c.label}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type CategoryYear = { year: number; total: number } & Record<CategoryKey, number>;
+
+function CategoryChart({ products }: { products: ProductSale[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const byYear = new Map<number, CategoryYear>();
+  for (const p of products) {
+    const y =
+      byYear.get(p.year) ??
+      ({ year: p.year, total: 0, candele: 0, spray: 0, altro: 0 } as CategoryYear);
+    y[p.category] += p.qty;
+    y.total += p.qty;
+    byYear.set(p.year, y);
+  }
+  const data = [...byYear.values()].sort((a, b) => a.year - b.year);
+  const present = CATEGORIES.filter((c) => data.some((d) => d[c.key] > 0));
+  const { max, ticks } = niceScale(Math.max(...data.map((d) => d.total)));
+  return (
+    <ChartCard
+      title="Vendite per categoria"
+      subtitle="Pezzi venduti: mercatini, vendite dirette e negozio online"
+    >
+      <CategoryLegend keys={present.map((c) => c.key)} />
+      <Plot
+        ticks={ticks}
+        max={max}
+        format={(v) => new Intl.NumberFormat("it-IT").format(v)}
+        data={data}
+        label={`Pezzi per categoria: ${data
+          .map((d) => `${d.year} ${present.map((c) => `${c.label} ${d[c.key]}`).join(", ")}`)
+          .join("; ")}`}
+      >
+        {data.map((d, i) => {
+          const shown = present.filter((c) => d[c.key] > 0);
+          return (
+            <Slot
+              key={d.year}
+              year={d.year}
+              hover={hover}
+              setHover={setHover}
+              ariaLabel={`${d.year}: ${pieces(d.total)}`}
+            >
+              <span className="mb-1.5 text-[11px] font-medium tabular-nums">{d.total}</span>
+              <span
+                className="flex w-10 flex-col-reverse gap-[2px] overflow-hidden rounded-t-[4px]"
+                style={{ height: `${(d.total / max) * 100}%` }}
+              >
+                {shown.map((c) => (
+                  <span
+                    key={c.key}
+                    className="w-full"
+                    style={{
+                      background: CATEGORY_COLOR[c.key],
+                      flexGrow: d[c.key],
+                      flexBasis: 0,
+                      minHeight: 2,
+                    }}
+                  />
+                ))}
+              </span>
+              {hover === d.year ? (
+                <Tooltip align={alignFor(i, data.length)}>
+                  <p className="mb-1.5 font-semibold">{d.year}</p>
+                  <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 gap-y-0.5">
+                    {present.map((c) => (
+                      <p key={c.key} className="contents">
+                        <Swatch color={CATEGORY_COLOR[c.key]} className="size-2 rounded-[2px]" />
+                        <span className="text-muted-foreground">{c.label}</span>
+                        <span className="text-right tabular-nums">{d[c.key]}</span>
+                        <span className="w-9 text-right text-muted-foreground tabular-nums">
+                          {d[c.key] > 0 ? share(d[c.key], d.total) : ""}
+                        </span>
+                      </p>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 flex justify-between gap-4 border-t border-linea pt-1.5 font-medium">
+                    <span>Totale</span>
+                    <span className="tabular-nums">{pieces(d.total)}</span>
+                  </p>
+                </Tooltip>
+              ) : null}
+            </Slot>
+          );
+        })}
+      </Plot>
+    </ChartCard>
+  );
+}
+
+export function Segmented<T extends string | number | null>({
+  label,
+  value,
+  choices,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  choices: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex w-fit rounded-md border border-linea p-0.5"
+    >
+      {choices.map((c) => (
+        <button
+          key={c.label}
+          type="button"
+          aria-pressed={value === c.value}
+          onClick={() => onChange(c.value)}
+          className={cn(
+            "rounded-[5px] px-2.5 py-1 text-xs tabular-nums transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            value === c.value
+              ? "bg-antracite text-crema"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          {c.label}
+        </button>
+      ))}
+    </div>
   );
 }

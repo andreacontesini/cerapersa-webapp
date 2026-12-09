@@ -153,4 +153,38 @@ describe("statistiche", () => {
       },
     ]);
   });
+
+  it("mercatini d'archivio uno per uno: lordo, media e netto solo con le spese annotate", () => {
+    const stats = buildStats(
+      [ev("a", "2026-11-10")],
+      totals([["a", { income: 10000, spent: 2000, salesCount: 3 }]]),
+      [entry(2025, "Conto vendita", 20000, null)],
+      [],
+      [],
+      [
+        { id: 1, year: 2026, name: "Zeta", gross_cents: 30000, spent_cents: 5000 },
+        { id: 2, year: 2026, name: "Alfa", gross_cents: 20000, spent_cents: null },
+        { id: 3, year: 2025, name: "Beta", gross_cents: 40000, spent_cents: null },
+      ],
+    );
+    const [y26, y25] = stats.years;
+    expect(y26.archiveMarkets.map((m) => [m.name, m.net])).toEqual([
+      ["Alfa", null],
+      ["Zeta", 25000],
+    ]);
+    expect([y26.gross, y26.net, y26.hasNet, y26.eventsCount, y26.marketsGross]).toEqual([
+      60000,
+      33000,
+      true,
+      3,
+      60000,
+    ]);
+    // 2025: nessuna spesa annotata, netto sconosciuto; il conto vendita non è un mercatino
+    expect([y25.gross, y25.hasNet, y25.eventsCount, y25.marketsGross]).toEqual([
+      60000,
+      false,
+      1,
+      40000,
+    ]);
+  });
 });
