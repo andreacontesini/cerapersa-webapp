@@ -61,52 +61,29 @@ Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli in
 
 ---
 
-## Step 43 – Materie prime con formati d'acquisto e lista della spesa ottimizzata 🆕
+## Step 43 – Produzione rifatta, archivio Fragranze e Margini a mano 🆕
 
-Oggi ogni materia prima ha una sola confezione: non si possono segnare più formati (fragranza 50 g e 250 g, cera 5 kg e 10 kg, alcool a cartone, bottiglie spray di più tagli) e la lista della spesa non sa combinarli. Le fragranze inoltre si usano solo per candele, solo per spray o per entrambi, ma in Produzione compaiono tutte.
-
-**Come lavora Andrea oggi** (il flusso da seguire): decide più o meno cosa produrre → guarda cosa ha già per non comprare troppo → mescola i formati delle fragranze per ottimizzare la giacenza → stila la lista di candele e spray → la aggiusta in base ai formati disponibili dai fornitori.
+Sostituisce il design dei "formati d'acquisto" annotato il 2026-12-10, che non si fa più. Design completo: [docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md](docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md).
 
 **Regole di lavoro di questo step** ⚠️: si lavora su un **ramo separato**, si prova sul server di sviluppo locale con il D1 locale; **niente push su `main`, deploy o migrazioni online** finché Andrea non l'ha visto e dato l'ok.
 
-### Design concordato (2026-12-10, strada 1 di 3)
+**In breve (concordato con Andrea il 2026-12-11)**
 
-**Dati**
-
-- **Materia prima** (`cost_items`): nome, categoria, unità, **una sola giacenza**, note. Prezzo, confezione, fornitore e link passano ai formati.
-- Solo per le fragranze: **uso** = candele · spray · entrambi.
-- **Formato d'acquisto** (tabella nuova, uno o più per materia prima): quantità nell'unità della materia prima (alcool convertito in grammi come oggi), prezzo, **fornitore**, link, **disponibile sì/no**, nota breve. Il fornitore sta sul formato: la stessa fragranza può avere formati di fornitori diversi.
-- **Costo per Margini**: **media** del costo per unità dei formati con prezzo (Andrea vuole un pressapoco, non il centesimo). Senza formati con prezzo vale 0 ed è segnalata, come oggi.
-- **Migrazione**: ogni materia prima attuale diventa materia prima + un formato (confezione, prezzo, fornitore e link di oggi, disponibile). Giacenze, formule, produzioni e storico invariati.
-- **Uso delle 45 fragranze** riempito dall'Excel "Giacenze, formule e disponibilità" (scheda Candele → candele, scheda Spray → spray, Fireplace → entrambi); Andrea corregge dove serve.
-- Palo Santo resta in due voci, (candele) e (spray), perché sono oli diversi; si possono unire in una voce con due formati se Andrea lo decide.
-
-**Schermate**
-
-- **Giacenze**: riga con nome, giacenza (campo che si salva da solo) e riassunto formati ("50 g · 250 g"); aprendola, i formati con quantità, prezzo, fornitore, link e interruttore **disponibile / esaurito** (un tocco); aggiungi, modifica, elimina formato. Filtro fragranze **Tutte / Candele / Spray** e uso nella scheda della fragranza.
-- **Da ordinare** e **Ho prodotto…**: per una formula di candela solo fragranze candele o entrambi; per lo spray solo spray o entrambi.
-- **Lista della spesa** (anche stampabile): per fornitore del formato scelto; ogni riga dice cosa comprare e cosa avanza (_Gelsomino — servono 120 g, hai 15 g → 2 × 50 g, avanzano 0 g_; _Pop Corn → 1 × 250 g, avanzano 35 g = 2 candele_; _avanzano 8 g, non bastano per un pezzo_). Interruttore **esaurito** accanto al formato scelto: si gira lì mentre si controllano i siti e la lista si ricalcola. Se tutti i formati sono esauriti la riga resta in evidenza ("nessun formato disponibile").
-- **Margini**: nessuna novità visibile, solo il costo dalla media dei formati.
-
-**Scelta dei formati** (criterio di Andrea: A + B)
-
-- Tra le combinazioni di formati **disponibili** che coprono quello che manca, vince quella che **avanza meno**; a parità di avanzo, quella che **costa meno**.
-- L'avanzo deve essere **utilizzabile**: la lista dice per quanti pezzi interi basta (candela o spray secondo l'uso) e segnala il fondo che non basta per un pezzo.
-- La disponibilità la segna Andrea a mano (i siti dei fornitori non si possono leggere in automatico).
-
-**Scartato per ora**: l'app che ritocca il piano da sola per finire l'avanzo (strada 3, si valuta dopo); spese di spedizione, soglie di spedizione gratuita, tempi di consegna (Andrea: conta solo la disponibilità dei formati).
+- **Margini a mano**: un costo per voce valido per tutti i prodotti, scritto solo in Margini; le quantità vengono dalle formule di Produzione. Valori di oggi mantenuti, fragranza unica a 12,68 cent/g.
+- **Fragranze** (pagina nuova sotto Statistiche): nome in cassa, nome originale, fornitore, link, uso (candele / spray / entrambi), giacenza in grammi. Le 45 fragranze caricate dall'Excel diventano l'archivio.
+- **Produzione rifatta**: calcolatore (prodotto, fragranza dall'archivio filtrata per uso, pezzi → quanto serve) con "Aggiungi al piano"; piano salvato e condiviso con riepilogo (fragranze: serve, hai, manca; altre voci: totale); consigli "cosa puoi fare con quello che hai" e "fondi da finire"; formule in fondo.
+- Spariscono dall'interfaccia "Cosa posso produrre", "Ho prodotto…", storico movimenti e giacenze di cera, alcool e packaging (le tabelle restano su D1).
 
 ### Da fare
 
-- [x] Design concordato con Andrea (dati e schermate)
-- [ ] ⚠️ Da presentare e far approvare ad Andrea prima della spec: funzionamento dettagliato della scelta dei formati (limiti, casi limite, formati senza prezzo) e prove
-- [ ] Spec scritta in `docs/superpowers/specs/` e rivista da Andrea
+- [x] Design concordato con Andrea e spec scritta
+- [ ] Spec rivista da Andrea
 - [ ] Piano di implementazione
-- [ ] Ramo separato: migrazione, logica, repository, schermate, test
+- [ ] Ramo separato: migrazione 0026, logica, repository, pagine Produzione, Fragranze e Margini, menu, test
 - [ ] Prova di Andrea sul server locale
 - [ ] Solo dopo l'ok di Andrea: merge su `main`, migrazione online, push
 
-**Fatto quando**: ogni materia prima può avere più formati con disponibilità; in Produzione e Da ordinare si vedono solo le fragranze adatte al prodotto; da un piano la lista della spesa propone per ogni voce la combinazione di formati disponibili che avanza meno, con l'avanzo espresso in pezzi interi; Margini usa il costo medio dei formati.
+**Fatto quando**: Margini calcola dai costi scritti a mano e dalle formule; l'archivio Fragranze ha giacenza e uso; in Produzione il calcolatore aggiunge al piano salvato e il riepilogo dice quanta fragranza manca e quanto serve del resto; i consigli mostrano cosa fare con le fragranze in casa e i fondi da finire.
 
 ---
 
