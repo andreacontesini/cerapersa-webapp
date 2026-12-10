@@ -36,29 +36,30 @@
 
 ## File Structure
 
-| File | Responsabilità |
-|---|---|
-| `migrations/0025_materials.sql` (nuovo) | categoria e giacenza su `cost_items`, ricostruzione `cost_recipe_lines`, tabelle `productions` e `material_movements` |
-| `src/lib/db/migration-0025.test.ts` (nuovo) | prova della migrazione su dati esistenti |
-| `src/lib/material-categories.ts` (nuovo) | elenco categorie, etichette, unità predefinite |
-| `src/lib/costs.ts` (modifica) | tipi con categoria/giacenza, righe di categoria, media di categoria, validazione voce/testata/formula |
-| `src/lib/costs-repo.ts` (modifica) | lettura con categoria, inserimento righe di categoria, testata prodotto, eliminazioni bloccate |
-| `src/lib/materials.ts` (nuovo) | calcoli puri: fabbisogni, pezzi realizzabili, mancanze, piano, lista della spesa, validazione movimenti |
-| `src/lib/materials-repo.ts` (nuovo) | dati della pagina, arrivo, conteggio, produzione, annullamento, formule |
-| `src/components/ui/field-classes.ts` (nuovo) | `SELECT_CLASS`, `TEXTAREA_CLASS` condivise (spostate da `costi/product-card.tsx`) |
-| `src/app/(cassa)/produzione/*` (nuovi) | pagina, azioni, componenti |
-| `src/app/(cassa)/produzione/lista/*` (nuovi) | lista della spesa stampabile |
-| `src/app/(cassa)/margini/*` (spostati da `costi/`) | pagina Margini in sola lettura per voci e ricette |
-| `src/components/layout/main-nav.tsx` (modifica) | voci Margini e Produzione |
-| `next.config.ts` (modifica) | redirect `/costi` → `/margini` |
-| `scripts/import-costs.mjs` (modifica) | categoria dalle chiavi del JSON |
-| `TODO.md`, `STORICO.md` | spunte e chiusura dello step |
+| File                                               | Responsabilità                                                                                                        |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `migrations/0025_materials.sql` (nuovo)            | categoria e giacenza su `cost_items`, ricostruzione `cost_recipe_lines`, tabelle `productions` e `material_movements` |
+| `src/lib/db/migration-0025.test.ts` (nuovo)        | prova della migrazione su dati esistenti                                                                              |
+| `src/lib/material-categories.ts` (nuovo)           | elenco categorie, etichette, unità predefinite                                                                        |
+| `src/lib/costs.ts` (modifica)                      | tipi con categoria/giacenza, righe di categoria, media di categoria, validazione voce/testata/formula                 |
+| `src/lib/costs-repo.ts` (modifica)                 | lettura con categoria, inserimento righe di categoria, testata prodotto, eliminazioni bloccate                        |
+| `src/lib/materials.ts` (nuovo)                     | calcoli puri: fabbisogni, pezzi realizzabili, mancanze, piano, lista della spesa, validazione movimenti               |
+| `src/lib/materials-repo.ts` (nuovo)                | dati della pagina, arrivo, conteggio, produzione, annullamento, formule                                               |
+| `src/components/ui/field-classes.ts` (nuovo)       | `SELECT_CLASS`, `TEXTAREA_CLASS` condivise (spostate da `costi/product-card.tsx`)                                     |
+| `src/app/(cassa)/produzione/*` (nuovi)             | pagina, azioni, componenti                                                                                            |
+| `src/app/(cassa)/produzione/lista/*` (nuovi)       | lista della spesa stampabile                                                                                          |
+| `src/app/(cassa)/margini/*` (spostati da `costi/`) | pagina Margini in sola lettura per voci e ricette                                                                     |
+| `src/components/layout/main-nav.tsx` (modifica)    | voci Margini e Produzione                                                                                             |
+| `next.config.ts` (modifica)                        | redirect `/costi` → `/margini`                                                                                        |
+| `scripts/import-costs.mjs` (modifica)              | categoria dalle chiavi del JSON                                                                                       |
+| `TODO.md`, `STORICO.md`                            | spunte e chiusura dello step                                                                                          |
 
 ---
 
 ### Task 1: Migrazione 0025 e tipi di base
 
 **Files:**
+
 - Create: `migrations/0025_materials.sql`
 - Create: `src/lib/material-categories.ts`
 - Create: `src/lib/db/migration-0025.test.ts`
@@ -67,6 +68,7 @@
 - Modify: `src/lib/costs.test.ts`, `src/lib/costs-repo.test.ts` (fixture)
 
 **Interfaces:**
+
 - Produces:
   - `MATERIAL_CATEGORIES`, `type MaterialCategory`, `CATEGORY_LABELS: Record<MaterialCategory,string>`, `CATEGORY_DEFAULT_UNIT: Record<MaterialCategory, CostUnit>`, `GENERIC_CATEGORIES: readonly ["fragranza"]`, `isMaterialCategory(v): v is MaterialCategory`
   - `CostItem` con in più `category: MaterialCategory; stock_qty: number`
@@ -357,11 +359,13 @@ Expected: PASS (i test di `analyzeProduct` passano ancora: le righe su voce non 
 ### Task 2: Margini con righe di categoria e nuova validazione delle formule
 
 **Files:**
+
 - Modify: `src/lib/costs.ts`
 - Modify: `src/lib/costs-repo.ts`
 - Test: `src/lib/costs.test.ts`, `src/lib/costs-repo.test.ts`
 
 **Interfaces:**
+
 - Consumes: Task 1 (`CostItem.category`, `RecipeLine.category`, `CATEGORY_LABELS`, `CATEGORY_DEFAULT_UNIT`, `isMaterialCategory`, `GENERIC_CATEGORIES`).
 - Produces:
   - `categoryCost(items: readonly CostItem[], category: MaterialCategory): CategoryCost` con `type CategoryCost = { ok: true; unit: CostUnit; unitCostCents: number; count: number } | { ok: false; reason: "empty" | "mixed-units"; unit: CostUnit }`
@@ -387,7 +391,11 @@ describe("righe di categoria (media)", () => {
   });
 
   it("media del costo per unità delle voci della categoria", () => {
-    const items = [frag(1, "g", 100, 600), frag(2, "g", 500, 2000), item(3, "Cera", "g", 1000, 1000)];
+    const items = [
+      frag(1, "g", 100, 600),
+      frag(2, "g", 500, 2000),
+      item(3, "Cera", "g", 1000, 1000),
+    ];
     const c = categoryCost(items, "fragranza");
     expect(c).toEqual({ ok: true, unit: "g", unitCostCents: 5, count: 2 }); // (6 + 4) / 2
   });
@@ -402,7 +410,11 @@ describe("righe di categoria (media)", () => {
   });
 
   it("analyzeProduct usa la media per la riga fragranza", () => {
-    const items = [frag(1, "g", 100, 600), frag(2, "g", 500, 2000), item(3, "Vasetto", "pz", 1, 100)];
+    const items = [
+      frag(1, "g", 100, 600),
+      frag(2, "g", 500, 2000),
+      item(3, "Vasetto", "pz", 1, 100),
+    ];
     const recipe = [
       { product_id: 7, item_id: null, category: "fragranza" as const, qty: 18 },
       { product_id: 7, item_id: 3, category: null, qty: 1 },
@@ -477,7 +489,15 @@ describe("validazione formule e testata", () => {
   });
 
   it("voce: la categoria è obbligatoria e dall'elenco", () => {
-    const base = { name: "Lavanda", unit: "g", packQty: "100", packPrice: "6,00", supplier: "", url: "", note: "" };
+    const base = {
+      name: "Lavanda",
+      unit: "g",
+      packQty: "100",
+      packPrice: "6,00",
+      supplier: "",
+      url: "",
+      note: "",
+    };
     expect(parseCostItemInput({ ...base, category: "fragranza" })).toMatchObject({
       ok: true,
       value: { category: "fragranza" },
@@ -543,54 +563,54 @@ export interface AnalyzedLine {
 ```
 
 ```ts
-  const byId = new Map(items.map((i) => [i.id, i]));
-  const raw = recipe
-    .filter((l) => l.product_id === product.id)
-    .flatMap((l): Omit<AnalyzedLine, "sharePct">[] => {
-      if (l.item_id !== null) {
-        const item = byId.get(l.item_id);
-        if (!item) return [];
-        return [
-          {
-            key: `i:${item.id}`,
-            itemId: item.id,
-            category: null,
-            name: item.name,
-            unit: item.unit,
-            qty: l.qty,
-            costCents: lineCostCents(item, l.qty),
-            warning: null,
-          },
-        ];
-      }
-      if (l.category === null) return [];
-      const label = CATEGORY_LABELS[l.category];
-      const c = categoryCost(items, l.category);
-      const base = { key: `c:${l.category}`, itemId: null, category: l.category, qty: l.qty };
-      if (!c.ok) {
-        return [
-          {
-            ...base,
-            name: label,
-            unit: c.unit,
-            costCents: 0,
-            warning:
-              c.reason === "empty"
-                ? `Nessuna voce in «${label}»: costo non calcolato.`
-                : `Le voci di «${label}» hanno unità diverse: costo non calcolato.`,
-          },
-        ];
-      }
+const byId = new Map(items.map((i) => [i.id, i]));
+const raw = recipe
+  .filter((l) => l.product_id === product.id)
+  .flatMap((l): Omit<AnalyzedLine, "sharePct">[] => {
+    if (l.item_id !== null) {
+      const item = byId.get(l.item_id);
+      if (!item) return [];
+      return [
+        {
+          key: `i:${item.id}`,
+          itemId: item.id,
+          category: null,
+          name: item.name,
+          unit: item.unit,
+          qty: l.qty,
+          costCents: lineCostCents(item, l.qty),
+          warning: null,
+        },
+      ];
+    }
+    if (l.category === null) return [];
+    const label = CATEGORY_LABELS[l.category];
+    const c = categoryCost(items, l.category);
+    const base = { key: `c:${l.category}`, itemId: null, category: l.category, qty: l.qty };
+    if (!c.ok) {
       return [
         {
           ...base,
-          name: c.count > 0 ? `${label} (media di ${c.count})` : label,
+          name: label,
           unit: c.unit,
-          costCents: Math.round(c.unitCostCents * l.qty),
-          warning: c.count === 0 ? `Nessun prezzo in «${label}»: costo non calcolato.` : null,
+          costCents: 0,
+          warning:
+            c.reason === "empty"
+              ? `Nessuna voce in «${label}»: costo non calcolato.`
+              : `Le voci di «${label}» hanno unità diverse: costo non calcolato.`,
         },
       ];
-    });
+    }
+    return [
+      {
+        ...base,
+        name: c.count > 0 ? `${label} (media di ${c.count})` : label,
+        unit: c.unit,
+        costCents: Math.round(c.unitCostCents * l.qty),
+        warning: c.count === 0 ? `Nessun prezzo in «${label}»: costo non calcolato.` : null,
+      },
+    ];
+  });
 ```
 
 (il resto di `analyzeProduct` resta uguale: `costCents`, `lines` con `sharePct`, ordinamento.)
@@ -659,7 +679,10 @@ export function parseCostProductHead(data: {
   description: unknown;
   price: unknown;
 }): Parsed<CostProductHead> {
-  const head = productHeadSchema.safeParse({ name: str(data.name), description: str(data.description) });
+  const head = productHeadSchema.safeParse({
+    name: str(data.name),
+    description: str(data.description),
+  });
   if (!head.success) return { ok: false, error: head.error.issues[0].message };
   const salePriceCents = parseEuroInput(str(data.price));
   if (salePriceCents === null || salePriceCents <= 0) {
@@ -674,7 +697,10 @@ export function parseFormulaInput(data: {
   description: unknown;
   lines: { itemId?: unknown; category?: unknown; qty: unknown }[];
 }): Parsed<FormulaInput> {
-  const head = productHeadSchema.safeParse({ name: str(data.name), description: str(data.description) });
+  const head = productHeadSchema.safeParse({
+    name: str(data.name),
+    description: str(data.description),
+  });
   if (!head.success) return { ok: false, error: head.error.issues[0].message };
   const lines: FormulaLine[] = [];
   const seen = new Set<string>();
@@ -695,7 +721,8 @@ export function parseFormulaInput(data: {
       line = { itemId, category: null, qty };
     }
     const key = line.itemId !== null ? `i:${line.itemId}` : `c:${line.category}`;
-    if (seen.has(key)) return { ok: false, error: "La stessa voce compare due volte nella formula." };
+    if (seen.has(key))
+      return { ok: false, error: "La stessa voce compare due volte nella formula." };
     seen.add(key);
     lines.push(line);
   }
@@ -709,44 +736,53 @@ export function parseFormulaInput(data: {
 In `src/lib/costs-repo.test.ts`: aggiorna la fixture `wood` con `category: "altro" as const`; sostituisci il test "modifica prezzo e ricetta del prodotto" e quelli che usano `updateCostProduct` con:
 
 ```ts
-  it("formula con riga di categoria e testata modificata a parte", async () => {
-    const db = await seeded();
-    const { items, products } = await getCostData(db);
-    const legno = items.find((i) => i.name === "Legno")!;
-    await updateFormula(
-      db,
-      products[0].id,
-      {
-        name: "Pacchetto",
-        description: null,
-        lines: [
-          { itemId: legno.id, category: null, qty: 3 },
-          { itemId: null, category: "fragranza", qty: 2 },
-          { itemId: 999, category: null, qty: 1 }, // voce inesistente: ignorata
-        ],
-      },
-      null,
-    );
-    await updateCostProductHead(db, products[0].id, { name: "Pacco", description: "x", salePriceCents: 650 }, null);
-    const data = await getCostData(db);
-    expect(data.products[0]).toMatchObject({ name: "Pacco", description: "x", sale_price_cents: 650 });
-    expect(data.recipe).toEqual([
-      { product_id: products[0].id, item_id: legno.id, category: null, qty: 3 },
-      { product_id: products[0].id, item_id: null, category: "fragranza", qty: 2 },
-    ]);
+it("formula con riga di categoria e testata modificata a parte", async () => {
+  const db = await seeded();
+  const { items, products } = await getCostData(db);
+  const legno = items.find((i) => i.name === "Legno")!;
+  await updateFormula(
+    db,
+    products[0].id,
+    {
+      name: "Pacchetto",
+      description: null,
+      lines: [
+        { itemId: legno.id, category: null, qty: 3 },
+        { itemId: null, category: "fragranza", qty: 2 },
+        { itemId: 999, category: null, qty: 1 }, // voce inesistente: ignorata
+      ],
+    },
+    null,
+  );
+  await updateCostProductHead(
+    db,
+    products[0].id,
+    { name: "Pacco", description: "x", salePriceCents: 650 },
+    null,
+  );
+  const data = await getCostData(db);
+  expect(data.products[0]).toMatchObject({
+    name: "Pacco",
+    description: "x",
+    sale_price_cents: 650,
   });
+  expect(data.recipe).toEqual([
+    { product_id: products[0].id, item_id: legno.id, category: null, qty: 3 },
+    { product_id: products[0].id, item_id: null, category: "fragranza", qty: 2 },
+  ]);
+});
 
-  it("voce e prodotto non si eliminano se usati da una produzione", async () => {
-    const db = await seeded();
-    const { items, products } = await getCostData(db);
-    const bag = items.find((i) => i.name === "Bustina")!;
-    db.raw.exec(
-      `INSERT INTO productions (product_id, fragrance_item_id, qty, created_at)
+it("voce e prodotto non si eliminano se usati da una produzione", async () => {
+  const db = await seeded();
+  const { items, products } = await getCostData(db);
+  const bag = items.find((i) => i.name === "Bustina")!;
+  db.raw.exec(
+    `INSERT INTO productions (product_id, fragrance_item_id, qty, created_at)
        VALUES (${products[0].id}, ${bag.id}, 1, '2026-01-01')`,
-    );
-    expect(await deleteCostItem(db, bag.id)).toBe(false);
-    expect(await deleteCostProduct(db, products[0].id)).toBe(false);
-  });
+  );
+  expect(await deleteCostItem(db, bag.id)).toBe(false);
+  expect(await deleteCostProduct(db, products[0].id)).toBe(false);
+});
 ```
 
 (Il test esistente su `createCostProduct` passa le righe nella forma `{ itemId, category: null, qty }`; quello su `deleteCostProduct` controlla anche `toBe(true)` come valore restituito.)
@@ -835,10 +871,17 @@ export async function updateCostProductHead(
 }
 
 /** Nome, descrizione e righe della formula (pagina Produzione); il prezzo non cambia. */
-export async function updateFormula(db: D1Database, id: number, v: FormulaInput, by: number | null) {
+export async function updateFormula(
+  db: D1Database,
+  id: number,
+  v: FormulaInput,
+  by: number | null,
+) {
   await db.batch([
     db
-      .prepare("UPDATE cost_products SET name = ?, description = ?, updated_at = ?, updated_by = ? WHERE id = ?")
+      .prepare(
+        "UPDATE cost_products SET name = ?, description = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+      )
       .bind(v.name, v.description, now(), by, id),
     db.prepare("DELETE FROM cost_recipe_lines WHERE product_id = ?").bind(id),
     ...recipeInserts(db, { sql: "p.id = ?", value: id }, v.lines),
@@ -870,10 +913,12 @@ Expected: PASS. (`npm run typecheck` segnalerà ancora `costi/*.tsx`: si sistema
 ### Task 3: Calcoli della produzione (`materials.ts`)
 
 **Files:**
+
 - Create: `src/lib/materials.ts`
 - Test: `src/lib/materials.test.ts`
 
 **Interfaces:**
+
 - Consumes: `CostItem`, `CostProduct`, `RecipeLine`, `categoryCost`, `parseQty`, `Parsed` (Task 1–2), `CATEGORY_LABELS`.
 - Produces:
   - `ceilUnit(x: number): number`, `round3(x: number): number`
@@ -941,10 +986,34 @@ const prod = (id: number, name: string): CostProduct => ({
 });
 
 // Valori di esempio, non dati veri
-const cera = mat(1, "Cera", { unit: "g", pack_qty: 5000, pack_price_cents: 4000, stock_qty: 1000, supplier: "Candele Srl" });
-const bicchiere = mat(2, "Bicchiere", { stock_qty: 3, pack_qty: 12, pack_price_cents: 1200, supplier: "Vetri" });
-const lavanda = mat(3, "Lavanda", { unit: "g", category: "fragranza", stock_qty: 100, pack_qty: 100, pack_price_cents: 600, supplier: "Candele Srl" });
-const fico = mat(4, "Fico", { unit: "g", category: "fragranza", stock_qty: 10, pack_qty: 100, pack_price_cents: 600 });
+const cera = mat(1, "Cera", {
+  unit: "g",
+  pack_qty: 5000,
+  pack_price_cents: 4000,
+  stock_qty: 1000,
+  supplier: "Candele Srl",
+});
+const bicchiere = mat(2, "Bicchiere", {
+  stock_qty: 3,
+  pack_qty: 12,
+  pack_price_cents: 1200,
+  supplier: "Vetri",
+});
+const lavanda = mat(3, "Lavanda", {
+  unit: "g",
+  category: "fragranza",
+  stock_qty: 100,
+  pack_qty: 100,
+  pack_price_cents: 600,
+  supplier: "Candele Srl",
+});
+const fico = mat(4, "Fico", {
+  unit: "g",
+  category: "fragranza",
+  stock_qty: 10,
+  pack_qty: 100,
+  pack_price_cents: 600,
+});
 const items = [cera, bicchiere, lavanda, fico];
 const candela = prod(7, "Candela");
 const recipe: RecipeLine[] = [
@@ -973,8 +1042,14 @@ describe("fabbisogni e pezzi realizzabili", () => {
   });
 
   it("senza fragranza o con una voce che non è fragranza: errore", () => {
-    expect(formulaNeeds(7, recipe, items, null)).toEqual({ ok: false, error: "Scegli la fragranza." });
-    expect(formulaNeeds(7, recipe, items, 1)).toEqual({ ok: false, error: "Fragranza non valida." });
+    expect(formulaNeeds(7, recipe, items, null)).toEqual({
+      ok: false,
+      error: "Scegli la fragranza.",
+    });
+    expect(formulaNeeds(7, recipe, items, 1)).toEqual({
+      ok: false,
+      error: "Fragranza non valida.",
+    });
   });
 
   it("fragranze con unità diverse: errore", () => {
@@ -989,7 +1064,10 @@ describe("fabbisogni e pezzi realizzabili", () => {
     const r = formulaNeeds(7, recipe, items, 3);
     if (!r.ok) throw new Error();
     // cera 1000/180 = 5, bicchieri 3, lavanda 100/18,5 = 5 → 3 per i bicchieri
-    expect(maxPieces(r.needs)).toMatchObject({ pieces: 3, limiting: { item: { name: "Bicchiere" } } });
+    expect(maxPieces(r.needs)).toMatchObject({
+      pieces: 3,
+      limiting: { item: { name: "Bicchiere" } },
+    });
     // 25,5 g con 8,5 g a pezzo: 3 pezzi = 25,5 → 26 g per eccesso, non bastano → 2
     const one = [{ item: mat(9, "X", { unit: "g", stock_qty: 25.5 }), perPiece: 8.5 }];
     expect(maxPieces(one).pieces).toBe(2);
@@ -998,7 +1076,9 @@ describe("fabbisogni e pezzi realizzabili", () => {
 
   it("tabella formula × fragranza con il massimo senza fragranza", () => {
     const rows = producibleTable([candela], recipe, items);
-    expect(rows.map((r) => [r.fragrance?.name, r.pieces, r.limitingName, r.piecesWithoutFragrance])).toEqual([
+    expect(
+      rows.map((r) => [r.fragrance?.name, r.pieces, r.limitingName, r.piecesWithoutFragrance]),
+    ).toEqual([
       ["Fico", 0, "Fico", 3],
       ["Lavanda", 3, "Bicchiere", 3],
     ]);
@@ -1007,14 +1087,20 @@ describe("fabbisogni e pezzi realizzabili", () => {
   it("formula con fragranza ma nessuna fragranza in archivio: messaggio", () => {
     const rows = producibleTable([candela], recipe, [cera, bicchiere]);
     expect(rows).toEqual([
-      expect.objectContaining({ productName: "Candela", pieces: 0, error: "Nessuna fragranza tra le materie prime." }),
+      expect.objectContaining({
+        productName: "Candela",
+        pieces: 0,
+        error: "Nessuna fragranza tra le materie prime.",
+      }),
     ]);
   });
 
   it("mancanze per una produzione", () => {
     const r = formulaNeeds(7, recipe, items, 4);
     if (!r.ok) throw new Error();
-    expect(shortages(r.needs, 2).map((s) => [s.item.name, s.need, s.stock])).toEqual([["Fico", 37, 10]]);
+    expect(shortages(r.needs, 2).map((s) => [s.item.name, s.need, s.stock])).toEqual([
+      ["Fico", 37, 10],
+    ]);
   });
 });
 
@@ -1026,7 +1112,9 @@ describe("piano e lista della spesa", () => {
     ];
     expect(encodePlan(plan)).toBe("7:3:20,8::5");
     expect(decodePlan("7:3:20,8::5")).toEqual(plan);
-    expect(decodePlan("abc,7:3:0,7:x:2,9::3")).toEqual([{ productId: 9, fragranceId: null, qty: 3 }]);
+    expect(decodePlan("abc,7:3:0,7:x:2,9::3")).toEqual([
+      { productId: 9, fragranceId: null, qty: 3 },
+    ]);
     expect(decodePlan(undefined)).toEqual([]);
   });
 
@@ -1043,13 +1131,28 @@ describe("piano e lista della spesa", () => {
     );
     // 12 candele: cera 2160 g (ho 1000 → mancano 1160 → 1 scatola da 5000), bicchieri 12 (ho 3 → 9 → 1 cartone da 12),
     // lavanda 222 g (ho 100 → 122 → 2 da 100)
-    expect(list.groups.map((g) => [g.supplier, g.rows.map((r) => [r.item.name, r.missing, r.packs]), g.totalCents])).toEqual([
-      ["Candele Srl", [["Cera", 1160, 1], ["Lavanda", 122, 2]], 4000 + 1200],
+    expect(
+      list.groups.map((g) => [
+        g.supplier,
+        g.rows.map((r) => [r.item.name, r.missing, r.packs]),
+        g.totalCents,
+      ]),
+    ).toEqual([
+      [
+        "Candele Srl",
+        [
+          ["Cera", 1160, 1],
+          ["Lavanda", 122, 2],
+        ],
+        4000 + 1200,
+      ],
       ["Vetri", [["Bicchiere", 9, 1]], 1200],
     ]);
     expect(list.totalCents).toBe(6400);
     expect(list.enough).toEqual([]);
-    expect(list.errors).toEqual(["Una riga del piano usa una formula che non esiste più: ignorata."]);
+    expect(list.errors).toEqual([
+      "Una riga del piano usa una formula che non esiste più: ignorata.",
+    ]);
   });
 
   it("voci sufficienti e giacenza negativa contata come zero", () => {
@@ -1066,20 +1169,32 @@ describe("piano e lista della spesa", () => {
 
 describe("moduli dei movimenti", () => {
   it("arrivo in confezioni o in unità, con la virgola", () => {
-    expect(parseArrivalInput({ amount: "2,5", mode: "packs", note: "" }, { pack_qty: 500 })).toEqual({
+    expect(
+      parseArrivalInput({ amount: "2,5", mode: "packs", note: "" }, { pack_qty: 500 }),
+    ).toEqual({
       ok: true,
       value: { delta: 1250, note: null },
     });
-    expect(parseArrivalInput({ amount: "300", mode: "units", note: "DDT 12" }, { pack_qty: 500 })).toEqual({
+    expect(
+      parseArrivalInput({ amount: "300", mode: "units", note: "DDT 12" }, { pack_qty: 500 }),
+    ).toEqual({
       ok: true,
       value: { delta: 300, note: "DDT 12" },
     });
-    expect(parseArrivalInput({ amount: "0", mode: "units", note: "" }, { pack_qty: 1 }).ok).toBe(false);
+    expect(parseArrivalInput({ amount: "0", mode: "units", note: "" }, { pack_qty: 1 }).ok).toBe(
+      false,
+    );
   });
 
   it("conteggio: zero ammesso, negativo no", () => {
-    expect(parseCountInput({ counted: "0", note: "" })).toEqual({ ok: true, value: { counted: 0, note: null } });
-    expect(parseCountInput({ counted: "1250,5", note: "" })).toMatchObject({ ok: true, value: { counted: 1250.5 } });
+    expect(parseCountInput({ counted: "0", note: "" })).toEqual({
+      ok: true,
+      value: { counted: 0, note: null },
+    });
+    expect(parseCountInput({ counted: "1250,5", note: "" })).toMatchObject({
+      ok: true,
+      value: { counted: 1250.5 },
+    });
     expect(parseCountInput({ counted: "-3", note: "" }).ok).toBe(false);
   });
 
@@ -1219,9 +1334,20 @@ export function producibleTable(
   for (const p of products) {
     if (!recipe.some((l) => l.product_id === p.id)) continue;
     const base = { productId: p.id, productName: p.name };
-    const row = (fragrance: CostItem | null, r: Parsed<Need[]>, without: number | null): ProducibleRow => {
+    const row = (
+      fragrance: CostItem | null,
+      r: Parsed<Need[]>,
+      without: number | null,
+    ): ProducibleRow => {
       if (!r.ok) {
-        return { ...base, fragrance, pieces: 0, limitingName: null, piecesWithoutFragrance: without, error: r.error };
+        return {
+          ...base,
+          fragrance,
+          pieces: 0,
+          limitingName: null,
+          piecesWithoutFragrance: without,
+          error: r.error,
+        };
       }
       const m = maxPieces(r.value);
       return {
@@ -1352,7 +1478,14 @@ export function shoppingList(
       const need = ceilUnit(raw);
       const missing = Math.max(0, round3(need - Math.max(0, item.stock_qty)));
       const packs = missing > EPS ? Math.ceil(missing / item.pack_qty - EPS) : 0;
-      return { item, need, stock: item.stock_qty, missing, packs, costCents: packs * item.pack_price_cents };
+      return {
+        item,
+        need,
+        stock: item.stock_qty,
+        missing,
+        packs,
+        costCents: packs * item.pack_price_cents,
+      };
     })
     .sort((a, b) => byName(a.item, b.item));
   const groupsMap = new Map<string | null, ShoppingRow[]>();
@@ -1361,9 +1494,17 @@ export function shoppingList(
     groupsMap.set(key, [...(groupsMap.get(key) ?? []), r]);
   }
   const groups = [...groupsMap.entries()]
-    .map(([supplier, rs]) => ({ supplier, rows: rs, totalCents: rs.reduce((s, r) => s + r.costCents, 0) }))
+    .map(([supplier, rs]) => ({
+      supplier,
+      rows: rs,
+      totalCents: rs.reduce((s, r) => s + r.costCents, 0),
+    }))
     .sort((a, b) =>
-      a.supplier === null ? 1 : b.supplier === null ? -1 : a.supplier.localeCompare(b.supplier, "it"),
+      a.supplier === null
+        ? 1
+        : b.supplier === null
+          ? -1
+          : a.supplier.localeCompare(b.supplier, "it"),
     );
   return {
     groups,
@@ -1385,7 +1526,8 @@ export function parseArrivalInput(
   item: Pick<CostItem, "pack_qty">,
 ): Parsed<{ delta: number; note: string | null }> {
   const amount = parseQty(str(data.amount));
-  if (amount === null) return { ok: false, error: "Quantità non valida: usa per esempio 2 oppure 2,5." };
+  if (amount === null)
+    return { ok: false, error: "Quantità non valida: usa per esempio 2 oppure 2,5." };
   const delta = str(data.mode) === "units" ? amount : round3(amount * item.pack_qty);
   return { ok: true, value: { delta, note: note(data.note) } };
 }
@@ -1397,7 +1539,8 @@ export function parseCountInput(data: { counted: unknown; note: unknown }): Pars
 }> {
   const t = str(data.counted).trim();
   const counted = /^0+([,.]0{1,3})?$/.test(t) ? 0 : parseQty(t);
-  if (counted === null) return { ok: false, error: "Giacenza non valida: usa per esempio 1250 o 0." };
+  if (counted === null)
+    return { ok: false, error: "Giacenza non valida: usa per esempio 1250 o 0." };
   return { ok: true, value: { counted, note: note(data.note) } };
 }
 
@@ -1407,7 +1550,8 @@ export function parseProductionInput(data: {
   qty: unknown;
 }): Parsed<PlanLine> {
   const productId = Number(data.productId);
-  if (!Number.isInteger(productId) || productId <= 0) return { ok: false, error: "Scegli la formula." };
+  if (!Number.isInteger(productId) || productId <= 0)
+    return { ok: false, error: "Scegli la formula." };
   const f = str(data.fragranceId).trim();
   const fragranceId = f === "" ? null : Number(f);
   if (fragranceId !== null && (!Number.isInteger(fragranceId) || fragranceId <= 0)) {
@@ -1415,7 +1559,8 @@ export function parseProductionInput(data: {
   }
   const q = str(data.qty).trim();
   const qty = /^\d{1,5}$/.test(q) ? Number(q) : NaN;
-  if (!(qty >= 1 && qty <= MAX_PIECES)) return { ok: false, error: "Pezzi: un numero intero da 1 a 10000." };
+  if (!(qty >= 1 && qty <= MAX_PIECES))
+    return { ok: false, error: "Pezzi: un numero intero da 1 a 10000." };
   return { ok: true, value: { productId, fragranceId, qty } };
 }
 ```
@@ -1430,10 +1575,12 @@ Expected: PASS. Se un'attesa numerica non torna, ricontrolla il calcolo a mano n
 ### Task 4: Repository della produzione (`materials-repo.ts`)
 
 **Files:**
+
 - Create: `src/lib/materials-repo.ts`
 - Test: `src/lib/materials-repo.test.ts`
 
 **Interfaces:**
+
 - Consumes: `getCostData`, `CostData`, `addCostItem` (Task 2), `Need`, `totalFor`, `round3` (Task 3).
 - Produces:
   - `type MovementReason = "arrivo" | "correzione" | "uso_altro" | "produzione" | "annullo_produzione"`
@@ -1465,7 +1612,14 @@ import {
   recordProduction,
 } from "./materials-repo";
 
-const base = { unit: "g" as const, packQty: 500, packPriceCents: 1000, supplier: null, url: null, note: null };
+const base = {
+  unit: "g" as const,
+  packQty: 500,
+  packPriceCents: 1000,
+  supplier: null,
+  url: null,
+  note: null,
+};
 
 async function seeded() {
   const db = createTestDb();
@@ -1518,7 +1672,9 @@ describe("produzione su D1", () => {
     // cera 540; lavanda 3 × 8,35 = 25,05 → 26
     expect(await stock(db)).toEqual({ Cera: 460, Lavanda: 74 });
     const { productions } = await getProductionData(db);
-    expect(productions).toMatchObject([{ product_name: "Candela", fragrance_name: "Lavanda", qty: 3, cancelled_at: null }]);
+    expect(productions).toMatchObject([
+      { product_name: "Candela", fragrance_name: "Lavanda", qty: 3, cancelled_at: null },
+    ]);
 
     expect(await cancelProduction(db, productions[0].id, 1)).toBe("ok");
     expect(await cancelProduction(db, productions[0].id, 1)).toBe("already");
@@ -1553,7 +1709,8 @@ import { getCostData, type CostData } from "./costs-repo";
 import type { D1Database } from "./db/d1";
 import { round3, totalFor, type Need, type PlanLine } from "./materials";
 
-export type MovementReason = "arrivo" | "correzione" | "uso_altro" | "produzione" | "annullo_produzione";
+export type MovementReason =
+  "arrivo" | "correzione" | "uso_altro" | "produzione" | "annullo_produzione";
 
 export interface MovementRow {
   id: number;
@@ -1630,8 +1787,20 @@ export async function addMaterial(
            stock_qty, updated_at, updated_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(code, v.name, v.category, v.unit, v.packQty, v.packPriceCents, v.supplier, v.url, v.note,
-        round3(initialStock), at, by),
+      .bind(
+        code,
+        v.name,
+        v.category,
+        v.unit,
+        v.packQty,
+        v.packPriceCents,
+        v.supplier,
+        v.url,
+        v.note,
+        round3(initialStock),
+        at,
+        by,
+      ),
     db
       .prepare(
         `INSERT INTO material_movements (item_id, delta, reason, note, created_at, created_by)
@@ -1662,7 +1831,9 @@ export async function recordArrival(
          VALUES (?, ?, 'arrivo', ?, ?, ?)`,
       )
       .bind(itemId, d, note, now(), by),
-    db.prepare("UPDATE cost_items SET stock_qty = round(stock_qty + ?, 3) WHERE id = ?").bind(d, itemId),
+    db
+      .prepare("UPDATE cost_items SET stock_qty = round(stock_qty + ?, 3) WHERE id = ?")
+      .bind(d, itemId),
   ]);
   return true;
 }
@@ -1716,7 +1887,9 @@ export async function recordProduction(
              VALUES (?, ?, 'produzione', ${lastId}, ?, ?)`,
           )
           .bind(n.item.id, -used, at, by),
-        db.prepare("UPDATE cost_items SET stock_qty = round(stock_qty - ?, 3) WHERE id = ?").bind(used, n.item.id),
+        db
+          .prepare("UPDATE cost_items SET stock_qty = round(stock_qty - ?, 3) WHERE id = ?")
+          .bind(used, n.item.id),
       ];
     }),
   ]);
@@ -1738,7 +1911,9 @@ export async function cancelProduction(
   if (!row) return "missing";
   if (row.cancelled_at) return "already";
   const moves = await db
-    .prepare("SELECT item_id, delta FROM material_movements WHERE production_id = ? AND reason = 'produzione'")
+    .prepare(
+      "SELECT item_id, delta FROM material_movements WHERE production_id = ? AND reason = 'produzione'",
+    )
     .bind(id)
     .all<{ item_id: number; delta: number }>();
   const at = now();
@@ -1747,7 +1922,9 @@ export async function cancelProduction(
   await db.batch([
     ...moves.results.flatMap((m) => [
       db
-        .prepare(`UPDATE cost_items SET stock_qty = round(stock_qty - ?, 3) WHERE id = ? AND ${notReturned}`)
+        .prepare(
+          `UPDATE cost_items SET stock_qty = round(stock_qty - ?, 3) WHERE id = ? AND ${notReturned}`,
+        )
         .bind(m.delta, m.item_id, id, m.item_id),
       db
         .prepare(
@@ -1757,7 +1934,9 @@ export async function cancelProduction(
         .bind(m.item_id, -m.delta, id, at, by, id, m.item_id),
     ]),
     db
-      .prepare("UPDATE productions SET cancelled_at = ?, cancelled_by = ? WHERE id = ? AND cancelled_at IS NULL")
+      .prepare(
+        "UPDATE productions SET cancelled_at = ?, cancelled_by = ? WHERE id = ? AND cancelled_at IS NULL",
+      )
       .bind(at, by, id),
   ]);
   return "ok";
@@ -1776,6 +1955,7 @@ Expected: PASS.
 ### Task 5: Azioni server e pagina Produzione
 
 **Files:**
+
 - Create: `src/components/ui/field-classes.ts`
 - Create: `src/app/(cassa)/produzione/actions.ts`
 - Create: `src/app/(cassa)/produzione/page.tsx`
@@ -1790,6 +1970,7 @@ Expected: PASS.
 - Modify: `src/components/layout/main-nav.tsx`
 
 **Interfaces:**
+
 - Consumes: tutto dai Task 1–4.
 - Produces (azioni, tutte `Promise<ActionResult>` con `type ActionResult = { ok: true } | { ok: false; error: string }`):
   - `saveMaterialAction(id: number | null, data: Record<string, string>)` — campi `name, category, unit, packQty, packPrice, supplier, url, note`, e per le nuove `initialStock`
@@ -1863,7 +2044,13 @@ import {
   parseProductionInput,
   shortages,
 } from "@/lib/materials";
-import { addMaterial, cancelProduction, recordArrival, recordCount, recordProduction } from "@/lib/materials-repo";
+import {
+  addMaterial,
+  cancelProduction,
+  recordArrival,
+  recordCount,
+  recordProduction,
+} from "@/lib/materials-repo";
 import { systemLog } from "@/lib/system-log";
 import { formatAmount } from "./format";
 
@@ -1874,7 +2061,8 @@ export type ProductionResult =
 
 const NOT_LOGGED: ActionResult = { ok: false, error: "Sessione scaduta: accedi di nuovo." };
 const FAILED: ActionResult = { ok: false, error: "Salvataggio non riuscito: riprova tra poco." };
-const validId = (id: unknown): id is number => typeof id === "number" && Number.isInteger(id) && id > 0;
+const validId = (id: unknown): id is number =>
+  typeof id === "number" && Number.isInteger(id) && id > 0;
 
 /** Esegue la scrittura; un errore imprevisto va nel registro di sistema e torna come messaggio. */
 async function guarded(what: string, fn: () => Promise<ActionResult>): Promise<ActionResult> {
@@ -1891,7 +2079,10 @@ async function guarded(what: string, fn: () => Promise<ActionResult>): Promise<A
   }
 }
 
-export async function saveMaterialAction(id: number | null, data: Record<string, string>): Promise<ActionResult> {
+export async function saveMaterialAction(
+  id: number | null,
+  data: Record<string, string>,
+): Promise<ActionResult> {
   const me = await currentUser();
   if (!me) return NOT_LOGGED;
   if (id !== null && !validId(id)) return { ok: false, error: "Voce non valida." };
@@ -1918,7 +2109,10 @@ export async function deleteMaterialAction(id: number): Promise<ActionResult> {
   if (!validId(id)) return { ok: false, error: "Voce non valida." };
   return guarded("eliminazione materia prima", async () => {
     if (!(await deleteCostItem(getDb(), id))) {
-      return { ok: false, error: "La voce è usata in una formula o in una produzione: non si può eliminare." };
+      return {
+        ok: false,
+        error: "La voce è usata in una formula o in una produzione: non si può eliminare.",
+      };
     }
     refresh();
     return { ok: true };
@@ -1944,7 +2138,10 @@ export async function arrivalAction(
   });
 }
 
-export async function countAction(itemId: number, data: { counted: string; note: string }): Promise<ActionResult> {
+export async function countAction(
+  itemId: number,
+  data: { counted: string; note: string },
+): Promise<ActionResult> {
   const me = await currentUser();
   if (!me) return NOT_LOGGED;
   if (!validId(itemId)) return { ok: false, error: "Voce non valida." };
@@ -1975,7 +2172,8 @@ export async function productionAction(data: {
   const r = await guarded("registrazione produzione", async () => {
     const db = getDb();
     const { products, recipe, items } = await getCostData(db);
-    if (!products.some((p) => p.id === line.productId)) return { ok: false, error: "Formula non trovata." };
+    if (!products.some((p) => p.id === line.productId))
+      return { ok: false, error: "Formula non trovata." };
     const needs = formulaNeeds(line.productId, recipe, items, line.fragranceId);
     if (!needs.ok) return needs;
     const missing = shortages(needs.value, line.qty);
@@ -2042,7 +2240,10 @@ export async function deleteFormulaAction(id: number): Promise<ActionResult> {
   if (!validId(id)) return { ok: false, error: "Formula non valida." };
   return guarded("eliminazione formula", async () => {
     if (!(await deleteCostProduct(getDb(), id))) {
-      return { ok: false, error: "La formula è usata da una produzione registrata: non si può eliminare." };
+      return {
+        ok: false,
+        error: "La formula è usata da una produzione registrata: non si può eliminare.",
+      };
     }
     refresh();
     return { ok: true };
@@ -2082,10 +2283,18 @@ export function ProducibleTable({ rows }: { rows: ProducibleRow[] }) {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={`${r.productId}-${r.fragrance?.id ?? 0}`} className="border-b border-linea last:border-0">
+            <tr
+              key={`${r.productId}-${r.fragrance?.id ?? 0}`}
+              className="border-b border-linea last:border-0"
+            >
               <td className="px-4 py-2.5">{r.productName}</td>
               <td className="px-4 py-2.5">{r.fragrance?.name ?? "—"}</td>
-              <td className={cn("px-4 py-2.5 text-right font-semibold tabular-nums", r.pieces === 0 && "text-mattone")}>
+              <td
+                className={cn(
+                  "px-4 py-2.5 text-right font-semibold tabular-nums",
+                  r.pieces === 0 && "text-mattone",
+                )}
+              >
                 {r.error ? "—" : r.pieces}
               </td>
               <td className="px-4 py-2.5 text-muted-foreground">
@@ -2221,7 +2430,10 @@ export function ProductionForm({
       {/* spazio riservato al messaggio: niente salti di layout */}
       <div className="min-h-5" aria-live="polite">
         {error ? (
-          <div role="alert" className="flex flex-col gap-2 rounded-md bg-mattone-chiaro px-4 py-3 text-sm text-mattone">
+          <div
+            role="alert"
+            className="flex flex-col gap-2 rounded-md bg-mattone-chiaro px-4 py-3 text-sm text-mattone"
+          >
             <p>{error}</p>
             {short ? (
               <>
@@ -2232,7 +2444,13 @@ export function ProductionForm({
                     </li>
                   ))}
                 </ul>
-                <Button type="button" variant="outline" className="self-start max-sm:h-11" onClick={() => send(true)} disabled={pending}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start max-sm:h-11"
+                  onClick={() => send(true)}
+                  disabled={pending}
+                >
                   Registra comunque
                 </Button>
               </>
@@ -2262,12 +2480,16 @@ export function RecentProductions({ rows }: { rows: ProductionRow[] }) {
   return (
     <ul className="flex flex-col rounded-lg border border-linea bg-card">
       {rows.map((p) => (
-        <li key={p.id} className="flex flex-col gap-2 border-b border-linea px-4 py-2.5 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+        <li
+          key={p.id}
+          className="flex flex-col gap-2 border-b border-linea px-4 py-2.5 last:border-0 sm:flex-row sm:items-center sm:justify-between"
+        >
           <span className={p.cancelled_at ? "text-muted-foreground line-through" : ""}>
             {p.qty} × {p.product_name}
             {p.fragrance_name ? ` · ${p.fragrance_name}` : ""}
             <span className="text-xs text-muted-foreground">
-              {" "}· {formatEventDateShort(p.created_at.slice(0, 10))}
+              {" "}
+              · {formatEventDateShort(p.created_at.slice(0, 10))}
               {p.created_by_name ? ` · ${p.created_by_name}` : ""}
             </span>
           </span>
@@ -2275,15 +2497,30 @@ export function RecentProductions({ rows }: { rows: ProductionRow[] }) {
             <span className="text-xs text-muted-foreground">annullata</span>
           ) : confirm === p.id ? (
             <span className="flex gap-2 [&>button]:max-sm:h-11 [&>button]:max-sm:flex-1">
-              <Button size="sm" variant="destructive" onClick={() => cancel(p.id)} disabled={pending}>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => cancel(p.id)}
+                disabled={pending}
+              >
                 Annulla produzione
               </Button>
-              <Button size="sm" variant="outline" onClick={() => setConfirm(null)} disabled={pending}>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setConfirm(null)}
+                disabled={pending}
+              >
                 No
               </Button>
             </span>
           ) : (
-            <Button size="sm" variant="outline" className="self-start max-sm:h-10" onClick={() => setConfirm(p.id)}>
+            <Button
+              size="sm"
+              variant="outline"
+              className="self-start max-sm:h-10"
+              onClick={() => setConfirm(p.id)}
+            >
               Annulla
             </Button>
           )}
@@ -2318,7 +2555,11 @@ function ArrivalForm({ item, onDone }: { item: CostItem; onDone: () => void }) {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
         start(async () => {
-          const r = await arrivalAction(item.id, { amount: String(fd.get("amount")), mode, note: String(fd.get("note")) });
+          const r = await arrivalAction(item.id, {
+            amount: String(fd.get("amount")),
+            mode,
+            note: String(fd.get("note")),
+          });
           if (!r.ok) return setError(r.error);
           toast.success(`Arrivo registrato: ${item.name}`);
           onDone();
@@ -2333,7 +2574,12 @@ function ArrivalForm({ item, onDone }: { item: CostItem; onDone: () => void }) {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${id}-mode`}>In</Label>
-          <select id={`${id}-mode`} className={SELECT_CLASS} value={mode} onChange={(e) => setMode(e.target.value as "packs" | "units")}>
+          <select
+            id={`${id}-mode`}
+            className={SELECT_CLASS}
+            value={mode}
+            onChange={(e) => setMode(e.target.value as "packs" | "units")}
+          >
             <option value="packs">confezioni da {formatAmount(item.pack_qty, item.unit)}</option>
             <option value="units">{UNIT_LABELS[item.unit]}</option>
           </select>
@@ -2345,10 +2591,18 @@ function ArrivalForm({ item, onDone }: { item: CostItem; onDone: () => void }) {
         </Label>
         <Input id={`${id}-note`} name="note" maxLength={200} />
       </div>
-      {error ? <p role="alert" className="rounded-md bg-mattone-chiaro px-4 py-3 text-sm text-mattone">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="rounded-md bg-mattone-chiaro px-4 py-3 text-sm text-mattone">
+          {error}
+        </p>
+      ) : null}
       <div className="flex flex-col gap-2 sm:flex-row [&>button]:max-sm:h-11">
-        <Button type="submit" disabled={pending}>{pending ? "Salvataggio…" : "Registra arrivo"}</Button>
-        <Button type="button" variant="outline" onClick={onDone} disabled={pending}>Annulla</Button>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Salvataggio…" : "Registra arrivo"}
+        </Button>
+        <Button type="button" variant="outline" onClick={onDone} disabled={pending}>
+          Annulla
+        </Button>
       </div>
     </form>
   );
@@ -2400,7 +2654,11 @@ export function PlanForm({
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(
     plan.length > 0
-      ? plan.map((l) => ({ productId: l.productId, fragranceId: l.fragranceId ? String(l.fragranceId) : "", qty: String(l.qty) }))
+      ? plan.map((l) => ({
+          productId: l.productId,
+          fragranceId: l.fragranceId ? String(l.fragranceId) : "",
+          qty: String(l.qty),
+        }))
       : [{ productId: formulas[0]?.id ?? 0, fragranceId: "", qty: "" }],
   );
 
@@ -2408,11 +2666,16 @@ export function PlanForm({
     setRows(next);
     const lines: PlanLine[] = next
       .filter((r) => /^\d{1,5}$/.test(r.qty.trim()) && Number(r.qty) > 0)
-      .map((r) => ({ productId: r.productId, fragranceId: r.fragranceId ? Number(r.fragranceId) : null, qty: Number(r.qty) }));
+      .map((r) => ({
+        productId: r.productId,
+        fragranceId: r.fragranceId ? Number(r.fragranceId) : null,
+        qty: Number(r.qty),
+      }));
     const q = encodePlan(lines);
     router.replace(q ? `/produzione?piano=${q}#piano` : "/produzione#piano", { scroll: false });
   };
-  const set = (i: number, patch: Partial<Row>) => apply(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const set = (i: number, patch: Partial<Row>) =>
+    apply(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-linea bg-card p-4 md:p-5">
@@ -2420,19 +2683,50 @@ export function PlanForm({
         const f = formulas.find((x) => x.id === r.productId);
         return (
           <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[2fr_2fr_6rem_auto]">
-            <select aria-label="Formula" className={SELECT_CLASS} value={r.productId} onChange={(e) => set(i, { productId: Number(e.target.value) })}>
+            <select
+              aria-label="Formula"
+              className={SELECT_CLASS}
+              value={r.productId}
+              onChange={(e) => set(i, { productId: Number(e.target.value) })}
+            >
               {formulas.map((x) => (
-                <option key={x.id} value={x.id}>{x.name}</option>
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
               ))}
             </select>
-            <select aria-label="Fragranza" className={`${SELECT_CLASS} max-sm:col-span-2 max-sm:row-start-2`} value={r.fragranceId} disabled={!f?.needsFragrance} onChange={(e) => set(i, { fragranceId: e.target.value })}>
-              <option value="">{f?.needsFragrance ? "Scegli la fragranza…" : "Senza fragranza"}</option>
+            <select
+              aria-label="Fragranza"
+              className={`${SELECT_CLASS} max-sm:col-span-2 max-sm:row-start-2`}
+              value={r.fragranceId}
+              disabled={!f?.needsFragrance}
+              onChange={(e) => set(i, { fragranceId: e.target.value })}
+            >
+              <option value="">
+                {f?.needsFragrance ? "Scegli la fragranza…" : "Senza fragranza"}
+              </option>
               {fragrances.map((x) => (
-                <option key={x.id} value={x.id}>{x.name}</option>
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
               ))}
             </select>
-            <Input aria-label="Pezzi" placeholder="Pezzi" inputMode="numeric" value={r.qty} onChange={(e) => set(i, { qty: e.target.value })} className="max-sm:row-start-3" />
-            <Button type="button" variant="outline" size="icon" aria-label="Togli riga" onClick={() => apply(rows.filter((_, j) => j !== i))} className="max-sm:row-start-1 max-sm:col-start-2">
+            <Input
+              aria-label="Pezzi"
+              placeholder="Pezzi"
+              inputMode="numeric"
+              value={r.qty}
+              onChange={(e) => set(i, { qty: e.target.value })}
+              className="max-sm:row-start-3"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label="Togli riga"
+              onClick={() => apply(rows.filter((_, j) => j !== i))}
+              className="max-sm:col-start-2 max-sm:row-start-1"
+            >
               <X aria-hidden />
             </Button>
           </div>
@@ -2442,7 +2736,9 @@ export function PlanForm({
         type="button"
         variant="outline"
         className="self-start max-sm:h-11"
-        onClick={() => setRows([...rows, { productId: formulas[0]?.id ?? 0, fragranceId: "", qty: "" }])}
+        onClick={() =>
+          setRows([...rows, { productId: formulas[0]?.id ?? 0, fragranceId: "", qty: "" }])
+        }
       >
         <Plus aria-hidden /> Aggiungi riga
       </Button>
@@ -2464,15 +2760,22 @@ export function ShoppingListView({ list, print = false }: { list: ShoppingList; 
   return (
     <div className="flex flex-col gap-4">
       {list.errors.map((e) => (
-        <p key={e} role="alert" className="rounded-md bg-ambra-chiara px-4 py-3 text-sm">{e}</p>
+        <p key={e} role="alert" className="rounded-md bg-ambra-chiara px-4 py-3 text-sm">
+          {e}
+        </p>
       ))}
       {list.groups.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {list.enough.length > 0 ? "Hai già tutto quello che serve." : "Scrivi cosa vuoi produrre per vedere cosa comprare."}
+          {list.enough.length > 0
+            ? "Hai già tutto quello che serve."
+            : "Scrivi cosa vuoi produrre per vedere cosa comprare."}
         </p>
       ) : null}
       {list.groups.map((g) => (
-        <section key={g.supplier ?? "-"} className="flex flex-col gap-2 rounded-lg border border-linea bg-card p-4 break-inside-avoid">
+        <section
+          key={g.supplier ?? "-"}
+          className="flex break-inside-avoid flex-col gap-2 rounded-lg border border-linea bg-card p-4"
+        >
           <h3 className="flex justify-between font-semibold">
             <span>{g.supplier ?? "Senza fornitore"}</span>
             <span className="tabular-nums">{formatEuro(g.totalCents)}</span>
@@ -2482,16 +2785,25 @@ export function ShoppingListView({ list, print = false }: { list: ShoppingList; 
               <li key={r.item.id} className="flex flex-col gap-0.5">
                 <span className="flex justify-between gap-3">
                   <span className="font-medium">{r.item.name}</span>
-                  <span className="tabular-nums">{formatPacks(r)} · {formatEuro(r.costCents)}</span>
+                  <span className="tabular-nums">
+                    {formatPacks(r)} · {formatEuro(r.costCents)}
+                  </span>
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  mancano {formatAmount(r.missing, r.item.unit)} (servono {formatAmount(r.need, r.item.unit)}, in giacenza {formatAmount(r.stock, r.item.unit)})
+                  mancano {formatAmount(r.missing, r.item.unit)} (servono{" "}
+                  {formatAmount(r.need, r.item.unit)}, in giacenza{" "}
+                  {formatAmount(r.stock, r.item.unit)})
                 </span>
                 {r.item.url ? (
                   print ? (
                     <span className="text-xs break-all">{r.item.url}</span>
                   ) : (
-                    <a href={r.item.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-xs underline underline-offset-2">
+                    <a
+                      href={r.item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-0.5 text-xs underline underline-offset-2"
+                    >
                       pagina del prodotto <ExternalLink aria-hidden className="size-3" />
                     </a>
                   )
@@ -2509,7 +2821,10 @@ export function ShoppingListView({ list, print = false }: { list: ShoppingList; 
       ) : null}
       {list.enough.length > 0 ? (
         <p className="text-xs text-muted-foreground">
-          Già in casa: {list.enough.map((r) => `${r.item.name} (${formatAmount(r.need, r.item.unit)})`).join(", ")}
+          Già in casa:{" "}
+          {list.enough
+            .map((r) => `${r.item.name} (${formatAmount(r.need, r.item.unit)})`)
+            .join(", ")}
         </p>
       ) : null}
     </div>
@@ -2538,10 +2853,15 @@ const REASONS: Record<MovementReason, string> = {
 export function MovementsLog({ rows }: { rows: MovementRow[] }) {
   return (
     <details className="rounded-lg border border-linea bg-card">
-      <summary className="cursor-pointer px-4 py-3 font-semibold">Storico movimenti ({rows.length})</summary>
+      <summary className="cursor-pointer px-4 py-3 font-semibold">
+        Storico movimenti ({rows.length})
+      </summary>
       <ul className="flex flex-col border-t border-linea text-sm">
         {rows.map((m) => (
-          <li key={m.id} className="flex justify-between gap-3 border-b border-linea px-4 py-2.5 last:border-0">
+          <li
+            key={m.id}
+            className="flex justify-between gap-3 border-b border-linea px-4 py-2.5 last:border-0"
+          >
             <span>
               {m.item_name} · {REASONS[m.reason]}
               {m.note ? ` · ${m.note}` : ""}
@@ -2550,10 +2870,15 @@ export function MovementsLog({ rows }: { rows: MovementRow[] }) {
                 {m.created_by_name ? ` · ${m.created_by_name}` : ""}
               </span>
             </span>
-            <span className="tabular-nums">{m.delta > 0 ? "+" : ""}{formatAmount(m.delta, m.unit)}</span>
+            <span className="tabular-nums">
+              {m.delta > 0 ? "+" : ""}
+              {formatAmount(m.delta, m.unit)}
+            </span>
           </li>
         ))}
-        {rows.length === 0 ? <li className="px-4 py-2.5 text-muted-foreground">Nessun movimento.</li> : null}
+        {rows.length === 0 ? (
+          <li className="px-4 py-2.5 text-muted-foreground">Nessun movimento.</li>
+        ) : null}
       </ul>
     </details>
   );
@@ -2571,7 +2896,13 @@ import { connection } from "next/server";
 import { Page, PageHeader, Section } from "@/components/layout/page";
 import { buttonVariants } from "@/components/ui/button";
 import { getDb } from "@/lib/db/server";
-import { decodePlan, encodePlan, needsFragrance, producibleTable, shoppingList } from "@/lib/materials";
+import {
+  decodePlan,
+  encodePlan,
+  needsFragrance,
+  producibleTable,
+  shoppingList,
+} from "@/lib/materials";
 import { getProductionData } from "@/lib/materials-repo";
 import { Formulas } from "./formulas";
 import { MaterialsList } from "./materials-list";
@@ -2607,17 +2938,29 @@ export default async function ProduzionePage({ searchParams }: PageProps<"/produ
         title="Formule e ordini materie prime"
         description="Giacenze delle materie prime, quanto puoi produrre e cosa comprare. Le quantità ricavate dalle formule sono arrotondate per eccesso al grammo, ml o pezzo."
       />
-      <Section id="producibile" title="Quanto posso produrre" description="Con le giacenze di oggi.">
+      <Section
+        id="producibile"
+        title="Quanto posso produrre"
+        description="Con le giacenze di oggi."
+      >
         <ProducibleTable rows={producibleTable(data.products, data.recipe, data.items)} />
       </Section>
-      <Section id="produzione" title="Registra produzione" description="Scala dalle giacenze le materie prime usate.">
+      <Section
+        id="produzione"
+        title="Registra produzione"
+        description="Scala dalle giacenze le materie prime usate."
+      >
         <ProductionForm formulas={formulas} fragrances={fragrances} />
         <RecentProductions rows={data.productions} />
       </Section>
       <Section id="materie" title="Materie prime">
         <MaterialsList items={data.items} usedIds={usedIds} />
       </Section>
-      <Section id="formule" title="Formule" description="Quantità per un pezzo. La fragranza si sceglie in produzione.">
+      <Section
+        id="formule"
+        title="Formule"
+        description="Quantità per un pezzo. La fragranza si sceglie in produzione."
+      >
         <Formulas products={data.products} recipe={data.recipe} items={data.items} />
       </Section>
       <Section
@@ -2625,7 +2968,10 @@ export default async function ProduzionePage({ searchParams }: PageProps<"/produ
         title="Piano e lista della spesa"
         actions={
           plan.length > 0 ? (
-            <Link href={`/produzione/lista?piano=${encodePlan(plan)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Link
+              href={`/produzione/lista?piano=${encodePlan(plan)}`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
               Stampa / salva PDF
             </Link>
           ) : null
@@ -2666,11 +3012,13 @@ Expected: migrazione 0025 applicata; typecheck pulito per `produzione/` (gli err
 ### Task 6: Lista della spesa stampabile
 
 **Files:**
+
 - Create: `src/app/(cassa)/produzione/lista/page.tsx`
 - Create: `src/app/(cassa)/produzione/lista/print-button.tsx`
 - Modify: `src/components/layout/app-shell.tsx` (solo se il menu in basso del telefono o altri elementi non hanno già `print:hidden`)
 
 **Interfaces:**
+
 - Consumes: `getProductionData`, `decodePlan`, `shoppingList`, `ShoppingListView` (Task 3–5).
 
 - [ ] **Step 1: Pulsante di stampa**
@@ -2686,7 +3034,7 @@ import { Button } from "@/components/ui/button";
 /** Stampa o, da Safari, "Esporta come PDF". */
 export function PrintButton() {
   return (
-    <Button className="print:hidden max-sm:h-11" onClick={() => window.print()}>
+    <Button className="max-sm:h-11 print:hidden" onClick={() => window.print()}>
       <Printer aria-hidden /> Stampa / salva PDF
     </Button>
   );
@@ -2718,7 +3066,10 @@ export default async function ListaSpesaPage({ searchParams }: PageProps<"/produ
   const list = shoppingList(plan, data.products, data.recipe, data.items);
   const names = new Map(data.products.map((p) => [p.id, p.name]));
   const frag = new Map(data.items.map((i) => [i.id, i.name]));
-  const today = new Intl.DateTimeFormat("it-IT", { dateStyle: "long", timeZone: "Europe/Rome" }).format(new Date());
+  const today = new Intl.DateTimeFormat("it-IT", {
+    dateStyle: "long",
+    timeZone: "Europe/Rome",
+  }).format(new Date());
 
   return (
     <Page className="mx-auto max-w-3xl print:max-w-none">
@@ -2741,7 +3092,10 @@ export default async function ListaSpesaPage({ searchParams }: PageProps<"/produ
         </ul>
       </section>
       <ShoppingListView list={list} print />
-      <Link href={`/produzione?piano=${encodePlan(plan)}#piano`} className="text-sm underline underline-offset-2 print:hidden">
+      <Link
+        href={`/produzione?piano=${encodePlan(plan)}#piano`}
+        className="text-sm underline underline-offset-2 print:hidden"
+      >
         Torna al piano
       </Link>
     </Page>
@@ -2763,12 +3117,14 @@ Con `npm run dev` già avviato dall'utente su :3000 (non avviarne un secondo), a
 ### Task 7: Costi diventa Margini (sola lettura per voci e formule)
 
 **Files:**
+
 - Move: `src/app/(cassa)/costi/` → `src/app/(cassa)/margini/` (`git mv`)
 - Delete: `src/app/(cassa)/margini/cost-items.tsx`
 - Modify: `src/app/(cassa)/margini/page.tsx`, `product-card.tsx`, `actions.ts`, `cost-settings.tsx` (solo import di `SELECT_CLASS` se lo usa)
 - Modify: `next.config.ts`
 
 **Interfaces:**
+
 - Consumes: `parseCostProductHead`, `updateCostProductHead`, `deleteCostProduct(): Promise<boolean>`, `AnalyzedLine.key`/`warning` (Task 2); `SELECT_CLASS`, `TEXTAREA_CLASS` (Task 5).
 
 - [ ] **Step 1: Sposta la cartella e il redirect**
@@ -2783,7 +3139,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/costi", destination: "/margini", permanent: true }];
   },
-  turbopack: { /* invariato */ },
+  turbopack: {/* invariato */},
 };
 ```
 
@@ -2811,7 +3167,10 @@ export interface CostProductForm {
 }
 
 /** Nome, descrizione e prezzo di vendita; le righe della formula si cambiano in Produzione. */
-export async function saveCostProductAction(id: number, data: CostProductForm): Promise<CostResult> {
+export async function saveCostProductAction(
+  id: number,
+  data: CostProductForm,
+): Promise<CostResult> {
   const me = await currentUser();
   if (!me) return NOT_LOGGED;
   if (!validId(id)) return { ok: false, error: "Prodotto non valido." };
@@ -2827,7 +3186,10 @@ export async function deleteCostProductAction(id: number): Promise<CostResult> {
   if (!me) return NOT_LOGGED;
   if (!validId(id)) return { ok: false, error: "Prodotto non valido." };
   if (!(await deleteCostProduct(getDb(), id))) {
-    return { ok: false, error: "Il prodotto è usato da una produzione registrata: non si può eliminare." };
+    return {
+      ok: false,
+      error: "Il prodotto è usato da una produzione registrata: non si può eliminare.",
+    };
   }
   refresh();
   return { ok: true };
@@ -2847,6 +3209,7 @@ export async function saveCostSettingsAction(data: Record<string, string>): Prom
 - [ ] **Step 3: Scheda prodotto**
 
 In `src/app/(cassa)/margini/product-card.tsx`:
+
 - Rimuovi `NewProduct` e, in `ProductForm`, tutto ciò che riguarda `lines`, `free`, `newItem` e la sezione "Ricetta"; il modulo ha solo nome, descrizione, prezzo e "Elimina prodotto" (con conferma; mostra l'errore restituito se ci sono produzioni). `ProductForm` non riceve più `items`.
 - Nell'elenco delle righe della scheda usa `key={l.key}` e, se `l.warning`, mostra sotto la riga `<span className="text-xs text-ambra">{l.warning}</span>`.
 - Sotto le righe aggiungi `<Link href="/produzione#formule" className="text-xs underline underline-offset-2">Modifica la formula in Produzione</Link>`.
@@ -2885,11 +3248,13 @@ export default async function MarginiPage() {
         title="Margini"
         description={
           <>
-            Costo di produzione di un pezzo, guadagno e margine sul prezzo di vendita. Importi IVA inclusa;
-            spedizioni dei fornitori, etichette e commissioni escluse. Materie prime, prezzi d'acquisto e
-            formule si cambiano in{" "}
-            <Link href="/produzione" className="underline underline-offset-2">Produzione</Link>; i prezzi del
-            negozio non vengono toccati.
+            Costo di produzione di un pezzo, guadagno e margine sul prezzo di vendita. Importi IVA
+            inclusa; spedizioni dei fornitori, etichette e commissioni escluse. Materie prime,
+            prezzi d'acquisto e formule si cambiano in{" "}
+            <Link href="/produzione" className="underline underline-offset-2">
+              Produzione
+            </Link>
+            ; i prezzi del negozio non vengono toccati.
           </>
         }
       />
@@ -2924,6 +3289,7 @@ Expected: PASS.
 ### Task 8: Importazione dei costi con le categorie
 
 **Files:**
+
 - Modify: `scripts/import-costs.mjs`
 
 - [ ] **Step 1: Aggiungi la categoria**
@@ -2966,6 +3332,7 @@ Expected: nessun errore; le voci già presenti non vengono sovrascritte (`ON CON
 ### Task 9: Verifiche, documentazione, commit
 
 **Files:**
+
 - Modify: `TODO.md`, `STORICO.md`, `AGENTS.md`/memoria solo se serve
 
 - [ ] **Step 1: Controlli completi**
@@ -2976,6 +3343,7 @@ Expected: tutto pulito; annota la dimensione compressa del Worker.
 - [ ] **Step 2: Prova a mano in locale (utente temporaneo)**
 
 Con il server di Andrea su :3000: crea un utente temporaneo con `npm run user:password` (vedi lo script), entra, e in `/produzione`:
+
 1. aggiungi due fragranze di esempio (g), cera, bicchieri, tubi con giacenza iniziale;
 2. controlla "Quanto posso produrre" e la voce limitante;
 3. registra una produzione con fragranza insufficiente → avviso → "Registra comunque" → giacenza rossa;
@@ -2983,7 +3351,7 @@ Con il server di Andrea su :3000: crea un utente temporaneo con `npm run user:pa
 5. arrivo "2,5" confezioni, correzione a 0;
 6. piano con due righe → lista per fornitore → "Stampa / salva PDF" → anteprima di stampa;
 7. `/costi` porta a `/margini`; la riga fragranza mostra "Fragranze (media di 2)".
-Screenshot a 390 e 1440 px di `/produzione`, `/produzione/lista` e `/margini`. Alla fine elimina l'utente temporaneo e i dati di prova (solo quelli creati ora).
+   Screenshot a 390 e 1440 px di `/produzione`, `/produzione/lista` e `/margini`. Alla fine elimina l'utente temporaneo e i dati di prova (solo quelli creati ora).
 
 - [ ] **Step 3: Documentazione**
 
