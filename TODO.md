@@ -61,6 +61,30 @@ Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli in
 
 ---
 
+## Step 44 – Magazzino unico, Produzione candele e spray, Lista della spesa 🆕
+
+Sostituisce lo Step 43 (Andrea non è convinto). Design: [docs/superpowers/specs/2026-12-11-magazzino-produzione-design.md](docs/superpowers/specs/2026-12-11-magazzino-produzione-design.md).
+
+**In breve (concordato con Andrea il 2026-12-11)**
+
+- Via Margini; la sezione Statistiche diventa "Magazzino e dati": Statistiche, Magazzino, Produzione candele, Produzione spray, Lista della spesa.
+- Magazzino unico senza prezzi (Ingredienti, Accessori, Fragranze), unità g/ml/pz, uso candele/spray/entrambi; giacenza in sola lettura con "Arrivati" e "Correggi".
+- Produzione candele e spray: calcolatore, cosa puoi realizzare (con la materia che limita), formula modificabile.
+- Lista della spesa: produzione unica divisa in Candele e Spray, "Prodotta" riga per riga che scala il magazzino o si blocca se manca qualcosa; da comprare con serve · hai · manca.
+
+### Da fare
+
+- [x] Design concordato con Andrea e spec scritta
+- [ ] Spec rivista da Andrea
+- [ ] Piano di implementazione
+- [ ] Ramo separato: migrazione 0027, logica, repository, pagine, menu, rimandi, test
+- [ ] Verifiche e prova in anteprima a 390 e 1440 px
+- [ ] Online: controlli in sola lettura, merge su `main`, migrazione, push
+
+**Fatto quando**: il magazzino mostra tutte le materie con giacenza, arrivi e correzioni; le due produzioni calcolano il fabbisogno e cosa si può realizzare; la Lista della spesa mostra la produzione con serve · hai · manca e "Prodotta" scala il magazzino.
+
+---
+
 ## Idee da valutare
 
 Proposte non ancora decise; diventano step solo dopo il via.
