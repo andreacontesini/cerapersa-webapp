@@ -35,7 +35,7 @@ Niente prezzi: i margini spariscono.
 | Prodotta                            | Riga per riga (scelta A).                                                                                                                                                                     |
 | Lista della spesa                   | Tutte le materie con serve · hai · manca, il manca in evidenza (scelta B).                                                                                                                    |
 | Materia insufficiente su "Prodotta" | **Blocca**: non scala nulla e dice cosa manca (scelta A).                                                                                                                                     |
-| Palo santo                          | Esce dalla produzione; gli stick restano in magazzino come elemento normale (scelta A).                                                                                                       |
+| Palo santo                          | Esce dalla produzione e anche dal magazzino: gli stick non si copiano (Andrea, rilettura della spec).                                                                                         |
 | Cosa puoi realizzare                | Conta **tutte** le materie della formula e dice quale limita (scelta A).                                                                                                                      |
 | Dati                                | Tabelle nuove (approccio A). Le tabelle vecchie restano su D1, non usate.                                                                                                                     |
 | Storico movimenti                   | Registrato su D1, non mostrato a schermo.                                                                                                                                                     |
@@ -88,7 +88,7 @@ Niente prezzi: i margini spariscono.
 Note sulle colonne:
 
 - `stock_qty ≥ 0` è garantito anche da D1: "Prodotta" si blocca se una giacenza andrebbe sotto zero.
-- Le unità sono solo g, ml e pz, per decisione di Andrea. Gli stick di palo santo diventano pz.
+- Le unità sono solo g, ml e pz, per decisione di Andrea.
 
 **`stock_movements`** (registro dei movimenti)
 
@@ -131,7 +131,7 @@ Senza fragranza una riga non ha senso, quindi se la fragranza viene eliminata la
 ### Copia dei dati
 
 1. Da `fragrances` (34 online): name, original_name, supplier, url, uses, stock_g → `stock_qty`, note. Categoria `fragranze`, unità `g`.
-2. Da `cost_items` con `category <> 'fragranza'`, che online sono 9 voci. Il nome resta, la giacenza riparte da 0 e il prezzo non viene copiato.
+2. Da `cost_items` con `category <> 'fragranza'`, tranne gli stick di palo santo (`code = 'palo_santo_stick'`): online sono 8 voci. Il nome resta, la giacenza riparte da 0 e il prezzo non viene copiato.
 
    **Categoria per codice**:
 
@@ -140,9 +140,9 @@ Senza fragranza una riga non ha senso, quindi se la fragranza viene eliminata la
    | Ingredienti | `cera_soia_sp50`, `alcool_96`, `acqua_demineralizzata`                |
    | Accessori   | tutte le altre, comprese quelle senza codice (es. "Adesivi stoppini") |
 
-   **Uso dalle formule**: candele se la voce è solo nella formula `candela`, spray se è solo in `spray`, entrambi negli altri casi (compreso chi non è in nessuna formula: adesivi, palo santo).
+   **Uso dalle formule**: candele se la voce è solo nella formula `candela`, spray se è solo in `spray`, entrambi negli altri casi (compreso chi non è in nessuna formula, come gli adesivi).
 
-   **Unità**: `stick` diventa `pz`; le altre restano. Online l'alcool è in ml.
+   **Unità**: restano quelle di oggi (online l'alcool è in ml); un'eventuale voce in `stick` diventa `pz`.
 
    **Note**: si copia la nota esistente.
 
@@ -251,7 +251,7 @@ Arrotondamenti:
   - fragranze con note e usi diversi;
   - voci senza codice;
   - alcool in ml;
-  - palo santo a stick;
+  - stick di palo santo, che non vengono copiati;
   - formula candela con la voce Fragranza;
   - piano con righe del palo santo e con fragranza nulla.
 - **Test della logica**: esempi calcolati a mano nei commenti, compresa la materia che limita e la parità con la fragranza.

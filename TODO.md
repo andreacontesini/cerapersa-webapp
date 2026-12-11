@@ -75,7 +75,7 @@ Sostituisce lo Step 43 (Andrea non è convinto). Design: [docs/superpowers/specs
 ### Da fare
 
 - [x] Design concordato con Andrea e spec scritta
-- [ ] Spec rivista da Andrea
+- [x] Spec rivista da Andrea (stick di palo santo tolti anche dal magazzino)
 - [ ] Piano di implementazione
 - [ ] Ramo separato: migrazione 0027, logica, repository, pagine, menu, rimandi, test
 - [ ] Verifiche e prova in anteprima a 390 e 1440 px
