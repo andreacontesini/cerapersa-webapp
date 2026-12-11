@@ -80,7 +80,10 @@ const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 
 /** Numero scritto a mano con al massimo 3 decimali ("12,5") o null. */
 function parseNumber(text: unknown): number | null {
-  const v = str(text).trim().replace(",", ".");
+  const raw = str(text).trim();
+  // "1.000" all'italiana sono mille, non uno: col punto e tre cifre si chiede la virgola
+  if (/^\d+\.\d{3}$/.test(raw)) return null;
+  const v = raw.replace(",", ".");
   if (!/^\d{1,6}(\.\d{1,3})?$/.test(v)) return null;
   return Number(v);
 }
@@ -150,7 +153,8 @@ export function parseStockItemInput(data: Record<string, unknown>): Parsed<Stock
   if (v.category !== "fragranze") {
     return { ok: true, value: { ...v, originalName: null, supplier: null, url: null } };
   }
-  return { ok: true, value: v };
+  // La formula conta la fragranza in grammi: una fragranza è sempre in g
+  return { ok: true, value: { ...v, unit: "g" } };
 }
 
 export interface FormulaInput {

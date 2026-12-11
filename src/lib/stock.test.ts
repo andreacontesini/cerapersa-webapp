@@ -105,3 +105,22 @@ describe("magazzino: letture e testi", () => {
     );
   });
 });
+
+describe("revisione finale", () => {
+  it("una fragranza si salva sempre in grammi", () => {
+    const r = parseStockItemInput({
+      name: "Nuova",
+      category: "fragranze",
+      unit: "pz",
+      uses: "candele",
+    });
+    expect(r).toMatchObject({ ok: true, value: { unit: "g" } });
+  });
+
+  it("il punto con tre cifre (migliaia all'italiana) è rifiutato", () => {
+    expect(parseQty("1.000")).toBeNull();
+    expect(parseStock("2.500")).toBeNull();
+    expect(parseQty("12.5")).toBe(12.5);
+    expect(parseQty("1,000")).toBe(1);
+  });
+});

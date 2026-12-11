@@ -352,19 +352,28 @@ function ItemForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={field("unit")}>Unità</Label>
-          <select
-            id={field("unit")}
-            name="unit"
-            className={SELECT_CLASS}
-            defaultValue={item?.unit ?? (isFragrance ? "g" : "pz")}
-          >
-            {STOCK_UNITS.map((u) => (
-              <option key={u} value={u}>
-                {u}
-              </option>
-            ))}
-          </select>
-          {item ? (
+          {isFragrance ? (
+            <>
+              <input type="hidden" name="unit" value="g" />
+              <p id={field("unit")} className="flex h-10 items-center text-sm">
+                g (le fragranze si contano in grammi)
+              </p>
+            </>
+          ) : (
+            <select
+              id={field("unit")}
+              name="unit"
+              className={SELECT_CLASS}
+              defaultValue={item?.unit ?? "pz"}
+            >
+              {STOCK_UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {u}
+                </option>
+              ))}
+            </select>
+          )}
+          {item && !isFragrance ? (
             <p className="text-xs text-muted-foreground">
               Cambiare l&apos;unità non converte la giacenza: correggila dopo.
             </p>
