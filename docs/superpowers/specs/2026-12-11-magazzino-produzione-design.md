@@ -144,7 +144,7 @@ Senza fragranza una riga non ha senso, quindi se la fragranza viene eliminata la
 
    **Unità**: restano quelle di oggi (online l'alcool è in ml); un'eventuale voce in `stick` diventa `pz`.
 
-   **Note**: si copia la nota esistente.
+   **Note**: non si copiano. Sono appunti sui prezzi di acquisto, e lo Step 44 non ha prezzi. Delle note delle fragranze si tolgono "Prezzo: …" e "Prezzo da inserire".
 
    **Nomi uguali** a una fragranza non dovrebbero esserci. La migrazione fallisce se ci sono: prima della migrazione online si controlla in sola lettura.
 

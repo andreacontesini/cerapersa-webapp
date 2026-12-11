@@ -76,7 +76,7 @@ Sostituisce lo Step 43 (Andrea non è convinto). Design: [docs/superpowers/specs
 
 - [x] Design concordato con Andrea e spec scritta
 - [x] Spec rivista da Andrea (stick di palo santo tolti anche dal magazzino)
-- [ ] Piano di implementazione
+- [x] Piano di implementazione ([docs/superpowers/plans/2026-12-11-magazzino-produzione.md](docs/superpowers/plans/2026-12-11-magazzino-produzione.md))
 - [ ] Ramo separato: migrazione 0027, logica, repository, pagine, menu, rimandi, test
 - [ ] Verifiche e prova in anteprima a 390 e 1440 px
 - [ ] Online: controlli in sola lettura, merge su `main`, migrazione, push
