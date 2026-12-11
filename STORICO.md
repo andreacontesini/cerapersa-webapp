@@ -818,6 +818,17 @@ Sostituisce lo Step 43 (Andrea non è convinto). Design: [docs/superpowers/specs
 
 ---
 
+## Step 45 – Magazzino solo da computer, pagine sempre aggiornate ✅
+
+Richiesta di Andrea del 2026-12-11, dopo lo Step 44.
+
+- [x] Sul telefono la sezione "Magazzino e dati" diventa "Statistiche", senza la riga delle sottovoci; Magazzino, Produzione candele e spray e Lista della spesa mostrano "Apri questa pagina dal computer" con il link alle Statistiche (la stampa resta completa)
+- [x] Magazzino, produzioni e lista si aggiornano da sole quando si torna sulla finestra (app del Dock, un'altra finestra o modifiche dal telefono), senza ricaricare
+- [x] Prova in anteprima: due finestre (formula cambiata nell'altra, prima vecchia → ora aggiornata), calcolatore, Prodotta, stampa, rimandi, telefono a 390 px; worker 1,90 MiB
+
+**Fatto quando**: dal telefono si vedono solo le Statistiche; dal computer le pagine del magazzino mostrano sempre i dati attuali senza ricaricare.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

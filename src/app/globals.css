@@ -190,6 +190,12 @@
 :root:has([data-subnav]) {
   --subnav-h: 2.25rem;
 }
+/* Riga solo dal tablet in su (voci da computer): sul telefono non occupa spazio */
+@media (max-width: 47.99rem) {
+  :root:has([data-subnav="desktop"]) {
+    --subnav-h: 0px;
+  }
+}
 
 /*
  * Schermata di avvio (components/boot/boot-splash.tsx). La percentuale è un contatore CSS,

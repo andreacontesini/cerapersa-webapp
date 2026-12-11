@@ -19,6 +19,8 @@ interface NavChild {
   label: string;
   /** Solo con un evento attivo (altrimenti la voce non c'è) */
   needsEvent?: boolean;
+  /** Solo dal tablet in su: sul telefono la pagina mostra l'avviso "apri dal computer" */
+  desktopOnly?: boolean;
 }
 
 const LINKS = [
@@ -40,14 +42,16 @@ const LINKS = [
   {
     href: "/statistiche",
     label: "Magazzino e dati",
+    // Sul telefono restano solo le statistiche: magazzino e produzione si usano dal computer
+    phoneLabel: "Statistiche",
     icon: ChartColumn,
     needsEvent: false,
     children: [
       { href: "/statistiche", label: "Statistiche" },
-      { href: "/magazzino", label: "Magazzino" },
-      { href: "/produzione/candele", label: "Produzione candele" },
-      { href: "/produzione/spray", label: "Produzione spray" },
-      { href: "/lista-spesa", label: "Lista della spesa" },
+      { href: "/magazzino", label: "Magazzino", desktopOnly: true },
+      { href: "/produzione/candele", label: "Produzione candele", desktopOnly: true },
+      { href: "/produzione/spray", label: "Produzione spray", desktopOnly: true },
+      { href: "/lista-spesa", label: "Lista della spesa", desktopOnly: true },
     ] as NavChild[],
   },
 ] as const;
@@ -188,7 +192,8 @@ export function MobileNav({ hasEvent, badges }: { hasEvent: boolean; badges: Nav
     >
       <ul className={cn("grid h-16 px-1", sections.length === 4 ? "grid-cols-4" : "grid-cols-3")}>
         {sections.map((section) => {
-          const { href, label, icon: Icon } = section;
+          const { href, icon: Icon } = section;
+          const label = "phoneLabel" in section ? section.phoneLabel : section.label;
           const active = nav.isSectionActive(section);
           // Voce attiva: icona e testo scuri e una breve linea sul bordo superiore della barra
           const className = cn(
@@ -230,11 +235,16 @@ export function SubNav({ hasEvent, badges }: { hasEvent: boolean; badges: NavBad
   const section = LINKS.find((s) => nav.isSectionActive(s));
   const children = section ? visibleChildren(section, hasEvent) : [];
   if (children.length < 2) return null;
+  // Sul telefono la riga serve solo se restano almeno due voci (globals.css: data-subnav="desktop")
+  const phone = children.filter((c) => !c.desktopOnly).length >= 2;
   return (
     <nav
       aria-label={`Pagine di ${section!.label}`}
-      data-subnav
-      className="flex h-9 items-stretch gap-1 overflow-x-auto border-t border-linea/60 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))] sm:px-4"
+      data-subnav={phone ? "" : "desktop"}
+      className={cn(
+        "flex h-9 items-stretch gap-1 overflow-x-auto border-t border-linea/60 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(0.5rem,env(safe-area-inset-left))] sm:px-4",
+        !phone && "max-md:hidden",
+      )}
     >
       {children.map(({ href, label }) => {
         const active = nav.isActive(href);
