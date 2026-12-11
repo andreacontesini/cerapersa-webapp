@@ -11,8 +11,8 @@ import { cn } from "@/lib/utils";
  * Sezioni: prima la Cassa (la più usata), poi l'evento e il carico dei pezzi; in fondo le
  * statistiche. Le voci figlie stanno in una riga sotto l'intestazione,
  * solo dentro la loro sezione: sotto Cassa le vendite dell'evento (solo con un evento attivo),
- * sotto Statistiche i margini e la produzione (materie prime e formule). Senza evento attivo Carico e Vendite evento non ci
- * sono; la Cassa serve alle vendite dirette (che si vedono ed eliminano dalle Statistiche).
+ * sotto Statistiche i margini, la produzione (calcolatore e formule) e le fragranze. Senza evento
+ * attivo Carico e Vendite evento non ci sono; la Cassa serve alle vendite dirette (che si vedono ed eliminano dalle Statistiche).
  */
 interface NavChild {
   href: string;
@@ -36,7 +36,7 @@ const LINKS = [
   },
   { href: "/eventi", label: "Eventi", icon: CalendarDays, needsEvent: false },
   { href: "/carico", label: "Carico", icon: PackageOpen, needsEvent: true },
-  // Dati di tutti i mercatini, margini e produzione: servono anche senza evento attivo
+  // Dati di tutti i mercatini, margini, produzione e fragranze: servono anche senza evento attivo
   {
     href: "/statistiche",
     label: "Statistiche",
@@ -46,6 +46,7 @@ const LINKS = [
       { href: "/statistiche", label: "Statistiche" },
       { href: "/margini", label: "Margini" },
       { href: "/produzione", label: "Produzione" },
+      { href: "/fragranze", label: "Fragranze" },
     ] as NavChild[],
   },
 ] as const;
