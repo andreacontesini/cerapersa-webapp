@@ -77,7 +77,7 @@ describe("migrazione 0026 (fragranze e piano)", () => {
         url: null,
         uses: "entrambi",
         stock_g: 40.5,
-        note: "Nome originale: Forest · Usata per: candele e spray",
+        note: null,
       },
       {
         name: "Lavanda",
@@ -86,7 +86,7 @@ describe("migrazione 0026 (fragranze e piano)", () => {
         url: "https://esempio.it/lavanda",
         uses: "candele",
         stock_g: 15,
-        note: "Nome originale: Lavender Dream · Usata per: candele · Famiglia: Floreale · Prezzo: 6,34 € per 50 g",
+        note: "Famiglia: Floreale · Prezzo: 6,34 € per 50 g",
       },
       {
         name: "Mare",
@@ -95,7 +95,7 @@ describe("migrazione 0026 (fragranze e piano)", () => {
         url: null,
         uses: "spray",
         stock_g: 0,
-        note: "Nome originale: Sea Salt · Usata per: spray · Prezzo da inserire",
+        note: "Prezzo da inserire",
       },
       {
         name: "Scritta a mano",

@@ -45,6 +45,17 @@ SELECT
 FROM cost_items
 WHERE category = 'fragranza' AND (code IS NULL OR code <> 'fragranza');
 
+-- Nome originale e uso hanno ora i loro campi: li tolgo dalla nota, che tiene il resto.
+UPDATE fragrances SET note = NULLIF(trim(
+  replace(replace(replace(replace(replace(replace(note,
+    'Nome originale: ' || COALESCE(original_name, '') || ' · ', ''),
+    'Usata per: candele e spray', ''),
+    'Usata per: candele', ''),
+    'Usata per: spray', ''),
+    ' ·  · ', ' · '),
+    'Nome originale: ' || COALESCE(original_name, ''), ''),
+  ' ·'), '');
+
 -- Riferimenti alle fragranze spostate: le tabelle di produzioni e movimenti non si usano più.
 UPDATE productions SET fragrance_item_id = NULL WHERE fragrance_item_id IN (
   SELECT id FROM cost_items WHERE category = 'fragranza' AND (code IS NULL OR code <> 'fragranza'));
