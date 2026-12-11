@@ -77,8 +77,8 @@ Sostituisce lo Step 43 (Andrea non è convinto). Design: [docs/superpowers/specs
 - [x] Design concordato con Andrea e spec scritta
 - [x] Spec rivista da Andrea (stick di palo santo tolti anche dal magazzino)
 - [x] Piano di implementazione ([docs/superpowers/plans/2026-12-11-magazzino-produzione.md](docs/superpowers/plans/2026-12-11-magazzino-produzione.md))
-- [ ] Ramo separato: migrazione 0027, logica, repository, pagine, menu, rimandi, test
-- [ ] Verifiche e prova in anteprima a 390 e 1440 px
+- [x] Ramo separato: migrazione 0027, logica, repository, pagine, menu, rimandi, test
+- [x] Verifiche e prova in anteprima a 390 e 1440 px (worker 1,90 MiB su 3)
 - [ ] Online: controlli in sola lettura, merge su `main`, migrazione, push
 
 **Fatto quando**: il magazzino mostra tutte le materie con giacenza, arrivi e correzioni; le due produzioni calcolano il fabbisogno e cosa si può realizzare; la Lista della spesa mostra la produzione con serve · hai · manca e "Prodotta" scala il magazzino.
