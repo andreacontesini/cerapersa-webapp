@@ -55,8 +55,8 @@ const ITEM_CATEGORIES = {
   bottiglia_spray_250ml: "packaging",
   stoppino_e_adesivo: "accessori",
 };
-// Voce del JSON che nelle formule diventa la riga generica "fragranza scelta in produzione"
-const GENERIC_FRAGRANCE = "fragranza";
+// Tipo del prodotto (Step 43): decide quali fragranze propone il calcolatore
+const kindOf = (code) => (code === "candela" ? "candela" : code === "spray" ? "spray" : "altro");
 
 const sql = (v) =>
   v === null || v === undefined
@@ -167,16 +167,14 @@ const statements = [
   ...products
     .filter((p) => !existing.has(p.code))
     .flatMap((p) => [
-      `INSERT INTO cost_products (code, name, description, sale_price_cents, sort, updated_at) ` +
-        `VALUES (${[p.code, p.name, p.description, p.price, p.sort, now].map(sql).join(", ")});`,
-      ...p.lines.map((l) =>
-        l.item === GENERIC_FRAGRANCE
-          ? `INSERT INTO cost_recipe_lines (product_id, category, qty) ` +
-            `SELECT p.id, 'fragranza', ${sql(l.qty)} FROM cost_products p ` +
-            `WHERE p.code = ${sql(p.code)};`
-          : `INSERT INTO cost_recipe_lines (product_id, item_id, qty) ` +
-            `SELECT p.id, i.id, ${sql(l.qty)} FROM cost_products p, cost_items i ` +
-            `WHERE p.code = ${sql(p.code)} AND i.code = ${sql(l.item)};`,
+      `INSERT INTO cost_products (code, name, description, sale_price_cents, kind, sort, updated_at) ` +
+        `VALUES (${[p.code, p.name, p.description, p.price, kindOf(p.code), p.sort, now].map(sql).join(", ")});`,
+      // la riga fragranza va sulla voce Fragranza (code "fragranza"), come ogni altra voce
+      ...p.lines.map(
+        (l) =>
+          `INSERT INTO cost_recipe_lines (product_id, item_id, qty) ` +
+          `SELECT p.id, i.id, ${sql(l.qty)} FROM cost_products p, cost_items i ` +
+          `WHERE p.code = ${sql(p.code)} AND i.code = ${sql(l.item)};`,
       ),
     ]),
 ];
