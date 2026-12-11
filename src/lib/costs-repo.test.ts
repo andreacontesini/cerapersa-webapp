@@ -14,17 +14,14 @@ import { createTestDb } from "./db/sqlite-test";
 
 const wood = {
   name: "Legno",
-  category: "altro" as const,
   unit: "stick" as const,
   packQty: 100,
   packPriceCents: 3000,
-  supplier: "Fornitore",
-  url: null,
   note: null,
 };
 
-const head = { name: "Pacchetto", description: null };
-const onItem = (itemId: number, qty: number) => ({ itemId, category: null, qty });
+const head = { name: "Pacchetto", description: null, kind: "altro" as const };
+const onItem = (itemId: number, qty: number) => ({ itemId, qty });
 
 async function seeded() {
   const db = createTestDb();
@@ -43,7 +40,7 @@ async function seeded() {
 describe("costi su D1", () => {
   it("impostazioni predefinite dalla migrazione", async () => {
     const { settings, items } = await getCostData(createTestDb());
-    expect(items).toEqual([]);
+    expect(items.map((i) => i.code)).toEqual(["fragranza"]); // la voce Fragranza dalla 0026
     expect(settings).toEqual({
       regime: "privato",
       coefficient_pct: 67,
@@ -54,11 +51,11 @@ describe("costi su D1", () => {
     });
   });
 
-  it("formula con riga di categoria, testata modificata a parte", async () => {
+  it("formula sulla voce Fragranza, testata modificata a parte", async () => {
     const db = await seeded();
     const { items, products } = await getCostData(db);
-    const [bag, legno] = items; // in ordine di nome
-    expect([bag.name, legno.name]).toEqual(["Bustina", "Legno"]);
+    const [bag, fragranza, legno] = items; // in ordine di nome
+    expect([bag.name, fragranza.code, legno.name]).toEqual(["Bustina", "fragranza", "Legno"]);
     await updateFormula(
       db,
       products[0].id,
@@ -66,7 +63,7 @@ describe("costi su D1", () => {
         ...head,
         lines: [
           onItem(legno.id, 3),
-          { itemId: null, category: "fragranza", qty: 2 },
+          onItem(fragranza.id, 2),
           onItem(999, 1), // voce inesistente: ignorata
         ],
       },
@@ -80,13 +77,14 @@ describe("costi su D1", () => {
     );
     let data = await getCostData(db);
     expect(data.products[0]).toMatchObject({
+      kind: "altro",
       name: "Pacco",
       description: "x",
       sale_price_cents: 650,
     });
     expect(data.recipe).toEqual([
       { product_id: products[0].id, item_id: legno.id, category: null, qty: 3 },
-      { product_id: products[0].id, item_id: null, category: "fragranza", qty: 2 },
+      { product_id: products[0].id, item_id: fragranza.id, category: null, qty: 2 },
     ]);
 
     await updateFormula(db, products[0].id, { ...head, lines: [onItem(bag.id, 1)] }, null);
@@ -95,7 +93,7 @@ describe("costi su D1", () => {
     expect(data.products[0].sale_price_cents).toBe(650); // la formula non tocca il prezzo
   });
 
-  it("voce e prodotto non si eliminano se usati da una produzione", async () => {
+  it("il prodotto non si elimina se usato da una produzione passata; la voce sì", async () => {
     const db = await seeded();
     const { items, products } = await getCostData(db);
     const bag = items.find((i) => i.name === "Bustina")!;
@@ -103,7 +101,7 @@ describe("costi su D1", () => {
       `INSERT INTO productions (product_id, fragrance_item_id, qty, created_at)
        VALUES (${products[0].id}, ${bag.id}, 1, '2026-01-01')`,
     );
-    expect(await deleteCostItem(db, bag.id)).toBe(false);
+    expect(await deleteCostItem(db, bag.id)).toBe("ok");
     expect(await deleteCostProduct(db, products[0].id)).toBe(false);
   });
 
@@ -121,10 +119,10 @@ describe("costi su D1", () => {
     expect([after.pack_price_cents, after.note]).toEqual([3600, "Nuovo prezzo"]);
 
     await updateFormula(db, products[0].id, { ...head, lines: [onItem(legno.id, 3)] }, null);
-    expect(await deleteCostItem(db, legno.id)).toBe(false);
+    expect(await deleteCostItem(db, legno.id)).toBe("used");
     const bag = items.find((i) => i.name === "Bustina")!;
-    expect(await deleteCostItem(db, bag.id)).toBe(true);
-    expect((await getCostData(db)).items.map((i) => i.name)).toEqual(["Legno"]);
+    expect(await deleteCostItem(db, bag.id)).toBe("ok");
+    expect((await getCostData(db)).items.map((i) => i.name)).toEqual(["Fragranza", "Legno"]);
   });
 
   it("salva le impostazioni", async () => {
@@ -151,6 +149,7 @@ describe("costi su D1", () => {
         name: "Nuovo",
         description: "Prova",
         salePriceCents: 800,
+        kind: "candela",
         lines: [onItem(legno.id, 5)],
       },
       null,
@@ -161,7 +160,7 @@ describe("costi su D1", () => {
       ["Nuovo", 1],
     ]);
     const nuovo = data.products[1];
-    expect(nuovo.description).toBe("Prova");
+    expect([nuovo.description, nuovo.kind]).toEqual(["Prova", "candela"]);
     expect(data.recipe).toEqual([
       { product_id: nuovo.id, item_id: legno.id, category: null, qty: 5 },
     ]);
@@ -170,6 +169,35 @@ describe("costi su D1", () => {
     data = await getCostData(db);
     expect(data.products.map((p) => p.name)).toEqual(["Pacchetto"]);
     expect(data.recipe).toEqual([]);
-    expect(await deleteCostItem(db, legno.id)).toBe(true); // non più usata
+    expect(await deleteCostItem(db, legno.id)).toBe("ok"); // non più usata
+  });
+
+  it("la voce Fragranza non si elimina, le voci usate nemmeno", async () => {
+    const db = createTestDb();
+    const fragranza = db.raw
+      .prepare("SELECT id FROM cost_items WHERE code = 'fragranza'")
+      .get() as {
+      id: number;
+    };
+    expect(await deleteCostItem(db, fragranza.id)).toBe("locked");
+    await addCostItem(
+      db,
+      { name: "Legno", unit: "pz", packQty: 1, packPriceCents: 10, note: null },
+      null,
+    );
+    const legno = (await getCostData(db)).items.find((i) => i.name === "Legno")!;
+    await createCostProduct(
+      db,
+      {
+        name: "P",
+        description: null,
+        salePriceCents: 100,
+        kind: "altro",
+        lines: [{ itemId: legno.id, qty: 1 }],
+      },
+      null,
+    );
+    expect(await deleteCostItem(db, legno.id)).toBe("used");
+    expect((await getCostData(db)).products[0].kind).toBe("altro");
   });
 });

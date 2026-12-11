@@ -60,25 +60,14 @@ const now = () => new Date().toISOString();
 export async function addCostItem(db: D1Database, v: CostItemInput, by: number | null) {
   await db
     .prepare(
-      `INSERT INTO cost_items (name, category, unit, pack_qty, pack_price_cents, supplier, url, note,
-         updated_at, updated_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO cost_items (name, category, unit, pack_qty, pack_price_cents, note, updated_at, updated_by)
+       VALUES (?, 'altro', ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(
-      v.name,
-      v.category,
-      v.unit,
-      v.packQty,
-      v.packPriceCents,
-      v.supplier,
-      v.url,
-      v.note,
-      now(),
-      by,
-    )
+    .bind(v.name, v.unit, v.packQty, v.packPriceCents, v.note, now(), by)
     .run();
 }
 
+/** Categoria, fornitore, link e giacenza non si toccano (restano nella tabella, non usati). */
 export async function updateCostItem(
   db: D1Database,
   id: number,
@@ -87,39 +76,36 @@ export async function updateCostItem(
 ) {
   await db
     .prepare(
-      `UPDATE cost_items SET name = ?, category = ?, unit = ?, pack_qty = ?, pack_price_cents = ?, supplier = ?,
-       url = ?, note = ?, updated_at = ?, updated_by = ? WHERE id = ?`,
+      `UPDATE cost_items SET name = ?, unit = ?, pack_qty = ?, pack_price_cents = ?, note = ?,
+       updated_at = ?, updated_by = ? WHERE id = ?`,
     )
-    .bind(
-      v.name,
-      v.category,
-      v.unit,
-      v.packQty,
-      v.packPriceCents,
-      v.supplier,
-      v.url,
-      v.note,
-      now(),
-      by,
-      id,
-    )
+    .bind(v.name, v.unit, v.packQty, v.packPriceCents, v.note, now(), by, id)
     .run();
 }
 
-/** Elimina una voce solo se nessuna formula né produzione la usa (i movimenti se ne vanno con lei). */
-export async function deleteCostItem(db: D1Database, id: number): Promise<boolean> {
+/** Elimina una voce se nessuna formula la usa; la voce Fragranza non si elimina mai. */
+export async function deleteCostItem(
+  db: D1Database,
+  id: number,
+): Promise<"ok" | "used" | "locked"> {
+  const row = await db
+    .prepare("SELECT category FROM cost_items WHERE id = ?")
+    .bind(id)
+    .first<{ category: string }>();
+  if (row?.category === "fragranza") return "locked";
   const used = await db
-    .prepare(
-      `SELECT 1 AS x FROM cost_recipe_lines WHERE item_id = ?
-       UNION ALL SELECT 1 FROM productions WHERE fragrance_item_id = ?
-       UNION ALL SELECT 1 FROM material_movements WHERE item_id = ? AND production_id IS NOT NULL
-       LIMIT 1`,
-    )
-    .bind(id, id, id)
+    .prepare("SELECT 1 AS x FROM cost_recipe_lines WHERE item_id = ? LIMIT 1")
+    .bind(id)
     .first();
-  if (used) return false;
-  await db.prepare("DELETE FROM cost_items WHERE id = ?").bind(id).run();
-  return true;
+  if (used) return "used";
+  await db.batch([
+    db.prepare("DELETE FROM material_movements WHERE item_id = ?").bind(id),
+    db
+      .prepare("UPDATE productions SET fragrance_item_id = NULL WHERE fragrance_item_id = ?")
+      .bind(id),
+    db.prepare("DELETE FROM cost_items WHERE id = ?").bind(id),
+  ]);
+  return "ok";
 }
 
 const recipeInserts = (
@@ -128,20 +114,13 @@ const recipeInserts = (
   lines: FormulaLine[],
 ) =>
   lines.map((l) =>
-    l.itemId !== null
-      ? db
-          .prepare(
-            `INSERT INTO cost_recipe_lines (product_id, item_id, qty)
-             SELECT p.id, i.id, ? FROM cost_products p, cost_items i
-             WHERE ${productWhere.sql} AND i.id = ?`,
-          )
-          .bind(l.qty, productWhere.value, l.itemId)
-      : db
-          .prepare(
-            `INSERT INTO cost_recipe_lines (product_id, category, qty)
-             SELECT p.id, ?, ? FROM cost_products p WHERE ${productWhere.sql}`,
-          )
-          .bind(l.category, l.qty, productWhere.value),
+    db
+      .prepare(
+        `INSERT INTO cost_recipe_lines (product_id, item_id, qty)
+         SELECT p.id, i.id, ? FROM cost_products p, cost_items i
+         WHERE ${productWhere.sql} AND i.id = ?`,
+      )
+      .bind(l.qty, productWhere.value, l.itemId),
   );
 
 /** Nuova formula con prezzo e righe, tutto insieme; in fondo all'elenco. */
@@ -151,10 +130,10 @@ export async function createCostProduct(db: D1Database, v: CostProductInput, by:
   await db.batch([
     db
       .prepare(
-        `INSERT INTO cost_products (code, name, description, sale_price_cents, sort, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort), -1) + 1 FROM cost_products), ?, ?)`,
+        `INSERT INTO cost_products (code, name, description, sale_price_cents, kind, sort, updated_at, updated_by)
+         VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort), -1) + 1 FROM cost_products), ?, ?)`,
       )
-      .bind(code, v.name, v.description, v.salePriceCents, now(), by),
+      .bind(code, v.name, v.description, v.salePriceCents, v.kind, now(), by),
     ...recipeInserts(db, { sql: "p.code = ?", value: code }, v.lines),
   ]);
 }
@@ -175,7 +154,7 @@ export async function updateCostProductHead(
     .run();
 }
 
-/** Nome, descrizione e righe della formula (pagina Produzione); il prezzo non cambia. */
+/** Nome, descrizione, tipo e righe della formula (pagina Produzione); il prezzo non cambia. */
 export async function updateFormula(
   db: D1Database,
   id: number,
@@ -185,15 +164,15 @@ export async function updateFormula(
   await db.batch([
     db
       .prepare(
-        "UPDATE cost_products SET name = ?, description = ?, updated_at = ?, updated_by = ? WHERE id = ?",
+        "UPDATE cost_products SET name = ?, description = ?, kind = ?, updated_at = ?, updated_by = ? WHERE id = ?",
       )
-      .bind(v.name, v.description, now(), by, id),
+      .bind(v.name, v.description, v.kind, now(), by, id),
     db.prepare("DELETE FROM cost_recipe_lines WHERE product_id = ?").bind(id),
     ...recipeInserts(db, { sql: "p.id = ?", value: id }, v.lines),
   ]);
 }
 
-/** Elimina prodotto e formula, solo se nessuna produzione lo usa. */
+/** Elimina prodotto e formula, solo se nessuna produzione passata lo usa (il piano se ne va in cascata). */
 export async function deleteCostProduct(db: D1Database, id: number): Promise<boolean> {
   const used = await db
     .prepare("SELECT 1 AS x FROM productions WHERE product_id = ? LIMIT 1")

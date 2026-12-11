@@ -1,12 +1,7 @@
 import { z } from "zod";
-import {
-  CATEGORY_DEFAULT_UNIT,
-  CATEGORY_LABELS,
-  GENERIC_CATEGORIES,
-  MATERIAL_CATEGORIES,
-  type MaterialCategory,
-} from "./material-categories";
+import type { MaterialCategory } from "./material-categories";
 import { parseEuroInput } from "./money";
+import { isProductKind, type ProductKind } from "./product-kinds";
 
 /**
  * Costi di produzione e prezzi consigliati (Step 31).
@@ -50,6 +45,8 @@ export interface CostProduct {
   description: string | null;
   sale_price_cents: number;
   sort: number;
+  /** Tipo del prodotto (Step 43): filtra le fragranze del calcolatore */
+  kind: ProductKind;
   updated_at: string;
   updated_by: number | null;
 }
@@ -83,30 +80,11 @@ export const unitCostCents = (item: Pick<CostItem, "pack_qty" | "pack_price_cent
 export const lineCostCents = (item: Pick<CostItem, "pack_qty" | "pack_price_cents">, qty: number) =>
   Math.round(unitCostCents(item) * qty);
 
-export type CategoryCost =
-  | { ok: true; unit: CostUnit; unitCostCents: number; count: number }
-  | { ok: false; reason: "empty" | "mixed-units"; unit: CostUnit };
+/** La voce che rappresenta la fragranza nelle formule (Step 43). */
+export const isFragranceItem = (item: Pick<CostItem, "category">) => item.category === "fragranza";
 
-/**
- * Costo per unità di una riga generica (Step 42): media delle voci della categoria con un prezzo.
- * Le voci devono avere tutte la stessa unità, altrimenti la media non ha senso.
- */
-export function categoryCost(items: readonly CostItem[], category: MaterialCategory): CategoryCost {
-  const inCat = items.filter((i) => i.category === category);
-  const fallback = CATEGORY_DEFAULT_UNIT[category];
-  if (inCat.length === 0) return { ok: false, reason: "empty", unit: fallback };
-  if (new Set(inCat.map((i) => i.unit)).size > 1) {
-    return { ok: false, reason: "mixed-units", unit: fallback };
-  }
-  const priced = inCat.filter((i) => i.pack_price_cents > 0);
-  const total = priced.reduce((sum, i) => sum + unitCostCents(i), 0);
-  return {
-    ok: true,
-    unit: inCat[0].unit,
-    unitCostCents: priced.length > 0 ? total / priced.length : 0,
-    count: priced.length,
-  };
-}
+export const fragranceItem = (items: readonly CostItem[]): CostItem | null =>
+  items.find((i) => i.code === "fragranza") ?? items.find(isFragranceItem) ?? null;
 
 /**
  * Quota del prezzo che va in tasse e contributi nel forfettario.
@@ -168,17 +146,16 @@ export function breakEvenCents(costCents: number, share: number): number {
 }
 
 export interface AnalyzedLine {
-  /** "i:<id>" per una voce, "c:<categoria>" per una riga generica */
+  /** "i:<id>" della voce */
   key: string;
-  itemId: number | null;
-  category: MaterialCategory | null;
+  itemId: number;
   name: string;
   unit: CostUnit;
   qty: number;
   costCents: number;
   /** Peso sul costo totale, in percentuale intera */
   sharePct: number;
-  /** Costo non calcolabile o incompleto (riga generica) */
+  /** Avviso sulla riga (dallo Step 43 sempre null: niente più righe generiche) */
   warning: string | null;
 }
 
@@ -223,49 +200,19 @@ export function analyzeProduct(
 ): ProductAnalysis {
   const byId = new Map(items.map((i) => [i.id, i]));
   const raw = recipe
-    .filter((l) => l.product_id === product.id)
+    .filter((l) => l.product_id === product.id && l.item_id !== null)
     .flatMap((l): Omit<AnalyzedLine, "sharePct">[] => {
-      if (l.item_id !== null) {
-        const item = byId.get(l.item_id);
-        if (!item) return [];
-        return [
-          {
-            key: `i:${item.id}`,
-            itemId: item.id,
-            category: null,
-            name: item.name,
-            unit: item.unit,
-            qty: l.qty,
-            costCents: lineCostCents(item, l.qty),
-            warning: null,
-          },
-        ];
-      }
-      if (l.category === null) return [];
-      const label = CATEGORY_LABELS[l.category];
-      const c = categoryCost(items, l.category);
-      const base = { key: `c:${l.category}`, itemId: null, category: l.category, qty: l.qty };
-      if (!c.ok) {
-        return [
-          {
-            ...base,
-            name: label,
-            unit: c.unit,
-            costCents: 0,
-            warning:
-              c.reason === "empty"
-                ? `Nessuna voce in «${label}»: costo non calcolato.`
-                : `Le voci di «${label}» hanno unità diverse: costo non calcolato.`,
-          },
-        ];
-      }
+      const item = byId.get(l.item_id as number);
+      if (!item) return [];
       return [
         {
-          ...base,
-          name: c.count > 0 ? `${label} (media di ${c.count})` : label,
-          unit: c.unit,
-          costCents: Math.round(c.unitCostCents * l.qty),
-          warning: c.count === 0 ? `Nessun prezzo in «${label}»: costo non calcolato.` : null,
+          key: `i:${item.id}`,
+          itemId: item.id,
+          name: item.name,
+          unit: item.unit,
+          qty: l.qty,
+          costCents: lineCostCents(item, l.qty),
+          warning: null,
         },
       ];
     });
@@ -334,26 +281,17 @@ const optionalText = (max: number, msg: string) =>
 
 const itemSchema = z.object({
   name: z.string().trim().min(1, "Scrivi il nome della voce").max(80, "Nome troppo lungo"),
-  category: z.enum(MATERIAL_CATEGORIES, { error: "Categoria non valida" }),
   unit: z.enum(COST_UNITS, { error: "Unità non valida" }),
   packQty: z.string(),
   packPrice: z.string(),
-  supplier: optionalText(80, "Fornitore troppo lungo"),
-  url: optionalText(500, "Link troppo lungo").refine(
-    (v) => v === null || /^https?:\/\/\S+$/.test(v),
-    "Il link deve iniziare con https://",
-  ),
   note: optionalText(1000, "Nota troppo lunga"),
 });
 
 export interface CostItemInput {
   name: string;
-  category: MaterialCategory;
   unit: CostUnit;
   packQty: number;
   packPriceCents: number;
-  supplier: string | null;
-  url: string | null;
   note: string | null;
 }
 
@@ -365,12 +303,9 @@ const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
 export function parseCostItemInput(data: Record<string, unknown>): Parsed<CostItemInput> {
   const r = itemSchema.safeParse({
     name: str(data.name),
-    category: str(data.category),
     unit: str(data.unit),
     packQty: str(data.packQty),
     packPrice: str(data.packPrice),
-    supplier: str(data.supplier),
-    url: str(data.url),
     note: str(data.note),
   });
   if (!r.success) return { ok: false, error: r.error.issues[0].message };
@@ -380,20 +315,19 @@ export function parseCostItemInput(data: Record<string, unknown>): Parsed<CostIt
   if (packPriceCents === null) {
     return { ok: false, error: "Prezzo della confezione non valido: usa per esempio 37,97." };
   }
-  const { name, category, unit, supplier, url, note } = r.data;
-  return {
-    ok: true,
-    value: { name, category, unit, packQty, packPriceCents, supplier, url, note },
-  };
+  const { name, unit, note } = r.data;
+  return { ok: true, value: { name, unit, packQty, packPriceCents, note } };
 }
 
-export type FormulaLine =
-  | { itemId: number; category: null; qty: number }
-  | { itemId: null; category: MaterialCategory; qty: number };
+export interface FormulaLine {
+  itemId: number;
+  qty: number;
+}
 
 export interface FormulaInput {
   name: string;
   description: string | null;
+  kind: ProductKind;
   lines: FormulaLine[];
 }
 
@@ -403,8 +337,8 @@ export interface CostProductHead {
   salePriceCents: number;
 }
 
-/** Nuova formula: testata con prezzo + righe. */
-export type CostProductInput = CostProductHead & { lines: FormulaLine[] };
+/** Nuova formula: testata con prezzo + tipo + righe. */
+export type CostProductInput = CostProductHead & { kind: ProductKind; lines: FormulaLine[] };
 
 const productHeadSchema = z.object({
   name: z.string().trim().min(1, "Scrivi il nome del prodotto").max(60, "Nome troppo lungo"),
@@ -429,44 +363,35 @@ export function parseCostProductHead(data: {
   return { ok: true, value: { ...head.data, salePriceCents } };
 }
 
-/** Nome, descrizione e righe di una formula. Righe con quantità vuota = riga tolta. */
+/** Nome, descrizione, tipo e righe di una formula. Righe con quantità vuota = riga tolta. */
 export function parseFormulaInput(data: {
   name: unknown;
   description: unknown;
-  lines: { itemId?: unknown; category?: unknown; qty: unknown }[];
+  kind: unknown;
+  lines: { itemId?: unknown; qty: unknown }[];
 }): Parsed<FormulaInput> {
   const head = productHeadSchema.safeParse({
     name: str(data.name),
     description: str(data.description),
   });
   if (!head.success) return { ok: false, error: head.error.issues[0].message };
+  if (!isProductKind(data.kind)) return { ok: false, error: "Tipo di prodotto non valido." };
   const lines: FormulaLine[] = [];
-  const seen = new Set<string>();
+  const seen = new Set<number>();
   for (const l of data.lines) {
     if (str(l.qty).trim() === "") continue;
     const qty = parseQty(str(l.qty));
     if (qty === null) return { ok: false, error: "Quantità non valida: usa per esempio 182,26." };
-    let line: FormulaLine;
-    if (str(l.category) !== "") {
-      const category = str(l.category);
-      if (!(GENERIC_CATEGORIES as readonly string[]).includes(category)) {
-        return { ok: false, error: "Riga generica non valida." };
-      }
-      line = { itemId: null, category: category as MaterialCategory, qty };
-    } else {
-      const itemId = Number(l.itemId);
-      if (!Number.isInteger(itemId) || itemId <= 0) return { ok: false, error: "Voce non valida." };
-      line = { itemId, category: null, qty };
-    }
-    const key = line.itemId !== null ? `i:${line.itemId}` : `c:${line.category}`;
-    if (seen.has(key)) {
+    const itemId = Number(l.itemId);
+    if (!Number.isInteger(itemId) || itemId <= 0) return { ok: false, error: "Voce non valida." };
+    if (seen.has(itemId)) {
       return { ok: false, error: "La stessa voce compare due volte nella formula." };
     }
-    seen.add(key);
-    lines.push(line);
+    seen.add(itemId);
+    lines.push({ itemId, qty });
   }
   if (lines.length === 0) return { ok: false, error: "La formula deve avere almeno una riga." };
-  return { ok: true, value: { ...head.data, lines } };
+  return { ok: true, value: { ...head.data, kind: data.kind, lines } };
 }
 
 /** Valida le impostazioni di tasse e avvisi. */
