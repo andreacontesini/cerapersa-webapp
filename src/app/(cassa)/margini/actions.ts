@@ -2,8 +2,15 @@
 
 import { refresh } from "next/cache";
 import { currentUser } from "@/lib/auth/server";
-import { parseCostProductHead, parseCostSettingsInput } from "@/lib/costs";
-import { deleteCostProduct, updateCostProductHead, updateCostSettings } from "@/lib/costs-repo";
+import { parseCostItemInput, parseCostProductHead, parseCostSettingsInput } from "@/lib/costs";
+import {
+  addCostItem,
+  deleteCostItem,
+  deleteCostProduct,
+  updateCostItem,
+  updateCostProductHead,
+  updateCostSettings,
+} from "@/lib/costs-repo";
 import { getDb } from "@/lib/db/server";
 
 export type CostResult = { ok: true } | { ok: false; error: string };
@@ -39,7 +46,7 @@ export async function deleteCostProductAction(id: number): Promise<CostResult> {
   if (!(await deleteCostProduct(getDb(), id))) {
     return {
       ok: false,
-      error: "Il prodotto è usato da una produzione registrata: non si può eliminare.",
+      error: "Il prodotto è usato da una produzione registrata in passato: non si può eliminare.",
     };
   }
   refresh();
@@ -52,6 +59,38 @@ export async function saveCostSettingsAction(data: Record<string, string>): Prom
   const parsed = parseCostSettingsInput(data);
   if (!parsed.ok) return parsed;
   await updateCostSettings(getDb(), parsed.value, me.id);
+  refresh();
+  return { ok: true };
+}
+
+/** Nuova voce di costo (id null) o modifica di nome, unità, confezione, prezzo e nota. */
+export async function saveCostItemAction(
+  id: number | null,
+  data: Record<string, string>,
+): Promise<CostResult> {
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
+  if (id !== null && !validId(id)) return { ok: false, error: "Voce non valida." };
+  const parsed = parseCostItemInput(data);
+  if (!parsed.ok) return parsed;
+  const db = getDb();
+  if (id === null) await addCostItem(db, parsed.value, me.id);
+  else await updateCostItem(db, id, parsed.value, me.id);
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteCostItemAction(id: number): Promise<CostResult> {
+  const me = await currentUser();
+  if (!me) return NOT_LOGGED;
+  if (!validId(id)) return { ok: false, error: "Voce non valida." };
+  const r = await deleteCostItem(getDb(), id);
+  if (r === "locked") {
+    return { ok: false, error: "La voce Fragranza serve alle formule: non si può eliminare." };
+  }
+  if (r === "used") {
+    return { ok: false, error: "La voce è usata in una formula: toglila prima da lì." };
+  }
   refresh();
   return { ok: true };
 }
