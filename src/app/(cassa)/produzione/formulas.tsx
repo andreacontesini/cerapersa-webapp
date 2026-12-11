@@ -8,27 +8,25 @@ import { SELECT_CLASS, TEXTAREA_CLASS } from "@/components/ui/field-classes";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  categoryCost,
+  isFragranceItem,
   qtyToInput,
   UNIT_LABELS,
   type CostItem,
   type CostProduct,
-  type CostUnit,
   type RecipeLine,
 } from "@/lib/costs";
-import { CATEGORY_LABELS, MATERIAL_CATEGORIES } from "@/lib/material-categories";
+import { KIND_LABELS, PRODUCT_KINDS, type ProductKind } from "@/lib/product-kinds";
 import { deleteFormulaAction, saveFormulaAction } from "./actions";
 import { formatAmount } from "./format";
 
-const FRAGRANCE_LABEL = "Fragranza (scelta in produzione)";
+/** Riga del modulo: una voce di costo e la quantità per un pezzo. */
+type FormLine = { itemId: number; qty: string };
+const lineKey = (itemId: number) => `i:${itemId}`;
 
-/** Riga del modulo: una voce precisa o la fragranza generica. */
-type FormLine = { itemId?: number; category?: "fragranza"; qty: string };
-const lineKey = (l: { itemId?: number | null; category?: string | null }) =>
-  l.itemId ? `i:${l.itemId}` : `c:${l.category}`;
-
-/** Unità della riga fragranza: quella delle fragranze (g se non ce ne sono). */
-const fragranceUnit = (items: CostItem[]): CostUnit => categoryCost(items, "fragranza").unit;
+/** Dopo il nome della voce Fragranza: il profumo si sceglie nel calcolatore. */
+const FragranceHint = () => (
+  <span className="text-muted-foreground"> (scelta nel calcolatore)</span>
+);
 
 /** Formule: righe per un pezzo, modifica, nuova formula. */
 export function Formulas({
@@ -71,6 +69,7 @@ export function Formulas({
               <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-col gap-0.5">
                   <span className="font-medium">{p.name}</span>
+                  <span className="text-xs text-muted-foreground">{KIND_LABELS[p.kind]}</span>
                   {p.description ? (
                     <span className="text-xs text-muted-foreground">{p.description}</span>
                   ) : null}
@@ -85,19 +84,20 @@ export function Formulas({
                 </Button>
               </div>
               <ul className="flex flex-col text-sm">
-                {lines.map((l) => {
+                {lines.map((l, idx) => {
                   const item = l.item_id !== null ? byId.get(l.item_id) : undefined;
-                  const name =
-                    l.category === "fragranza" ? FRAGRANCE_LABEL : (item?.name ?? "Voce eliminata");
-                  const unit =
-                    l.category === "fragranza" ? fragranceUnit(items) : (item?.unit ?? "pz");
                   return (
                     <li
-                      key={lineKey({ itemId: l.item_id, category: l.category })}
+                      key={l.item_id ?? `x${idx}`}
                       className="flex justify-between gap-3 border-t border-linea py-1.5 first:border-t-0"
                     >
-                      <span>{name}</span>
-                      <span className="tabular-nums">{formatAmount(l.qty, unit)}</span>
+                      <span>
+                        {item?.name ?? "Voce eliminata"}
+                        {item && isFragranceItem(item) ? <FragranceHint /> : null}
+                      </span>
+                      <span className="tabular-nums">
+                        {formatAmount(l.qty, item?.unit ?? "pz")}
+                      </span>
                     </li>
                   );
                 })}
@@ -142,11 +142,10 @@ function FormulaForm({
   const [name, setName] = useState(p?.name ?? "");
   const [description, setDescription] = useState(p?.description ?? "");
   const [price, setPrice] = useState("");
+  const [kind, setKind] = useState<ProductKind>(p?.kind ?? "candela");
   const [lines, setLines] = useState<FormLine[]>(
-    initial.map((l) =>
-      l.category === "fragranza"
-        ? { category: "fragranza", qty: qtyToInput(l.qty) }
-        : { itemId: l.item_id ?? undefined, qty: qtyToInput(l.qty) },
+    initial.flatMap((l) =>
+      l.item_id !== null ? [{ itemId: l.item_id, qty: qtyToInput(l.qty) }] : [],
     ),
   );
   const [toAdd, setToAdd] = useState("");
@@ -154,12 +153,18 @@ function FormulaForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, start] = useTransition();
   const byId = new Map(items.map((i) => [i.id, i]));
-  const present = new Set(lines.map(lineKey));
-  const hasFragrance = present.has("c:fragranza");
+  const present = new Set(lines.map((l) => l.itemId));
+  const free = items.filter((i) => !present.has(i.id));
 
   const save = () =>
     start(async () => {
-      const r = await saveFormulaAction(p?.id ?? null, { name, description, price, lines });
+      const r = await saveFormulaAction(p?.id ?? null, {
+        name,
+        description,
+        kind,
+        price,
+        lines,
+      });
       if (!r.ok) {
         setError(r.error);
         return;
@@ -183,12 +188,7 @@ function FormulaForm({
 
   const add = () => {
     if (!toAdd) return;
-    setLines([
-      ...lines,
-      toAdd === "c:fragranza"
-        ? { category: "fragranza", qty: "1" }
-        : { itemId: Number(toAdd.slice(2)), qty: "1" },
-    ]);
+    setLines([...lines, { itemId: Number(toAdd), qty: "1" }]);
     setToAdd("");
   };
 
@@ -233,6 +233,25 @@ function FormulaForm({
         </p>
       )}
       <div className="flex flex-col gap-1.5">
+        <Label htmlFor={`formula-kind-${key}`}>Tipo</Label>
+        <select
+          id={`formula-kind-${key}`}
+          name="kind"
+          className={SELECT_CLASS}
+          value={kind}
+          onChange={(e) => setKind(e.target.value as ProductKind)}
+        >
+          {PRODUCT_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {KIND_LABELS[k]}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">
+          Decide quali fragranze propone il calcolatore.
+        </p>
+      </div>
+      <div className="flex flex-col gap-1.5">
         <Label htmlFor={`formula-description-${key}`}>
           Descrizione <span className="font-normal text-muted-foreground">(facoltativa)</span>
         </Label>
@@ -249,13 +268,14 @@ function FormulaForm({
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 text-sm font-medium text-foreground/90">Per un pezzo</legend>
         {lines.map((l, idx) => {
-          const item = l.itemId ? byId.get(l.itemId) : undefined;
-          const k = lineKey(l);
-          const unit = l.category ? fragranceUnit(items) : (item?.unit ?? "pz");
+          const item = byId.get(l.itemId);
+          const k = lineKey(l.itemId);
+          const unit = item?.unit ?? "pz";
           return (
             <div key={k} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
               <label htmlFor={`qty-${key}-${k}`} className="text-sm">
-                {l.category ? FRAGRANCE_LABEL : (item?.name ?? "Voce eliminata")}
+                {item?.name ?? "Voce eliminata"}
+                {item && isFragranceItem(item) ? <FragranceHint /> : null}
               </label>
               <div className="relative">
                 <Input
@@ -285,7 +305,7 @@ function FormulaForm({
         })}
         {lines.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Aggiungi le materie prime che servono per un pezzo.
+            Aggiungi le voci che servono per un pezzo.
           </p>
         ) : null}
         <div className="grid grid-cols-[1fr_auto] gap-2 pt-1">
@@ -296,20 +316,11 @@ function FormulaForm({
             onChange={(e) => setToAdd(e.target.value)}
           >
             <option value="">Aggiungi una riga…</option>
-            {hasFragrance ? null : <option value="c:fragranza">{FRAGRANCE_LABEL}</option>}
-            {MATERIAL_CATEGORIES.map((c) => {
-              const free = items.filter((i) => i.category === c && !present.has(`i:${i.id}`));
-              if (free.length === 0) return null;
-              return (
-                <optgroup key={c} label={CATEGORY_LABELS[c]}>
-                  {free.map((i) => (
-                    <option key={i.id} value={`i:${i.id}`}>
-                      {i.name}
-                    </option>
-                  ))}
-                </optgroup>
-              );
-            })}
+            {free.map((i) => (
+              <option key={i.id} value={i.id}>
+                {i.name}
+              </option>
+            ))}
           </select>
           <Button
             type="button"
@@ -331,7 +342,7 @@ function FormulaForm({
       {confirmDelete && p ? (
         <div className="flex flex-col gap-2 rounded-md bg-mattone-chiaro px-3 py-2.5">
           <p className="text-sm text-mattone">
-            Eliminare «{p.name}» con la sua formula? Le materie prime restano.
+            Eliminare «{p.name}» con la sua formula? Le voci di costo restano.
           </p>
           <div className="flex gap-2 [&>button]:max-sm:h-11 [&>button]:max-sm:flex-1">
             <Button

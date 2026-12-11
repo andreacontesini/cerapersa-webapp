@@ -37,7 +37,8 @@ describe("migrazione 0025 (materie prime e formule)", () => {
         .all(),
     ).toEqual([
       { product_id: 1, item_id: 1, category: null, qty: 180 },
-      { product_id: 1, item_id: null, category: "fragranza", qty: 18 },
+      // la 0025 la rende riga di categoria, la 0026 (applicata dopo) la riporta sulla voce Fragranza
+      { product_id: 1, item_id: 2, category: null, qty: 18 },
       { product_id: 1, item_id: 3, category: null, qty: 1 },
     ]);
   });

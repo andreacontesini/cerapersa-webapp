@@ -3,52 +3,48 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Page, PageHeader } from "@/components/layout/page";
 import { getDb } from "@/lib/db/server";
-import { decodePlan, encodePlan, shoppingList } from "@/lib/materials";
-import { getProductionData } from "@/lib/materials-repo";
+import { planSummary } from "@/lib/production-plan";
+import { getProductionPageData } from "@/lib/production-repo";
 import { formatDate } from "@/lib/time";
-import { ShoppingListView } from "../shopping-list-view";
+import { PlanSummaryView } from "../plan-summary-view";
 import { PrintButton } from "./print-button";
 
-export const metadata: Metadata = { title: "Lista della spesa" };
+export const metadata: Metadata = { title: "Da ordinare" };
 
-/** Lista della spesa stampabile (o da salvare in PDF) per il piano nell'indirizzo. */
-export default async function ListaSpesaPage({ searchParams }: PageProps<"/produzione/lista">) {
+/** Piano salvato e cose da ordinare, da stampare o salvare in PDF. */
+export default async function ListaPage() {
   await connection();
-  const { piano } = await searchParams;
-  const plan = decodePlan(typeof piano === "string" ? piano : undefined);
-  const data = await getProductionData(getDb());
-  const list = shoppingList(plan, data.products, data.recipe, data.items);
-  const names = new Map(data.products.map((p) => [p.id, p.name]));
-  const fragranceNames = new Map(data.items.map((i) => [i.id, i.name]));
-  const planLines = plan.filter((l) => names.has(l.productId));
+  const data = await getProductionPageData(getDb());
+  const summary = planSummary(data.plan, data);
+  const productName = (id: number) =>
+    data.products.find((p) => p.id === id)?.name ?? "Prodotto eliminato";
+  const fragranceName = (id: number | null) =>
+    id === null ? null : (data.fragrances.find((f) => f.id === id)?.name ?? null);
 
   return (
     <Page className="mx-auto max-w-3xl print:max-w-none">
       <PageHeader
-        title="Lista della spesa"
+        title="Da ordinare"
         description={`Cerapersa · ${formatDate(new Date())}`}
         actions={<PrintButton />}
       />
       <section className="flex flex-col gap-1 text-sm">
         <h2 className="font-semibold">Da produrre</h2>
-        {planLines.length > 0 ? (
+        {data.plan.length > 0 ? (
           <ul className="list-inside list-disc">
-            {planLines.map((l, i) => (
-              <li key={i}>
-                {l.qty} × {names.get(l.productId)}
-                {l.fragranceId ? ` · ${fragranceNames.get(l.fragranceId) ?? "?"}` : ""}
+            {data.plan.map((r) => (
+              <li key={r.id}>
+                {r.qty} × {productName(r.product_id)}
+                {fragranceName(r.fragrance_id) ? ` · ${fragranceName(r.fragrance_id)}` : ""}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">Nessun piano: torna alla pagina Produzione.</p>
+          <p className="text-muted-foreground">Il piano è vuoto: torna alla pagina Produzione.</p>
         )}
       </section>
-      <ShoppingListView list={list} print />
-      <Link
-        href={planLines.length > 0 ? `/produzione?piano=${encodePlan(plan)}#piano` : "/produzione"}
-        className="text-sm underline underline-offset-2 print:hidden"
-      >
+      <PlanSummaryView summary={summary} print />
+      <Link href="/produzione#piano" className="text-sm underline underline-offset-2 print:hidden">
         Torna al piano
       </Link>
     </Page>
