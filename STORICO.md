@@ -766,6 +766,33 @@ Nuova pagina **Produzione** sotto Statistiche: materie prime con giacenza e link
 
 ---
 
+## Step 43 – Produzione rifatta, archivio Fragranze e Margini a mano ✅
+
+Sostituisce il design dei "formati d'acquisto" annotato il 2026-12-10, che non si fa più. Design completo: [docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md](docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md).
+
+**Regole di lavoro di questo step**: si lavora su un **ramo separato** e si prova in locale con il D1 locale. Il 2026-12-11 Andrea ha dato l'ok ad andare online appena le verifiche passano ("vai pure live"), senza aspettare la sua prova.
+
+**In breve (concordato con Andrea il 2026-12-11)**
+
+- **Margini a mano**: un costo per voce valido per tutti i prodotti, scritto solo in Margini; le quantità vengono dalle formule di Produzione. Valori di oggi mantenuti, fragranza unica a 12,68 cent/g.
+- **Fragranze** (pagina nuova sotto Statistiche): nome in cassa, nome originale, fornitore, link, uso (candele / spray / entrambi), giacenza in grammi. Le 45 fragranze caricate dall'Excel diventano l'archivio.
+- **Produzione rifatta**: calcolatore (prodotto, fragranza dall'archivio filtrata per uso, pezzi → quanto serve) con "Aggiungi al piano"; piano salvato e condiviso con riepilogo (fragranze: serve, hai, manca; altre voci: totale); consigli "cosa puoi fare con quello che hai" e "fondi da finire"; formule in fondo.
+- Spariscono dall'interfaccia "Cosa posso produrre", "Ho prodotto…", storico movimenti e giacenze di cera, alcool e packaging (le tabelle restano su D1).
+
+### Da fare
+
+- [x] Design concordato con Andrea e spec scritta
+- [x] Spec rivista da Andrea
+- [x] Piano di implementazione
+- [x] Ramo separato: migrazione 0026, logica, repository, pagine Produzione, Fragranze e Margini, menu, test
+- [x] Prova in locale (anteprima a 390 e 1440 px): Fragranze, calcolatore, piano, consigli, stampa, Margini; worker 1,87 MiB
+- [x] Online: controllo dei nomi doppi e delle righe su fragranze precise (vuoti), merge su `main`, migrazione 0026 (34 fragranze: le altre Andrea le aveva già tolte), push
+- [x] Revisione finale del ramo: nessun problema importante; piccole cose rimandate (unità della voce Fragranza modificabile, riga del piano con fragranza eliminata poco chiara, errori grezzi su richieste malformate)
+
+**Fatto quando**: Margini calcola dai costi scritti a mano e dalle formule; l'archivio Fragranze ha giacenza e uso; in Produzione il calcolatore aggiunge al piano salvato e il riepilogo dice quanta fragranza manca e quanto serve del resto; i consigli mostrano cosa fare con le fragranze in casa e i fondi da finire.
+
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
