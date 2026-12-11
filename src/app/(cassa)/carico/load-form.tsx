@@ -22,13 +22,22 @@ interface Props {
   eventDate: string;
   /** Vendite valide dell'evento: dalla prima vendita il carico è bloccato */
   salesCount: number;
+  /** Pezzi in prenotazioni aperte per prodotto: già tolti dal totale WooCommerce */
+  reserved?: Record<number, number>;
 }
 
 type Values = Record<number, number | null>;
 
 const categoryOf = (p: PosProduct) => p.categories[0]?.name ?? "Altri prodotti";
 
-export function LoadForm({ products, writableIds, eventName, eventDate, salesCount }: Props) {
+export function LoadForm({
+  products,
+  writableIds,
+  eventName,
+  eventDate,
+  salesCount,
+  reserved = {},
+}: Props) {
   // Il componente viene ricreato (key) a ogni salvataggio: i valori iniziali restano stabili
   const [initial] = useState<Values>(() =>
     Object.fromEntries(
@@ -231,6 +240,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate, salesCou
                     key={p.id}
                     product={p}
                     total={totals[p.id] ?? null}
+                    reserved={reserved[p.id] ?? 0}
                     value={values[p.id] ?? null}
                     changed={values[p.id] !== initial[p.id]}
                     editable={canEdit(p.id)}
@@ -352,6 +362,7 @@ export function LoadForm({ products, writableIds, eventName, eventDate, salesCou
 function LoadRow({
   product: p,
   total,
+  reserved,
   value,
   changed,
   editable,
@@ -361,6 +372,8 @@ function LoadRow({
 }: {
   product: PosProduct;
   total: number | null;
+  /** Pezzi prenotati: non sono nel totale (la prenotazione li ha già tolti) */
+  reserved: number;
   value: number | null;
   changed: boolean;
   editable: boolean;
@@ -403,6 +416,12 @@ function LoadRow({
             )}
           >
             {changed && editable && !managed ? "Modificato" : note}
+          </span>
+        ) : null}
+        {reserved > 0 ? (
+          <span className="text-xs text-ambra">
+            {reserved} {reserved === 1 ? "prenotato" : "prenotati"} · già{" "}
+            {reserved === 1 ? "tolto" : "tolti"} dal totale
           </span>
         ) : null}
         {/* Telefono: le colonne Totale e A casa non ci stanno, i numeri vanno qui */}

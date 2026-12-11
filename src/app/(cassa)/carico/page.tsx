@@ -10,6 +10,7 @@ import { NO_EVENT_PAGE } from "@/lib/start-page";
 import { eventBalance, listExpenses } from "@/lib/expenses-repo";
 import { listSales } from "@/lib/sales-repo";
 import { remainingAtEvent } from "@/lib/load";
+import { reservedByProduct } from "@/lib/reservations";
 import { formatEventDate } from "@/lib/time";
 import { CloseEvent } from "./close-event";
 import { LoadForm } from "./load-form";
@@ -39,9 +40,11 @@ export default async function CaricoPage() {
 
   const { event } = snap.event;
   const writableIds = snap.testMode ? env.WOO_WRITE_ALLOWLIST : null;
-  const [sales, expenses] = await Promise.all([
+  const [sales, expenses, reserved] = await Promise.all([
     listSales(db, event.id),
     listExpenses(db, event.id),
+    // Solo un'indicazione: se la lettura fallisce il carico funziona lo stesso
+    reservedByProduct(db).catch(() => ({})),
   ]);
   const summary = eventBalance(
     sales.map((s) => s.sale),
@@ -82,6 +85,7 @@ export default async function CaricoPage() {
         eventName={event.name}
         eventDate={formatEventDate(event.date)}
         salesCount={summary.salesCount}
+        reserved={reserved}
       />
 
       <CloseEvent eventName={event.name} remaining={remaining} summary={summary} />

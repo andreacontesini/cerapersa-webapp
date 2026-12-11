@@ -827,6 +827,17 @@ Richiesta di Andrea del 2026-12-11, dopo lo Step 44.
 - [x] Prova in anteprima: due finestre (formula cambiata nell'altra, prima vecchia → ora aggiornata), calcolatore, Prodotta, stampa, rimandi, telefono a 390 px; worker 1,90 MiB
 
 **Fatto quando**: dal telefono si vedono solo le Statistiche; dal computer le pagine del magazzino mostrano sempre i dati attuali senza ricaricare.
+
+---
+
+## Step 46 – Prenotati visibili nel Carico ✅
+
+Richiesta di Andrea del 2026-12-11: Vaniglia risultava 1 nel Carico ma l'unico pezzo era prenotato. Causa: la giacenza su WooCommerce era stata rialzata da 1 a 2 fuori dalla cassa l'8 dicembre, prima della prenotazione; corretta a 0 su WooCommerce con l'ok di Andrea.
+
+- [x] Nel Carico, sotto il nome del prodotto: "N prenotati · già tolti dal totale" (prenotazioni aperte), su computer e telefono
+- [x] Prova in anteprima con evento e prenotazione temporanei nel D1 locale (poi tolti); worker 1,90 MiB
+
+**Fatto quando**: un prodotto con pezzi prenotati lo dice nel Carico, così un totale che non torna si nota subito.
 ---
 
 ## Controlli trasversali (in ogni step) 🆕
