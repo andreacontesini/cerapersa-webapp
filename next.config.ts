@@ -2,9 +2,15 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // La pagina Costi si chiama Margini (Step 42): i collegamenti salvati portano alla nuova
+  // Collegamenti salvati alle pagine degli Step 42-43, sostituite dallo Step 44
   async redirects() {
-    return [{ source: "/costi", destination: "/margini", permanent: true }];
+    return [
+      { source: "/costi", destination: "/statistiche", permanent: true },
+      { source: "/margini", destination: "/statistiche", permanent: true },
+      { source: "/fragranze", destination: "/magazzino", permanent: true },
+      { source: "/produzione", destination: "/produzione/candele", permanent: true },
+      { source: "/produzione/lista", destination: "/lista-spesa/stampa", permanent: true },
+    ];
   },
   // cacheComponents e partialPrefetching disattivati: non ancora supportati da OpenNext su Cloudflare
   // e non necessari (la cassa mostra sempre dati in tempo reale da WooCommerce).

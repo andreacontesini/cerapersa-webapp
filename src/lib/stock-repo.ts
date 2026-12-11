@@ -3,7 +3,7 @@ import {
   formatAmount,
   MAX_PIECES,
   piecesLabel,
-  useOf,
+  kindUse,
   type FormulaInput,
   type FormulaLine,
   type PlanRow,
@@ -160,7 +160,7 @@ export async function saveFormula(db: D1Database, kind: ProductionKind, v: Formu
            SELECT ?, id, ? FROM stock_items
            WHERE id = ? AND category <> 'fragranze' AND uses IN ('entrambi', ?)`,
         )
-        .bind(kind, l.qty, l.itemId, useOf(kind)),
+        .bind(kind, l.qty, l.itemId, kindUse(kind)),
     ),
   ]);
 }

@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
  * Sezioni: prima la Cassa (la più usata), poi l'evento e il carico dei pezzi; in fondo le
  * statistiche. Le voci figlie stanno in una riga sotto l'intestazione,
  * solo dentro la loro sezione: sotto Cassa le vendite dell'evento (solo con un evento attivo),
- * sotto Statistiche i margini, la produzione (calcolatore e formule) e le fragranze. Senza evento
+ * sotto Magazzino e dati le statistiche, il magazzino, le due produzioni e la lista della spesa. Senza evento
  * attivo Carico e Vendite evento non ci sono; la Cassa serve alle vendite dirette (che si vedono ed eliminano dalle Statistiche).
  */
 interface NavChild {
@@ -36,17 +36,18 @@ const LINKS = [
   },
   { href: "/eventi", label: "Eventi", icon: CalendarDays, needsEvent: false },
   { href: "/carico", label: "Carico", icon: PackageOpen, needsEvent: true },
-  // Dati di tutti i mercatini, margini, produzione e fragranze: servono anche senza evento attivo
+  // Dati di tutti i mercatini, magazzino e produzione: servono anche senza evento attivo
   {
     href: "/statistiche",
-    label: "Statistiche",
+    label: "Magazzino e dati",
     icon: ChartColumn,
     needsEvent: false,
     children: [
       { href: "/statistiche", label: "Statistiche" },
-      { href: "/margini", label: "Margini" },
-      { href: "/produzione", label: "Produzione" },
-      { href: "/fragranze", label: "Fragranze" },
+      { href: "/magazzino", label: "Magazzino" },
+      { href: "/produzione/candele", label: "Produzione candele" },
+      { href: "/produzione/spray", label: "Produzione spray" },
+      { href: "/lista-spesa", label: "Lista della spesa" },
     ] as NavChild[],
   },
 ] as const;

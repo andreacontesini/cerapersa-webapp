@@ -31,11 +31,11 @@ export const isProductionKind = (v: unknown): v is ProductionKind =>
 export const KIND_TITLES: Record<ProductionKind, string> = { candela: "Candele", spray: "Spray" };
 
 /** Uso che corrisponde al tipo di produzione. */
-export const useOf = (kind: ProductionKind) => (kind === "candela" ? "candele" : "spray");
+export const kindUse = (kind: ProductionKind) => (kind === "candela" ? "candele" : "spray");
 
 /** L'elemento si può usare per quel tipo di produzione. */
 export const fitsKind = (uses: StockUse, kind: ProductionKind) =>
-  uses === "entrambi" || uses === useOf(kind);
+  uses === "entrambi" || uses === kindUse(kind);
 
 /** "1 candela", "12 candele", "3 spray" */
 export const piecesLabel = (kind: ProductionKind, n: number) =>
