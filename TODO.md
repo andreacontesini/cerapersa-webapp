@@ -65,7 +65,7 @@ Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli in
 
 Sostituisce il design dei "formati d'acquisto" annotato il 2026-12-10, che non si fa più. Design completo: [docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md](docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md).
 
-**Regole di lavoro di questo step** ⚠️: si lavora su un **ramo separato**, si prova sul server di sviluppo locale con il D1 locale; **niente push su `main`, deploy o migrazioni online** finché Andrea non l'ha visto e dato l'ok.
+**Regole di lavoro di questo step**: si lavora su un **ramo separato** e si prova in locale con il D1 locale. Il 2026-12-11 Andrea ha dato l'ok ad andare online appena le verifiche passano ("vai pure live"), senza aspettare la sua prova.
 
 **In breve (concordato con Andrea il 2026-12-11)**
 
@@ -77,11 +77,11 @@ Sostituisce il design dei "formati d'acquisto" annotato il 2026-12-10, che non s
 ### Da fare
 
 - [x] Design concordato con Andrea e spec scritta
-- [ ] Spec rivista da Andrea
-- [ ] Piano di implementazione
-- [ ] Ramo separato: migrazione 0026, logica, repository, pagine Produzione, Fragranze e Margini, menu, test
-- [ ] Prova di Andrea sul server locale
-- [ ] Solo dopo l'ok di Andrea: merge su `main`, migrazione online, push
+- [x] Spec rivista da Andrea
+- [x] Piano di implementazione
+- [x] Ramo separato: migrazione 0026, logica, repository, pagine Produzione, Fragranze e Margini, menu, test
+- [x] Prova in locale (anteprima a 390 e 1440 px): Fragranze, calcolatore, piano, consigli, stampa, Margini; worker 1,87 MiB
+- [ ] Controllo dei nomi doppi online, merge su `main`, migrazione online, push
 
 **Fatto quando**: Margini calcola dai costi scritti a mano e dalle formule; l'archivio Fragranze ha giacenza e uso; in Produzione il calcolatore aggiunge al piano salvato e il riepilogo dice quanta fragranza manca e quanto serve del resto; i consigli mostrano cosa fare con le fragranze in casa e i fondi da finire.
 
