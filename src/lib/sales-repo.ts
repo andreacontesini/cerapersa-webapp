@@ -136,8 +136,8 @@ export async function insertSale(db: D1Database, s: NewSale) {
       db
         .prepare(
           `INSERT INTO sale_lines (sale_id, product_id, name, qty, unit_price_cents, discount_type,
-            discount_value, discount_cents, total_cents, manage_stock, counted)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            discount_value, discount_cents, total_cents, manage_stock, counted, category)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .bind(
           s.id,
@@ -151,6 +151,7 @@ export async function insertSale(db: D1Database, s: NewSale) {
           l.totalCents,
           l.manageStock ? 1 : 0,
           l.counted ? 1 : 0,
+          l.category ?? null,
         ),
     ),
   ]);

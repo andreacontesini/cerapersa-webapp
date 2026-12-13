@@ -1,5 +1,6 @@
 import type { PosProduct } from "./catalog";
 import type { D1Database } from "./db/d1";
+import { slugify } from "./event-products";
 import { decodeHtmlEntities } from "./html";
 import type { OnlineOrder } from "./online-stats";
 
@@ -15,6 +16,9 @@ export const CATEGORIES = [
 ] as const;
 
 export type CategoryKey = (typeof CATEGORIES)[number]["key"];
+
+export const isCategoryKey = (v: unknown): v is CategoryKey =>
+  v === "candele" || v === "spray" || v === "altro";
 
 /** Categorie WooCommerce → categorie delle statistiche. */
 const WOO_CATEGORY: Record<string, CategoryKey> = {
@@ -76,6 +80,10 @@ interface SoldLine {
   product_id: number;
   name: string;
   qty: number;
+  /** Prodotto personalizzato: categoria scelta in cassa */
+  category: string | null;
+  /** Prodotto dell'evento: la sua categoria (nome, come in WooCommerce) */
+  event_category: string | null;
 }
 
 /**
@@ -91,8 +99,10 @@ export async function appProductSales(
   const { results } = await db
     .prepare(
       `SELECT CAST(strftime('%Y', s.created_at, '+1 hour') AS INTEGER) AS year,
-              l.product_id AS product_id, MAX(l.name) AS name, SUM(l.qty) AS qty
+              l.product_id AS product_id, MAX(l.name) AS name, SUM(l.qty) AS qty,
+              MAX(l.category) AS category, MAX(ep.category) AS event_category
        FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+       LEFT JOIN event_products ep ON l.product_id < 0 AND ep.id = -l.product_id
        WHERE s.status = 'completed'
        GROUP BY year, l.product_id`,
     )
@@ -103,11 +113,21 @@ export async function appProductSales(
     const name = p?.name ?? l.name;
     return {
       year: l.year,
-      category: p ? categoryOf(p) : l.product_id < 0 ? "altro" : (guess(name) ?? "altro"),
+      category: p ? categoryOf(p) : (offCatalogCategory(l) ?? guess(name) ?? "altro"),
       product: name,
       qty: l.qty,
     };
   });
+}
+
+/**
+ * Prodotti senza WooCommerce (id negativo): la categoria scelta in cassa per un prodotto
+ * personalizzato, altrimenti quella del prodotto dell'evento (es. "Home Spray" → spray).
+ */
+function offCatalogCategory(l: SoldLine): CategoryKey | undefined {
+  if (isCategoryKey(l.category)) return l.category;
+  if (l.event_category) return WOO_CATEGORY[slugify(l.event_category)] ?? "altro";
+  return undefined;
 }
 
 /** Categoria per nome, per i prodotti che non sono più nel catalogo (dai pezzi già noti). */
@@ -121,6 +141,8 @@ const CATEGORY_HINTS: Record<string, CategoryKey> = {
   "african tonka": "candele",
   "amber bloom": "candele",
   "caramel coffee": "candele",
+  // Prodotto personalizzato della vendita diretta dell'8/12/2026 (prima della scelta in cassa)
+  "cedro e quercia": "candele",
 };
 
 /**

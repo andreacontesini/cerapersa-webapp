@@ -212,6 +212,37 @@ describe("vendita diretta (a mercatino spento)", () => {
     });
   });
 
+  it("prodotto personalizzato: la categoria scelta in cassa si salva sulla riga", async () => {
+    fakeWoo();
+    const db = createTestDb();
+    await registerSale(
+      direct({
+        expectedTotalCents: 2900,
+        lines: [
+          {
+            productId: -5,
+            name: "Cedro",
+            unitPriceCents: 1500,
+            qty: 1,
+            discount: null,
+            category: "candele",
+          },
+          // Cassa aperta con la versione di prima: nessuna categoria
+          { productId: -6, name: "Vecchia", unitPriceCents: 1400, qty: 1, discount: null },
+        ],
+      }),
+      db,
+      env,
+    );
+    const rows = db.raw
+      .prepare("SELECT product_id, category FROM sale_lines ORDER BY product_id")
+      .all();
+    expect(rows).toEqual([
+      { product_id: -6, category: null },
+      { product_id: -5, category: "candele" },
+    ]);
+  });
+
   it("prodotto personalizzato senza nome: rifiutato", async () => {
     fakeWoo();
     await expect(

@@ -33,6 +33,7 @@ import {
   validateDiscount,
   type CartLine,
   type Discount,
+  type LineCategory,
   type PaymentMethod,
 } from "@/lib/cart";
 import { DIRECT_EVENT_ID, PAYMENT_LABELS } from "@/lib/direct-sales";
@@ -490,6 +491,13 @@ function SaleDone({ sale, onNext }: { sale: CompletedSale; onNext: () => void })
   );
 }
 
+/** Categoria scelta per un prodotto personalizzato */
+const CATEGORY_LABEL: Record<LineCategory, string> = {
+  candele: "Candela",
+  spray: "Spray",
+  altro: "Altro",
+};
+
 function CartRow({
   line,
   stock,
@@ -512,6 +520,7 @@ function CartRow({
         <div className="min-w-0">
           <p className="truncate font-medium">{line.name}</p>
           <p className="text-xs text-muted-foreground">
+            {line.category ? `${CATEGORY_LABEL[line.category]} · ` : null}
             {formatEuro(line.unitPriceCents)} cad.
             {gift ? (
               <span className="text-salvia-scura">, omaggio</span>

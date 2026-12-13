@@ -126,3 +126,44 @@ describe("pezzi venduti per prodotto e categoria", () => {
     ]);
   });
 });
+
+describe("prodotti senza WooCommerce (id negativo)", () => {
+  it("categoria scelta in cassa, poi quella del prodotto dell'evento, poi dal nome", async () => {
+    const db = createTestDb();
+    db.raw.exec(
+      `INSERT INTO events (id, name, date, status, created_at) VALUES ('e1', 'Mercatino', '2026-12-01', 'closed', 'x');
+       INSERT INTO event_products (id, event_id, name, category, price_cents, created_at)
+         VALUES (7, 'e1', 'Elicriso', 'Home Spray', 1400, 'x'), (8, 'e1', 'Stella', 'Decorazioni', 500, 'x');`,
+    );
+    const sale = (id: string, productId: number, name: string, category: string | null) => {
+      db.raw
+        .prepare(
+          `INSERT INTO sales (id, event_id, event_name, created_at, payment, subtotal_cents,
+             discount_cents, total_cents, stock_plan, status, channel)
+           VALUES (?, 'e1', 'Mercatino', '2026-12-08T10:00:00Z', 'contanti', 0, 0, 0, '{}', 'completed', 'diretta')`,
+        )
+        .run(id);
+      db.raw
+        .prepare(
+          `INSERT INTO sale_lines (sale_id, product_id, name, qty, unit_price_cents,
+             discount_cents, total_cents, manage_stock, counted, category)
+           VALUES (?, ?, ?, 1, 0, 0, 0, 0, 0, ?)`,
+        )
+        .run(id, productId, name, category);
+    };
+    sale("s1", -101, "Candela nuova", "candele");
+    sale("s2", -7, "Elicriso", null);
+    sale("s3", -8, "Stella", null);
+    sale("s4", -102, "Cedro e Quercia", null);
+    sale("s5", -103, "Sconosciuto", null);
+    const guess = categoryGuess([]);
+    const app = await appProductSales(db, [], guess);
+    expect(Object.fromEntries(app.map((s) => [s.product, s.category]))).toEqual({
+      "Candela nuova": "candele",
+      Elicriso: "spray",
+      Stella: "altro",
+      "Cedro e Quercia": "candele",
+      Sconosciuto: "altro",
+    });
+  });
+});

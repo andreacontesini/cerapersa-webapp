@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { CartLine, Discount, PaymentMethod } from "@/lib/cart";
+import type { CartLine, Discount, LineCategory, PaymentMethod } from "@/lib/cart";
 import { DIRECT_EVENT_ID } from "@/lib/direct-sales";
 
 /** Prenotazione aperta nel carrello: modifica dei pezzi o ritiro (vendita diretta). */
@@ -44,7 +44,7 @@ interface CartState {
   bindEvent: (eventId: string) => void;
   add: (p: { id: number; name: string; priceCents: number }) => void;
   /** Vendita diretta: prodotto personalizzato (titolo e prezzo liberi, senza giacenza) */
-  addCustom: (p: { name: string; priceCents: number }) => void;
+  addCustom: (p: { name: string; priceCents: number; category: LineCategory }) => void;
   setQty: (productId: number, qty: number) => void;
   remove: (productId: number) => void;
   setDiscount: (productId: number, discount: Discount | null) => void;
@@ -110,7 +110,7 @@ export const useCart = create<CartState>()(
           ),
         );
       },
-      addCustom: ({ name, priceCents }) =>
+      addCustom: ({ name, priceCents, category }) =>
         set(
           withLines([
             ...get().lines,
@@ -121,6 +121,7 @@ export const useCart = create<CartState>()(
               unitPriceCents: priceCents,
               qty: 1,
               discount: null,
+              category,
             },
           ]),
         ),

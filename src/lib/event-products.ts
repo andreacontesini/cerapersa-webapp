@@ -32,7 +32,8 @@ export const isEventOnlyId = (id: number) => id < 0;
 const collator = new Intl.Collator("it-IT", { sensitivity: "base" });
 const sameName = (a: string, b: string) => collator.compare(a.trim(), b.trim()) === 0;
 
-const slugify = (name: string) =>
+/** Slug come quelli di WooCommerce: "Home Spray" → "home-spray". */
+export const slugify = (name: string) =>
   name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

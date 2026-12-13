@@ -4,8 +4,10 @@ import {
   isValidEmail,
   lineDiscountCents,
   lineSubtotal,
+  LINE_CATEGORIES,
   normalizeEmail,
   type CartLine,
+  type LineCategory,
 } from "./cart";
 import type { PosProduct } from "./catalog";
 import { CHANNEL_PAYMENTS, CUSTOM_NAME_MAX } from "./direct-sales";
@@ -48,6 +50,8 @@ export const saleInputSchema = z
           unitPriceCents: z.number().int().nonnegative(),
           qty: z.number().int().positive().max(999),
           discount: discountSchema.nullable(),
+          // Solo prodotti personalizzati; assente dalle casse aperte con la versione di prima
+          category: z.enum(LINE_CATEGORIES).optional(),
         }),
       )
       .min(1)
@@ -81,6 +85,8 @@ export interface PlannedLine {
   manageStock: boolean;
   /** Pezzi al banco contati: vanno scalati */
   counted: boolean;
+  /** Prodotto personalizzato: categoria scelta in cassa (null per gli altri) */
+  category?: LineCategory | null;
 }
 
 /** Valori finali dopo la vendita, per prodotto: giacenza WooCommerce e pezzi al banco. */
@@ -149,6 +155,7 @@ export function planSale(input: SaleInput, products: PosProduct[]): SalePlan {
       totalCents: lineSubtotal(l) - discountCents,
       manageStock: p.manageStock,
       counted: p.eventStock !== null,
+      category: l.productId < 0 ? (l.category ?? null) : null,
     });
     const target: { stock?: number; event?: number } = {};
     if (p.manageStock) target.stock = (p.stockTotal ?? 0) - l.qty;

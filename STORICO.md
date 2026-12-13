@@ -840,6 +840,17 @@ Richiesta di Andrea del 2026-12-11: Vaniglia risultava 1 nel Carico ma l'unico p
 **Fatto quando**: un prodotto con pezzi prenotati lo dice nel Carico, così un totale che non torna si nota subito.
 ---
 
+## Step 47 – Categoria dei prodotti senza WooCommerce nelle statistiche ✅
+
+Richiesta di Andrea del 2026-12-13: "Cedro e Quercia" compariva in "Altro" nelle statistiche, ma è una candela. Causa: era un prodotto personalizzato della vendita diretta (#3 dell'8 dicembre), senza categoria; le statistiche mettevano in "Altro" tutti i prodotti con id negativo, anche quelli creati per un evento con la loro categoria.
+
+- [x] Statistiche: i prodotti creati per l'evento usano la loro categoria (es. "Home Spray" → Spray); "Cedro e Quercia" già venduto passa in Candele
+- [x] Cassa: aggiungendo un prodotto personalizzato si sceglie il tipo (Candela, Spray, Altro), obbligatorio; si vede nella riga del carrello e si salva sulla riga della vendita (migrazione 0028)
+- [x] Prova in anteprima su computer e telefono, senza vendite; worker 1,90 MiB
+
+**Fatto quando**: ogni prodotto venduto, anche fuori da WooCommerce, finisce nella categoria giusta delle statistiche.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

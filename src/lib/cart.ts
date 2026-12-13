@@ -13,7 +13,13 @@ export interface CartLine {
   unitPriceCents: number;
   qty: number;
   discount: Discount | null;
+  /** Solo prodotti personalizzati: categoria per le statistiche */
+  category?: LineCategory;
 }
+
+/** Categorie delle statistiche, scelte in cassa per i prodotti personalizzati. */
+export const LINE_CATEGORIES = ["candele", "spray", "altro"] as const;
+export type LineCategory = (typeof LINE_CATEGORIES)[number];
 
 export type { PaymentMethod };
 
