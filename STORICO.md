@@ -851,6 +851,17 @@ Richiesta di Andrea del 2026-12-13: "Cedro e Quercia" compariva in "Altro" nelle
 **Fatto quando**: ogni prodotto venduto, anche fuori da WooCommerce, finisce nella categoria giusta delle statistiche.
 ---
 
+## Step 48 – Produzione: numeri chiari e calcolatore vuoto ✅
+
+Richiesta di Andrea del 2026-12-13: "limita: la fragranza" accanto a Pop Corn (240 g) sembrava dire che la fragranza mancava, mentre voleva dire che è la prima a finire.
+
+- [x] "Cosa puoi realizzare": per ogni fragranza i pezzi in evidenza (es. "16 candele"); la materia è indicata solo se finisce prima della fragranza ("finisce prima: …") o se manca del tutto ("manca: …")
+- [x] Calcolatore: il campo Pezzi parte vuoto (prima 6)
+- [x] Prova in anteprima; worker 1,90 MiB
+
+**Fatto quando**: si legge subito quanti pezzi si possono fare, senza scritte ambigue.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

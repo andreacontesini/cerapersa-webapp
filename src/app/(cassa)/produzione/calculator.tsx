@@ -16,7 +16,7 @@ const ERROR_CLASS = "rounded-md bg-mattone-chiaro px-4 py-3 text-sm text-mattone
 export function Calculator({ kind, data }: { kind: ProductionKind; data: StockData }) {
   const choices = fragrancesFor(kind, data.items);
   const [fragranceId, setFragranceId] = useState("");
-  const [qty, setQty] = useState("6");
+  const [qty, setQty] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const n = parsePieces(qty);

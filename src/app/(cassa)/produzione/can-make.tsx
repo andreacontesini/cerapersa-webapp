@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatAmount, piecesLabel, type ProductionKind, type StockItem } from "@/lib/stock";
 import type { CanMakeRow } from "@/lib/stock-production";
 
-/** Cosa puoi realizzare con il magazzino (con la materia che limita) e fondi da finire. */
+/** Quanti pezzi puoi realizzare con il magazzino per ogni fragranza (e la materia che finisce prima, se non è la fragranza) e fondi da finire. */
 export function CanMake({
   kind,
   rows,
@@ -38,13 +38,14 @@ export function CanMake({
               </span>
             </span>
             <span className="tabular-nums">
-              {piecesLabel(kind, r.pieces)}
-              <span
-                className={r.limit.id === r.fragrance.id ? "text-muted-foreground" : "text-mattone"}
-              >
-                {" "}
-                · limita: {r.limit.id === r.fragrance.id ? "la fragranza" : r.limit.name}
-              </span>
+              <span className="font-semibold">{piecesLabel(kind, r.pieces)}</span>
+              {/* Solo se a fermarti è una materia e non la fragranza: è quella da ricomprare */}
+              {r.limit.id !== r.fragrance.id ? (
+                <span className="text-mattone">
+                  {" "}
+                  · {r.pieces === 0 ? "manca" : "finisce prima"}: {r.limit.name}
+                </span>
+              ) : null}
             </span>
           </li>
         ))}
