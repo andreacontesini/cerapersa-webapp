@@ -862,6 +862,17 @@ Richiesta di Andrea del 2026-12-13: "limita: la fragranza" accanto a Pop Corn (2
 **Fatto quando**: si legge subito quanti pezzi si possono fare, senza scritte ambigue.
 ---
 
+## Step 49 – Netto dei mercatini d'archivio senza spese ✅
+
+Richiesta di Andrea del 2026-12-13: nelle statistiche i mercatini d'archivio senza spese annotate avevano il netto vuoto.
+
+- [x] Solo mercatini d'archivio senza spese annotate: spese stimate 80 € (iscrizione 50 €, benzina 15 €, pranzo 15 €), netto = lordo − 80 €, scritto "spese stimate 80,00 €"; il netto dell'anno li comprende
+- [x] Mercatini in cassa, d'archivio con le spese, vendite dirette, conti vendita e negozio online invariati
+- [x] Prova in anteprima (17 mercatini d'archivio con la stima); worker 1,90 MiB
+
+**Fatto quando**: ogni mercatino d'archivio ha un netto.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

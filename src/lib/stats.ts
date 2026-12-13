@@ -6,8 +6,8 @@ import type { ArchiveMarketRow } from "./product-stats";
  * Statistiche: totali per anno, con i mercatini registrati in cassa, i mercatini d'archivio
  * (prima dell'app, uno per uno), le altre voci d'archivio (conti vendita, ...) e il negozio
  * online. Mercatini in cassa: lordo = vendite valide dopo gli sconti (annullate escluse),
- * netto = lordo − spese, come nel riepilogo evento. Mercatini d'archivio: netto solo con le
- * spese annotate. Altre voci e negozio online hanno solo il lordo.
+ * netto = lordo − spese, come nel riepilogo evento. Mercatini d'archivio: senza spese
+ * annotate si usano spese stimate (ESTIMATED_MARKET_COSTS_CENTS). Altre voci e negozio online hanno solo il lordo.
  * L'archivio si inserisce direttamente su D1 (tabelle archive_markets e archive_entries):
  * nella pagina non c'è un modulo.
  */
@@ -62,21 +62,28 @@ export interface StatsExtra {
   note: string | null;
 }
 
-/** Mercatino prima dell'app (Step 41): solo l'anno, spese solo se annotate. */
+/**
+ * Spese medie di un mercatino d'archivio senza spese annotate (indicate da Andrea):
+ * iscrizione 50 €, benzina 15 €, pranzo 15 €.
+ */
+export const ESTIMATED_MARKET_COSTS_CENTS = 5000 + 1500 + 1500;
+
+/** Mercatino prima dell'app (Step 41): solo l'anno, spese annotate o stimate. */
 export interface StatsArchiveMarket {
   id: number;
   name: string;
   gross: number;
-  spent: number | null;
-  /** null senza spese annotate */
-  net: number | null;
+  /** Spese annotate o, senza, la stima ESTIMATED_MARKET_COSTS_CENTS */
+  spent: number;
+  spentEstimated: boolean;
+  net: number;
 }
 
 export interface StatsYear {
   year: number;
   /** Tutto: mercatini in cassa, archivio e negozio online */
   gross: number;
-  /** Mercatini in cassa e mercatini d'archivio con le spese annotate */
+  /** Mercatini in cassa e d'archivio (senza spese annotate, spese stimate) */
   net: number;
   /** Almeno un mercatino con il netto noto */
   hasNet: boolean;
@@ -160,21 +167,22 @@ export function buildStats(
   }
   for (const m of archiveMarkets) {
     const y = yearEntry(m.year);
-    const net = m.spent_cents === null ? null : m.gross_cents - m.spent_cents;
+    const spentEstimated = m.spent_cents === null;
+    const spent = m.spent_cents ?? ESTIMATED_MARKET_COSTS_CENTS;
+    const net = m.gross_cents - spent;
     y.archiveMarkets.push({
       id: m.id,
       name: m.name,
       gross: m.gross_cents,
-      spent: m.spent_cents,
+      spent,
+      spentEstimated,
       net,
     });
     y.gross += m.gross_cents;
     y.marketsGross += m.gross_cents;
     y.eventsCount += 1;
-    if (net !== null) {
-      y.net += net;
-      y.hasNet = true;
-    }
+    y.net += net;
+    y.hasNet = true;
   }
   for (const d of direct) {
     if (d.salesCount === 0) continue;

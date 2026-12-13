@@ -108,7 +108,7 @@ export default async function StatistichePage() {
     <Page>
       <PageHeader
         title="Statistiche"
-        description="Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni settimana. Netto: lordo meno le spese, solo per i mercatini con le spese annotate (in cassa e d'archivio dal 2026). Mercatini d'archivio: dai fogli delle vendite, decorazioni escluse."
+        description="Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni settimana. Netto: lordo meno le spese dei mercatini; per i mercatini d'archivio senza spese annotate si stimano 80 € (iscrizione 50 €, benzina 15 €, pranzo 15 €). Mercatini d'archivio: dai fogli delle vendite, decorazioni escluse."
       />
 
       {awaiting.length > 0 ? (
@@ -258,8 +258,7 @@ function YearSection({
   directSales: DirectSaleView[];
 }) {
   // Netto parziale: alcune righe hanno solo il lordo
-  const partialNet =
-    y.hasNet && (y.extras.length > 0 || y.archiveMarkets.some((m) => m.net === null));
+  const partialNet = y.hasNet && y.extras.length > 0;
   const summary = yearSummary(y, current);
   return (
     <section className="flex flex-col gap-3">
@@ -343,22 +342,17 @@ function YearSection({
                   <span className="font-medium">{m.name}</span>
                   <span className="block text-xs text-muted-foreground">
                     d&apos;archivio
-                    {m.spent !== null ? ` · spese ${euro(m.spent)}` : ""}
+                    {m.spentEstimated
+                      ? ` · spese stimate ${euro(m.spent)}`
+                      : ` · spese ${euro(m.spent)}`}
                   </span>
                 </td>
                 <td className="py-2.5 text-right tabular-nums">{euro(m.gross)}</td>
-                {m.net !== null ? (
-                  <td
-                    className={cn(
-                      "py-2.5 pr-4 text-right tabular-nums",
-                      m.net < 0 && "text-mattone",
-                    )}
-                  >
-                    {euro(m.net)}
-                  </td>
-                ) : (
-                  <td className="py-2.5 pr-4 text-right text-muted-foreground">—</td>
-                )}
+                <td
+                  className={cn("py-2.5 pr-4 text-right tabular-nums", m.net < 0 && "text-mattone")}
+                >
+                  {euro(m.net)}
+                </td>
               </tr>
             ))}
             {y.extras.map((x, i) => {
@@ -403,8 +397,7 @@ function YearSection({
       </div>
       {partialNet ? (
         <p className="text-xs text-muted-foreground">
-          * Il netto comprende solo i mercatini con le spese: per le altre voci c&apos;è solo il
-          lordo.
+          * Il netto comprende i mercatini: per le altre voci c&apos;è solo il lordo.
         </p>
       ) : null}
     </section>
