@@ -873,6 +873,17 @@ Richiesta di Andrea del 2026-12-13: nelle statistiche i mercatini d'archivio sen
 **Fatto quando**: ogni mercatino d'archivio ha un netto.
 ---
 
+## Step 50 – Netto di vendite dirette, conti vendita e negozio online ✅
+
+Richiesta di Andrea del 2026-12-13: vendite dirette, conti vendita e negozio online non hanno spese, quindi il loro netto è sempre il lordo.
+
+- [x] Nella tabella dell'anno il netto di queste voci è il lordo (prima "—") e conta nel netto dell'anno; tolto l'asterisco "netto parziale"
+- [x] Mercatini (in cassa e d'archivio) invariati
+- [x] Prova in anteprima; worker 1,90 MiB
+
+**Fatto quando**: ogni riga delle statistiche ha un netto e il netto dell'anno le comprende tutte.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

@@ -92,7 +92,8 @@ export function DirectSalesRow({
           </button>
         </td>
         <td className="py-2.5 text-right tabular-nums">{grossText}</td>
-        <td className="py-2.5 pr-4 text-right text-muted-foreground">—</td>
+        {/* Nessuna spesa: il netto è il lordo */}
+        <td className="py-2.5 pr-4 text-right tabular-nums">{grossText}</td>
       </tr>
       {open ? (
         <tr id={panelId}>

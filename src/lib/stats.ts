@@ -7,7 +7,8 @@ import type { ArchiveMarketRow } from "./product-stats";
  * (prima dell'app, uno per uno), le altre voci d'archivio (conti vendita, ...) e il negozio
  * online. Mercatini in cassa: lordo = vendite valide dopo gli sconti (annullate escluse),
  * netto = lordo − spese, come nel riepilogo evento. Mercatini d'archivio: senza spese
- * annotate si usano spese stimate (ESTIMATED_MARKET_COSTS_CENTS). Altre voci e negozio online hanno solo il lordo.
+ * annotate si usano spese stimate (ESTIMATED_MARKET_COSTS_CENTS). Vendite dirette, altre voci e negozio online:
+ * netto = lordo (nessuna spesa).
  * L'archivio si inserisce direttamente su D1 (tabelle archive_markets e archive_entries):
  * nella pagina non c'è un modulo.
  */
@@ -48,7 +49,7 @@ export interface DirectYear {
   salesCount: number;
 }
 
-/** Voce dell'anno con solo il lordo: vendite dirette, archivio o negozio online. */
+/** Voce dell'anno senza spese (netto = lordo): vendite dirette, archivio o negozio online. */
 export interface StatsExtra {
   kind: "direct" | "archive" | "online";
   label: string;
@@ -83,7 +84,7 @@ export interface StatsYear {
   year: number;
   /** Tutto: mercatini in cassa, archivio e negozio online */
   gross: number;
-  /** Mercatini in cassa e d'archivio (senza spese annotate, spese stimate) */
+  /** Tutto meno le spese dei mercatini (d'archivio senza spese annotate: spese stimate) */
   net: number;
   /** Almeno un mercatino con il netto noto */
   hasNet: boolean;
@@ -197,6 +198,8 @@ export function buildStats(
       note: null,
     });
     y.gross += d.grossCents;
+    y.net += d.grossCents;
+    y.hasNet = true;
   }
   for (const a of archive) {
     const y = yearEntry(a.year);
@@ -209,6 +212,8 @@ export function buildStats(
       note: a.note,
     });
     y.gross += a.gross_cents;
+    y.net += a.gross_cents;
+    y.hasNet = true;
     // Conti vendita e voci senza mercatini restano fuori dalla media per mercatino
     if (a.events_count) y.marketsGross += a.gross_cents;
     y.eventsCount += a.events_count ?? 0;
@@ -226,6 +231,8 @@ export function buildStats(
       note: null,
     });
     y.gross += o.grossCents;
+    y.net += o.grossCents;
+    y.hasNet = true;
   }
 
   const list = [...years.values()].sort((a, b) => b.year - a.year);

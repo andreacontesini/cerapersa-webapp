@@ -55,7 +55,7 @@ describe("statistiche", () => {
     ]);
   });
 
-  it("archivio (più voci per anno) e negozio online: solo nel lordo, mercatini contati dove indicati", () => {
+  it("archivio (più voci per anno) e negozio online: netto = lordo, mercatini contati dove indicati", () => {
     const stats = buildStats(
       [ev("a", "2026-11-10")],
       totals([["a", { income: 10000, spent: 2000, salesCount: 3 }]]),
@@ -72,8 +72,8 @@ describe("statistiche", () => {
       ],
     );
     expect(stats.years.map((y) => [y.year, y.gross, y.net, y.eventsCount])).toEqual([
-      [2026, 160000, 8000, 5],
-      [2025, 210000, 0, 5],
+      [2026, 160000, 158000, 5],
+      [2025, 210000, 210000, 5],
     ]);
     expect(stats.years[1].extras.map((x) => [x.kind, x.label, x.gross, x.ordersCount])).toEqual([
       ["archive", "Mercatini prima dell'app", 150000, null],
@@ -138,6 +138,9 @@ describe("statistiche", () => {
 
     const stats = buildStats(events, totals, [], [], direct);
     expect(stats.years[0].gross).toBe(6900);
+    // Vendite dirette senza spese: netto = lordo
+    const e1 = totals.get("e1")!;
+    expect(stats.years[0].net).toBe(e1.income - e1.spent + 3900);
     // Le vendite dirette non entrano nella media per mercatino
     expect(stats.years[0].marketsGross).toBe(3000);
     expect(stats.years[0].eventsCount).toBe(1);
@@ -179,10 +182,10 @@ describe("statistiche", () => {
       3,
       60000,
     ]);
-    // 2025: netto con le spese stimate; il conto vendita resta solo lordo e non è un mercatino
+    // 2025: mercatino con le spese stimate + conto vendita (netto = lordo, non è un mercatino)
     expect([y25.gross, y25.net, y25.hasNet, y25.eventsCount, y25.marketsGross]).toEqual([
       60000,
-      32000,
+      52000,
       true,
       1,
       40000,

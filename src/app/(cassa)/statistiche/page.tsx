@@ -108,7 +108,7 @@ export default async function StatistichePage() {
     <Page>
       <PageHeader
         title="Statistiche"
-        description="Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni settimana. Netto: lordo meno le spese dei mercatini; per i mercatini d'archivio senza spese annotate si stimano 80 € (iscrizione 50 €, benzina 15 €, pranzo 15 €). Mercatini d'archivio: dai fogli delle vendite, decorazioni escluse."
+        description="Lordo: vendite valide dopo gli sconti, annullate escluse; per il negozio online il totale effettivo degli ordini (dopo sconti e rimborsi, senza spedizioni), aggiornato ogni settimana. Netto: lordo meno le spese dei mercatini; per i mercatini d'archivio senza spese annotate si stimano 80 € (iscrizione 50 €, benzina 15 €, pranzo 15 €); vendite dirette, conti vendita e negozio online non hanno spese, il netto è il lordo. Mercatini d'archivio: dai fogli delle vendite, decorazioni escluse."
       />
 
       {awaiting.length > 0 ? (
@@ -257,8 +257,6 @@ function YearSection({
   orders: OnlineOrder[];
   directSales: DirectSaleView[];
 }) {
-  // Netto parziale: alcune righe hanno solo il lordo
-  const partialNet = y.hasNet && y.extras.length > 0;
   const summary = yearSummary(y, current);
   return (
     <section className="flex flex-col gap-3">
@@ -280,14 +278,11 @@ function YearSection({
           <span>
             <span className="text-muted-foreground">Netto </span>
             {y.hasNet ? (
-              <>
-                <span className={cn("font-semibold", y.net < 0 && "text-mattone")}>
-                  {euro(y.net)}
-                </span>
-                {partialNet ? <span className="text-muted-foreground">*</span> : null}
-              </>
+              <span className={cn("font-semibold", y.net < 0 && "text-mattone")}>
+                {euro(y.net)}
+              </span>
             ) : (
-              // Nessun mercatino con le spese: il netto non è noto
+              // Anno senza voci
               <span className="text-muted-foreground">—</span>
             )}
           </span>
@@ -388,18 +383,13 @@ function YearSection({
                     ) : null}
                   </td>
                   <td className="py-2.5 text-right tabular-nums">{euro(x.gross)}</td>
-                  <td className="py-2.5 pr-4 text-right text-muted-foreground">—</td>
+                  <td className="py-2.5 pr-4 text-right tabular-nums">{euro(x.gross)}</td>
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
-      {partialNet ? (
-        <p className="text-xs text-muted-foreground">
-          * Il netto comprende i mercatini: per le altre voci c&apos;è solo il lordo.
-        </p>
-      ) : null}
     </section>
   );
 }
