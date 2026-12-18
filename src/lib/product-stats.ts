@@ -52,12 +52,16 @@ export interface ArchiveMarketRow {
   name: string;
   gross_cents: number;
   spent_cents: number | null;
+  /** Primo giorno (AAAA-MM-GG); null = solo l'anno */
+  date: string | null;
+  /** Ultimo giorno, se più di uno */
+  end_date: string | null;
 }
 
 export async function listArchiveMarkets(db: D1Database): Promise<ArchiveMarketRow[]> {
   const { results } = await db
     .prepare(
-      "SELECT id, year, name, gross_cents, spent_cents FROM archive_markets ORDER BY year DESC, name",
+      "SELECT id, year, name, gross_cents, spent_cents, date, end_date FROM archive_markets ORDER BY year DESC, name",
     )
     .all<ArchiveMarketRow>();
   return results;

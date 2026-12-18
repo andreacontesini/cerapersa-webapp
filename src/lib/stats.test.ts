@@ -165,9 +165,33 @@ describe("statistiche", () => {
       [],
       [],
       [
-        { id: 1, year: 2026, name: "Zeta", gross_cents: 30000, spent_cents: 5000 },
-        { id: 2, year: 2026, name: "Alfa", gross_cents: 20000, spent_cents: null },
-        { id: 3, year: 2025, name: "Beta", gross_cents: 40000, spent_cents: null },
+        {
+          id: 1,
+          year: 2026,
+          name: "Zeta",
+          gross_cents: 30000,
+          spent_cents: 5000,
+          date: null,
+          end_date: null,
+        },
+        {
+          id: 2,
+          year: 2026,
+          name: "Alfa",
+          gross_cents: 20000,
+          spent_cents: null,
+          date: null,
+          end_date: null,
+        },
+        {
+          id: 3,
+          year: 2025,
+          name: "Beta",
+          gross_cents: 40000,
+          spent_cents: null,
+          date: null,
+          end_date: null,
+        },
       ],
     );
     const [y26, y25] = stats.years;
@@ -189,6 +213,60 @@ describe("statistiche", () => {
       true,
       1,
       40000,
+    ]);
+  });
+
+  it("mercatini d'archivio: con la data dal più recente, senza data in fondo per nome", () => {
+    const stats = buildStats(
+      [],
+      totals([]),
+      [],
+      [],
+      [],
+      [
+        {
+          id: 1,
+          year: 2025,
+          name: "Zeta",
+          gross_cents: 100,
+          spent_cents: null,
+          date: null,
+          end_date: null,
+        },
+        {
+          id: 2,
+          year: 2025,
+          name: "Alfa",
+          gross_cents: 100,
+          spent_cents: null,
+          date: null,
+          end_date: null,
+        },
+        {
+          id: 3,
+          year: 2025,
+          name: "Primo",
+          gross_cents: 100,
+          spent_cents: null,
+          date: "2025-04-27",
+          end_date: null,
+        },
+        {
+          id: 4,
+          year: 2025,
+          name: "Natale",
+          gross_cents: 100,
+          spent_cents: null,
+          date: "2025-12-07",
+          end_date: "2025-12-08",
+        },
+      ],
+    );
+    expect(stats.years[0].archiveMarkets.map((m) => [m.name, m.date, m.endDate])).toEqual([
+      ["Natale", "2025-12-07", "2025-12-08"],
+      ["Primo", "2025-04-27", null],
+      ["Alfa", null, null],
+      ["Zeta", null, null],
     ]);
   });
 });

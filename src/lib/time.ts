@@ -57,3 +57,12 @@ const shortEventDateFmt = new Intl.DateTimeFormat(LOCALE, {
 /** Data ISO di un evento ("2026-12-08") → "8 dic" (per i pulsanti). */
 export const formatEventDateShort = (isoDate: string): string =>
   shortEventDateFmt.format(new Date(`${isoDate}T12:00:00Z`));
+
+/** "27 apr", "7–8 dic" (stesso mese) o "30 set – 1 ott": giorni di un mercatino. */
+export function formatDateRangeShort(start: string, end: string | null): string {
+  if (!end || end === start) return formatEventDateShort(start);
+  if (start.slice(0, 7) === end.slice(0, 7)) {
+    return `${Number(start.slice(8, 10))}–${formatEventDateShort(end)}`;
+  }
+  return `${formatEventDateShort(start)} – ${formatEventDateShort(end)}`;
+}

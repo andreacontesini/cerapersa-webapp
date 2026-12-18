@@ -895,6 +895,17 @@ Richiesta di Andrea del 2026-12-18. Il ritiro della prenotazione #4 (vendita #46
 **Fatto quando**: il link PayPal si manda al cliente con un tocco e la riga delle vendite dirette resta pulita.
 ---
 
+## Step 52 – Date dei mercatini d'archivio ✅
+
+Richiesta di Andrea del 2026-12-18. Nei fogli Excel c'era solo il giorno della settimana: date prese dal calendario eventi del sito (2025 e 2026), bazArt 2025 (Handmade Garden, 1° giugno) e Cobue 2026 (Cantina di Idee, 7 giugno) confermati da Andrea. Il 2024 non è sul sito: resta solo l'anno.
+
+- [x] Migrazione 0029: data (e ultimo giorno se più di uno) per 17 mercatini d'archivio; "Cobue" 2026 diventa "Cobue – Cantina di Idee". Solo colonne e aggiornamenti, nessun dato tolto
+- [x] Statistiche: data sotto il nome (es. "7–8 dic · d'archivio"), mercatini d'archivio dal più recente, quelli senza data in fondo
+- [x] Prova in anteprima; worker 1,90 MiB
+
+**Fatto quando**: i mercatini d'archivio del 2025 e del 2026 hanno la loro data nelle statistiche.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

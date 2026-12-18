@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDate,
+  formatDateRangeShort,
+  formatEventDateShort,
   formatDateTime,
   formatEventDate,
   formatTime,
@@ -35,5 +37,17 @@ describe("data dell'evento", () => {
   it("scrive la data per esteso senza spostarla di giorno", () => {
     expect(formatEventDate("2026-12-08")).toBe("martedì 8 dicembre 2026");
     expect(formatEventDate("2026-03-29")).toBe("domenica 29 marzo 2026");
+  });
+});
+
+describe("formatDateRangeShort", () => {
+  it("un giorno, più giorni nello stesso mese o a cavallo di due mesi", () => {
+    expect(formatDateRangeShort("2025-04-27", null)).toBe(formatEventDateShort("2025-04-27"));
+    expect(formatDateRangeShort("2025-12-07", "2025-12-08")).toBe(
+      `7–${formatEventDateShort("2025-12-08")}`,
+    );
+    expect(formatDateRangeShort("2025-09-30", "2025-10-01")).toBe(
+      `${formatEventDateShort("2025-09-30")} – ${formatEventDateShort("2025-10-01")}`,
+    );
   });
 });

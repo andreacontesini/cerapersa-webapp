@@ -78,6 +78,9 @@ export interface StatsArchiveMarket {
   spent: number;
   spentEstimated: boolean;
   net: number;
+  /** Primo giorno; null = solo l'anno */
+  date: string | null;
+  endDate: string | null;
 }
 
 export interface StatsYear {
@@ -121,7 +124,7 @@ export function buildStats(
   direct: readonly DirectYear[] = [],
   archiveMarkets: readonly Pick<
     ArchiveMarketRow,
-    "id" | "year" | "name" | "gross_cents" | "spent_cents"
+    "id" | "year" | "name" | "gross_cents" | "spent_cents" | "date" | "end_date"
   >[] = [],
 ): Stats {
   const years = new Map<number, StatsYear>();
@@ -178,6 +181,8 @@ export function buildStats(
       spent,
       spentEstimated,
       net,
+      date: m.date ?? null,
+      endDate: m.end_date ?? null,
     });
     y.gross += m.gross_cents;
     y.marketsGross += m.gross_cents;
@@ -238,7 +243,10 @@ export function buildStats(
   const list = [...years.values()].sort((a, b) => b.year - a.year);
   for (const y of list) {
     y.events.sort((a, b) => b.date.localeCompare(a.date));
-    y.archiveMarkets.sort((a, b) => a.name.localeCompare(b.name, "it"));
+    // Con la data dal più recente, come i mercatini in cassa; senza data in fondo, per nome
+    y.archiveMarkets.sort(
+      (a, b) => (b.date ?? "").localeCompare(a.date ?? "") || a.name.localeCompare(b.name, "it"),
+    );
   }
   for (const y of list) {
     const prev = years.get(y.year - 1);

@@ -23,7 +23,7 @@ import {
   type StatsExtra,
   type StatsYear,
 } from "@/lib/stats";
-import { formatEventDateShort, formatTime, isoDateInRome } from "@/lib/time";
+import { formatDateRangeShort, formatEventDateShort, formatTime, isoDateInRome } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { DirectSalesRow, type DirectSaleView } from "./direct-sales-row";
 import { OnlineOrdersRow, type OrderView } from "./online-orders-row";
@@ -336,6 +336,7 @@ function YearSection({
                 <td className="py-2.5 pl-4">
                   <span className="font-medium">{m.name}</span>
                   <span className="block text-xs text-muted-foreground">
+                    {m.date ? `${formatDateRangeShort(m.date, m.endDate)} · ` : null}
                     d&apos;archivio
                     {m.spentEstimated
                       ? ` · spese stimate ${euro(m.spent)}`
