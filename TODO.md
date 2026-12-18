@@ -65,4 +65,4 @@ Safari sul Mac offre la "Modalità lettura" (⌘⇧R, icona nella barra degli in
 
 Proposte non ancora decise; diventano step solo dopo il via.
 
-- Nessuna per ora.
+- **Eventi della cassa sul Calendario Eventi del sito** (idea del 2026-12-18, messa da parte da Andrea: probabilmente non si fa). Creare, modificare e cancellare un evento nell'app lo crea, aggiorna e manda nel cestino sul sito (post `event` di WordPress, gruppo ACF "Dettagli evento": `data_inizio`/`data_fine` in formato `Ymd`, `location`, `location_link`, `descrizione`). Scelte già fatte: collegamento completo (crea, aggiorna, cestino); nel modulo evento si aggiungono data fine e link Google Maps (la descrizione resta a mano su WordPress); aprire o chiudere un evento non cambia il sito; i tre eventi già sul sito si collegano per nome e data. Serve: attivare "Mostra nell'API REST" nel gruppo ACF e una password per applicazioni di WordPress (segreto su Cloudflare); prove solo con un evento in bozza e l'ok di Andrea.
