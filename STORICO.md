@@ -750,7 +750,7 @@ Andrea ha i fogli Excel di ogni mercatino 2024–2026 (vendite per cliente, prod
 
 ## Step 42 – Formule e ordini materie prime ✅
 
-Nuova pagina **Produzione** sotto Statistiche: materie prime con giacenza e link, formule, quanto si può produrre, registrazione della produzione e lista della spesa stampabile. Diventa la fonte dei dati da cui Margini (ex Costi, `/costi` rimanda lì) ricava i costi (medie per categoria). Design: [docs/superpowers/specs/2026-12-09-produzione-materie-prime-design.md](docs/superpowers/specs/2026-12-09-produzione-materie-prime-design.md).
+Nuova pagina **Produzione** sotto Statistiche: materie prime con giacenza e link, formule, quanto si può produrre, registrazione della produzione e lista della spesa stampabile. Diventa la fonte dei dati da cui Margini (ex Costi, `/costi` rimanda lì) ricava i costi (medie per categoria). Design: `docs/superpowers/specs/2026-12-09-produzione-materie-prime-design.md` (tolto con lo Step 53, resta nella cronologia git).
 
 - [x] Design concordato con Andrea e spec scritta
 - [x] Spec rivista da Andrea
@@ -768,7 +768,7 @@ Nuova pagina **Produzione** sotto Statistiche: materie prime con giacenza e link
 
 ## Step 43 – Produzione rifatta, archivio Fragranze e Margini a mano ✅
 
-Sostituisce il design dei "formati d'acquisto" annotato il 2026-12-10, che non si fa più. Design completo: [docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md](docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md).
+Sostituisce il design dei "formati d'acquisto" annotato il 2026-12-10, che non si fa più. Design completo: `docs/superpowers/specs/2026-12-11-produzione-fragranze-margini-design.md` (tolto con lo Step 53, resta nella cronologia git).
 
 **Regole di lavoro di questo step**: si lavora su un **ramo separato** e si prova in locale con il D1 locale. Il 2026-12-11 Andrea ha dato l'ok ad andare online appena le verifiche passano ("vai pure live"), senza aspettare la sua prova.
 
@@ -795,7 +795,7 @@ Sostituisce il design dei "formati d'acquisto" annotato il 2026-12-10, che non s
 
 ## Step 44 – Magazzino unico, Produzione candele e spray, Lista della spesa ✅
 
-Sostituisce lo Step 43 (Andrea non è convinto). Design: [docs/superpowers/specs/2026-12-11-magazzino-produzione-design.md](docs/superpowers/specs/2026-12-11-magazzino-produzione-design.md).
+Sostituisce lo Step 43 (Andrea non è convinto). Design: `docs/superpowers/specs/2026-12-11-magazzino-produzione-design.md` (tolto con lo Step 53, resta nella cronologia git).
 
 **In breve (concordato con Andrea il 2026-12-11)**
 
@@ -808,7 +808,7 @@ Sostituisce lo Step 43 (Andrea non è convinto). Design: [docs/superpowers/specs
 
 - [x] Design concordato con Andrea e spec scritta
 - [x] Spec rivista da Andrea (stick di palo santo tolti anche dal magazzino)
-- [x] Piano di implementazione ([docs/superpowers/plans/2026-12-11-magazzino-produzione.md](docs/superpowers/plans/2026-12-11-magazzino-produzione.md))
+- [x] Piano di implementazione (`docs/superpowers/plans/2026-12-11-magazzino-produzione.md` (tolto con lo Step 53, resta nella cronologia git))
 - [x] Ramo separato: migrazione 0027, logica, repository, pagine, menu, rimandi, test
 - [x] Verifiche e prova in anteprima a 390 e 1440 px (worker 1,90 MiB su 3)
 - [x] Online: controlli in sola lettura, merge su `main`, migrazione, push (2026-12-11: 34 fragranze, 8 voci, formule candela e spray copiate)
@@ -904,6 +904,19 @@ Richiesta di Andrea del 2026-12-18. Nei fogli Excel c'era solo il giorno della s
 - [x] Prova in anteprima; worker 1,90 MiB
 
 **Fatto quando**: i mercatini d'archivio del 2025 e del 2026 hanno la loro data nelle statistiche.
+---
+
+## Step 53 – Pulizia del progetto e freccia delle select ✅
+
+Richiesta di Andrea del 2026-12-18: togliere i file che non servono senza toccare il funzionamento e i dati dell'app (database online e locale, migrazioni, chiavi e script restano).
+
+- [x] Codice mai usato tolto: `coming-soon.tsx`, `ui/card.tsx`, la dipendenza `next-themes`
+- [x] Tolti piani e specifiche degli Step 42-44 in `docs/` (restano nella cronologia git)
+- [x] Solo in locale: tolti gli appunti di lavoro finiti (`.superpowers`), una cache TypeScript avanzata e la cartella `.claude` vuota; fogli Excel 2025/2026 e `costi-produzione.json` spostati fuori dal progetto (non cancellati). La cache `.next` resta: il server di sviluppo era acceso
+- [x] Select: freccia disegnata dall'app, staccata dal bordo destro (utility `select-arrow`)
+- [x] Lint, typecheck, test e build; worker 1,90 MiB
+
+**Fatto quando**: nel progetto restano solo i file che servono e le select hanno la freccia ben distanziata.
 ---
 
 ## Controlli trasversali (in ogni step) 🆕
