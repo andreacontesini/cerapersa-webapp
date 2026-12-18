@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Gift,
   Minus,
   Percent,
@@ -36,7 +37,8 @@ import {
   type LineCategory,
   type PaymentMethod,
 } from "@/lib/cart";
-import { DIRECT_EVENT_ID, PAYMENT_LABELS } from "@/lib/direct-sales";
+import { DIRECT_EVENT_ID, PAYMENT_LABELS, PAYPAL_LINK } from "@/lib/direct-sales";
+import { toast } from "sonner";
 import { isoDateInRome } from "@/lib/time";
 import { centsToInput, formatEuro, parseEuroInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -860,6 +862,44 @@ function DirectPaymentBox({ total, method }: { total: number; method: "SumUp" | 
         <span className="text-xs text-muted-foreground">Da incassare con {method}</span>
         <span className="text-md font-semibold tabular-nums">{formatEuro(total)}</span>
       </p>
+      {method === "PayPal" ? <PaypalLink /> : null}
+    </div>
+  );
+}
+
+/** Link PayPal da mandare al cliente: si apre, si copia o (sul telefono) si condivide. */
+function PaypalLink() {
+  const share = async () => {
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ url: PAYPAL_LINK });
+        return;
+      } catch (e) {
+        // Condivisione annullata: niente da fare
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(PAYPAL_LINK);
+      toast.success("Link PayPal copiato");
+    } catch {
+      toast.error("Non riesco a copiarlo: tieni premuto sul link.");
+    }
+  };
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <a
+        href={PAYPAL_LINK}
+        target="_blank"
+        rel="noreferrer"
+        className="min-w-0 truncate text-sm underline underline-offset-2"
+      >
+        {PAYPAL_LINK.replace(/^https:\/\/(www\.)?/, "")}
+      </a>
+      <Button type="button" variant="outline" size="sm" className="max-md:h-10" onClick={share}>
+        <Copy aria-hidden />
+        Condividi
+      </Button>
     </div>
   );
 }
@@ -897,6 +937,7 @@ function PayLaterBox({ total, method }: { total: number; method: string }) {
       <p className="text-xs text-muted-foreground">
         Quando arriva, confermalo nelle Statistiche con &ldquo;Pagamento ottenuto&rdquo;.
       </p>
+      {method === "PayPal" ? <PaypalLink /> : null}
     </div>
   );
 }

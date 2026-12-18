@@ -24,6 +24,9 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   paypal: "PayPal",
 };
 
+/** Link PayPal di Cerapersa da mandare al cliente (vendita diretta con PayPal). */
+export const PAYPAL_LINK = "https://www.paypal.biz/CerapersaBrand";
+
 /** Quanto indietro si può registrare una vendita diretta. */
 export const MAX_DIRECT_SALE_AGE_DAYS = 366;
 

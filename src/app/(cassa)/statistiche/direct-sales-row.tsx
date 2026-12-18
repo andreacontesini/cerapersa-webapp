@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, MoreHorizontal } from "lucide-react";
+import { ChevronDown, CircleAlert, MoreHorizontal } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { retryWhileBusy } from "@/components/busy-retry";
@@ -68,8 +68,12 @@ export function DirectSalesRow({
               <span className="font-medium">
                 {label}
                 {awaiting > 0 ? (
-                  <span className="ml-2 inline-block rounded-sm bg-ambra-chiara px-1.5 py-px text-xs font-normal whitespace-nowrap text-ambra">
-                    {awaiting} in attesa di pagamento
+                  <span
+                    title={awaitingText(awaiting)}
+                    className="ml-1.5 inline-flex align-[-3px] text-ambra"
+                  >
+                    <CircleAlert aria-hidden className="size-4" />
+                    <span className="sr-only">{awaitingText(awaiting)}</span>
                   </span>
                 ) : null}
               </span>
@@ -273,3 +277,6 @@ function DirectSaleItem({ sale }: { sale: DirectSaleView }) {
     </li>
   );
 }
+
+const awaitingText = (n: number) =>
+  n === 1 ? "1 vendita ancora da pagare" : `${n} vendite ancora da pagare`;

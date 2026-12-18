@@ -884,6 +884,17 @@ Richiesta di Andrea del 2026-12-13: vendite dirette, conti vendita e negozio onl
 **Fatto quando**: ogni riga delle statistiche ha un netto e il netto dell'anno le comprende tutte.
 ---
 
+## Step 51 – Link PayPal in cassa e icona dei pagamenti in attesa ✅
+
+Richiesta di Andrea del 2026-12-18. Il ritiro della prenotazione #4 (vendita #46, PayPal da pagare più avanti) ha richiesto circa 15 secondi: tutto registrato correttamente; il tempo è quello della lettura dei prodotti da WooCommerce, che di solito risponde in 1-2 secondi (probabilmente un primo tentativo scaduto dopo 10 secondi e poi riuscito).
+
+- [x] Vendita diretta con PayPal (subito o più avanti): sotto l'importo il link paypal.biz/CerapersaBrand, con "Condividi" (sul telefono apre la condivisione, sul computer copia il link)
+- [x] Statistiche, Vendite dirette: al posto della scritta "N in attesa di pagamento" un'icona di avviso, con il numero da pagare nel suggerimento
+- [x] Prova in anteprima su computer e telefono (vendita finta solo in locale, poi tolta); worker 1,90 MiB
+
+**Fatto quando**: il link PayPal si manda al cliente con un tocco e la riga delle vendite dirette resta pulita.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
