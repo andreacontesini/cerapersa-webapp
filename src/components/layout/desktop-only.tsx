@@ -6,8 +6,15 @@ import { Button } from "@/components/ui/button";
 /**
  * Pagine da usare dal computer (magazzino, produzione, lista della spesa): sul telefono, al posto
  * del contenuto, un avviso con il link alle Statistiche. Dal tablet in su (e in stampa) la pagina è normale.
+ * phoneAction: un'azione in più da fare anche dal telefono (es. scaricare la lista della spesa).
  */
-export function DesktopOnly({ children }: { children: ReactNode }) {
+export function DesktopOnly({
+  children,
+  phoneAction,
+}: {
+  children: ReactNode;
+  phoneAction?: ReactNode;
+}) {
   return (
     <>
       <div className="max-md:not-print:hidden">{children}</div>
@@ -19,6 +26,7 @@ export function DesktopOnly({ children }: { children: ReactNode }) {
             Magazzino, produzione e lista della spesa sono pensati per lo schermo grande.
           </p>
         </div>
+        {phoneAction}
         <Button
           variant="outline"
           className="h-11 w-full"

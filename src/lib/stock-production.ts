@@ -195,3 +195,23 @@ export function shoppingList(d: StockData): { groups: ShoppingGroup[]; errors: s
     errors,
   };
 }
+
+/** Da comprare: solo le materie che mancano (gruppi senza mancanze tolti); enough = quelle che bastano. */
+export function toBuy(groups: readonly ShoppingGroup[]): {
+  groups: ShoppingGroup[];
+  enough: Need[];
+} {
+  return {
+    groups: groups
+      .map((g) => ({ ...g, needs: g.needs.filter((n) => n.missing > 0) }))
+      .filter((g) => g.needs.length > 0),
+    enough: groups.flatMap((g) => g.needs.filter((n) => n.missing === 0)),
+  };
+}
+
+/** Pezzi in programma per tipo. */
+export function planTotals(plan: readonly PlanRow[]): Record<ProductionKind, number> {
+  const t: Record<ProductionKind, number> = { candela: 0, spray: 0 };
+  for (const r of plan) t[r.kind] += r.qty;
+  return t;
+}

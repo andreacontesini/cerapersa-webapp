@@ -9,12 +9,17 @@ const nextConfig: NextConfig = {
       { source: "/margini", destination: "/statistiche", permanent: true },
       { source: "/fragranze", destination: "/magazzino", permanent: true },
       { source: "/produzione", destination: "/produzione/candele", permanent: true },
-      { source: "/produzione/lista", destination: "/lista-spesa/stampa", permanent: true },
+      { source: "/produzione/lista", destination: "/lista-spesa", permanent: true },
+      { source: "/lista-spesa/stampa", destination: "/lista-spesa", permanent: true },
     ];
   },
   // cacheComponents e partialPrefetching disattivati: non ancora supportati da OpenNext su Cloudflare
   // e non necessari (la cassa mostra sempre dati in tempo reale da WooCommerce).
   turbopack: {
+    // pdf-lib solo nel browser (Step 55): sul server un modulo vuoto
+    resolveAlias: {
+      "pdf-lib": { browser: "pdf-lib", default: "./src/lib/pdf-lib-server-stub.ts" },
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

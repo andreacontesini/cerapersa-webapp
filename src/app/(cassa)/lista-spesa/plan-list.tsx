@@ -4,7 +4,14 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { KIND_TITLES, PRODUCTION_KINDS, type PlanRow, type StockItem } from "@/lib/stock";
+import {
+  KIND_TITLES,
+  piecesLabel,
+  PRODUCTION_KINDS,
+  type PlanRow,
+  type StockItem,
+} from "@/lib/stock";
+import { planTotals } from "@/lib/stock-production";
 import {
   clearPlanAction,
   markProducedAction,
@@ -23,6 +30,7 @@ export function PlanList({
   const [confirmClear, setConfirmClear] = useState(false);
   const [pending, start] = useTransition();
   const name = (id: number) => items.find((i) => i.id === id)?.name ?? "Fragranza eliminata";
+  const totals = planTotals(rows);
 
   return (
     <div className="flex flex-col gap-4">
@@ -31,7 +39,10 @@ export function PlanList({
         if (own.length === 0) return null;
         return (
           <div key={kind} className="flex flex-col gap-2">
-            <h3 className="text-sm font-semibold">{KIND_TITLES[kind]}</h3>
+            <h3 className="flex items-baseline justify-between gap-3 text-sm font-semibold">
+              <span>{KIND_TITLES[kind]}</span>
+              <span className="tabular-nums">{piecesLabel(kind, totals[kind])} da produrre</span>
+            </h3>
             <ul className="rounded-lg border border-linea bg-card">
               {own.map((r) => (
                 <li

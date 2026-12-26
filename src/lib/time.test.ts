@@ -5,6 +5,7 @@ import {
   formatEventDateShort,
   formatDateTime,
   formatEventDate,
+  formatLongDate,
   formatTime,
   isoDateInRome,
   parseWooGmt,
@@ -25,6 +26,7 @@ describe("fuso orario Europe/Rome", () => {
   it("dopo la mezzanotte italiana la data è già il giorno dopo", () => {
     // 23:30 UTC del 30/11 = 00:30 dell'1/12 in Italia
     expect(isoDateInRome(new Date("2026-11-30T23:30:00Z"))).toBe("2026-12-01");
+    expect(formatLongDate(new Date("2026-11-30T23:30:00Z"))).toBe("1 dicembre 2026");
   });
 
   it("interpreta le date GMT di WooCommerce come UTC", () => {

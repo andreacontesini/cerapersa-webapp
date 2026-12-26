@@ -66,3 +66,13 @@ export function formatDateRangeShort(start: string, end: string | null): string 
   }
   return `${formatEventDateShort(start)} – ${formatEventDateShort(end)}`;
 }
+
+const longTodayFmt = new Intl.DateTimeFormat(LOCALE, {
+  timeZone: TIMEZONE,
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** "26 dicembre 2026" (giorno in Italia). */
+export const formatLongDate = (d: Date): string => longTodayFmt.format(d);

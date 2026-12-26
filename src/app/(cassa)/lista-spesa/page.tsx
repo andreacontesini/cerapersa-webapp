@@ -4,10 +4,12 @@ import { connection } from "next/server";
 import { DesktopOnly } from "@/components/layout/desktop-only";
 import { RefreshOnFocus } from "@/components/layout/refresh-on-focus";
 import { Page, PageHeader, Section } from "@/components/layout/page";
-import { Button } from "@/components/ui/button";
 import { getDb } from "@/lib/db/server";
+import { shoppingPdfData } from "@/lib/shopping-pdf-data";
 import { shoppingList } from "@/lib/stock-production";
 import { getStockData } from "@/lib/stock-repo";
+import { formatLongDate, isoDateInRome } from "@/lib/time";
+import { PdfButton } from "./pdf-button";
 import { PlanList } from "./plan-list";
 import { ShoppingView } from "./shopping-view";
 
@@ -19,26 +21,27 @@ export default async function ListaSpesaPage() {
   const data = await getStockData(getDb());
   const { groups, errors } = shoppingList(data);
   const empty = data.plan.length === 0;
+  const now = new Date();
+  const pdf = empty ? null : shoppingPdfData(data, formatLongDate(now), isoDateInRome(now));
 
   return (
-    <DesktopOnly>
+    <DesktopOnly
+      phoneAction={
+        pdf ? (
+          <PdfButton
+            data={pdf}
+            label="Scarica la lista della spesa (PDF)"
+            className="h-11 w-full"
+          />
+        ) : null
+      }
+    >
       <RefreshOnFocus />
       <Page>
         <PageHeader
           title="Lista della spesa"
           description="La produzione in programma, condivisa e salvata. Quando una riga è fatta premi Prodotta: il magazzino scala da solo."
-          actions={
-            empty ? null : (
-              <Button
-                variant="outline"
-                className="max-sm:h-11"
-                nativeButton={false}
-                render={<Link href="/lista-spesa/stampa" />}
-              >
-                Scarica PDF
-              </Button>
-            )
-          }
+          actions={pdf ? <PdfButton data={pdf} /> : null}
         />
         <Section id="programma" title="In programma">
           {empty ? (
@@ -61,7 +64,7 @@ export default async function ListaSpesaPage() {
           <Section
             id="comprare"
             title="Da comprare"
-            description="Per tutta la produzione in programma: serve · hai · manca."
+            description="Solo quello che manca per tutta la produzione in programma."
           >
             <ShoppingView groups={groups} errors={errors} />
           </Section>

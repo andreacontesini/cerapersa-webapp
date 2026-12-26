@@ -4,7 +4,9 @@ import {
   canMake,
   fragrancesFor,
   needsFor,
+  planTotals,
   shoppingList,
+  toBuy,
   shortages,
   withPlanReserved,
   type StockData,
@@ -204,5 +206,37 @@ describe("disponibile tolta la produzione in programma", () => {
     expect(stockOf(12)).toBe(0); // 98,4 − 128 → 0
     expect(stockOf(2)).toBe(0);
     expect(withPlanReserved(d).data.items).toEqual(d.items);
+  });
+});
+
+describe("da comprare e totali", () => {
+  it("solo le materie che mancano, per gruppo; le altre contate", () => {
+    const s = shoppingList({
+      ...d,
+      plan: [
+        { id: 1, kind: "candela", fragrance_id: 10, qty: 6 }, // Lavanda 98,4 su 50; bicchieri 6 su 4
+        { id: 2, kind: "spray", fragrance_id: 12, qty: 1 },
+      ],
+    });
+    const b = toBuy(s.groups);
+    expect(b.groups.map((g) => [g.category, g.needs.map((n) => [n.item.name, n.missing])])).toEqual(
+      [
+        ["fragranze", [["Lavanda", 49]]],
+        ["accessori", [["Bicchiere", 2]]],
+      ],
+    );
+    expect(b.enough.map((n) => n.item.name)).toEqual(["Bosco", "Alcool", "Cera"]);
+    expect(toBuy([]).groups).toEqual([]);
+  });
+
+  it("pezzi da produrre per tipo", () => {
+    expect(
+      planTotals([
+        { id: 1, kind: "candela", fragrance_id: 10, qty: 6 },
+        { id: 2, kind: "candela", fragrance_id: 12, qty: 4 },
+        { id: 3, kind: "spray", fragrance_id: 12, qty: 20 },
+      ]),
+    ).toEqual({ candela: 10, spray: 20 });
+    expect(planTotals([])).toEqual({ candela: 0, spray: 0 });
   });
 });

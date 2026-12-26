@@ -930,6 +930,20 @@ Richiesta di Andrea del 2026-12-26: con 50 bottiglie e 20 spray di Iris già in 
 **Fatto quando**: quello che è già in programma non risulta più disponibile per nuova produzione.
 ---
 
+## Step 55 – Lista della spesa: solo da comprare, totali, PDF vero ✅
+
+Richiesta di Andrea del 2026-12-26: in "Da comprare" solo quello che va comprato, il totale dei pezzi in Candele e Spray, un PDF più bello e ordinato che funzioni anche dal telefono.
+
+- [x] Da comprare: solo le materie che mancano, con "Compra X" in evidenza, "serve · hai", fornitore, nome originale e link; quelle che bastano in una riga chiusa "N materie bastano già"; se non manca niente "Hai tutto quello che serve"
+- [x] In programma: "212 candele da produrre", "15 spray da produrre" in testa a Candele e Spray
+- [x] PDF creato nel browser con pdf-lib (caricato solo al clic, sul server un modulo vuoto via alias di Turbopack): A4, "Lista-della-spesa-AAAA-MM-GG.pdf", da produrre con i totali, da comprare per categoria con la casella da spuntare, numeri di pagina
+- [x] Sul telefono, nell'avviso "Apri questa pagina dal computer", il pulsante "Scarica la lista della spesa (PDF)": condivisione (Salva su File, WhatsApp…) o download
+- [x] Tolta la pagina di stampa /lista-spesa/stampa (ora rimanda a /lista-spesa)
+- [x] Test su filtri, totali e PDF (anche su più pagine e con emoji); prova in anteprima a 1440 e 390 px con un programma temporaneo nel D1 locale (poi tolto); worker 1,89 MiB
+
+**Fatto quando**: la lista mostra solo cosa comprare e il PDF si scarica bello e ordinato da computer e telefono.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:
