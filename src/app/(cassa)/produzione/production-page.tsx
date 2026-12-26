@@ -5,7 +5,7 @@ import { RefreshOnFocus } from "@/components/layout/refresh-on-focus";
 import { Page, PageHeader, Section } from "@/components/layout/page";
 import { getDb } from "@/lib/db/server";
 import { KIND_TITLES, type ProductionKind } from "@/lib/stock";
-import { canMake } from "@/lib/stock-production";
+import { canMake, withPlanReserved } from "@/lib/stock-production";
 import { getStockData } from "@/lib/stock-repo";
 import { Calculator } from "./calculator";
 import { CanMake } from "./can-make";
@@ -15,7 +15,9 @@ import { FormulaEditor } from "./formula-editor";
 export async function ProductionPage({ kind }: { kind: ProductionKind }) {
   await connection();
   const data = await getStockData(getDb());
-  const { rows, leftovers } = canMake(kind, data);
+  // Calcolatore e "Cosa puoi realizzare" contano solo quello che la produzione in programma non usa
+  const { data: available, reserved } = withPlanReserved(data);
+  const { rows, leftovers } = canMake(kind, available);
   const inPlan = data.plan.filter((r) => r.kind === kind).length;
   return (
     <DesktopOnly>
@@ -38,12 +40,16 @@ export async function ProductionPage({ kind }: { kind: ProductionKind }) {
           }
         />
         <Section id="calcolatore" title="Calcolatore">
-          <Calculator kind={kind} data={data} />
+          <Calculator kind={kind} data={available} reserved={Object.fromEntries(reserved)} />
         </Section>
         <Section
           id="realizzabili"
           title="Cosa puoi realizzare"
-          description="Con tutto quello che hai in magazzino, secondo la formula."
+          description={
+            reserved.size > 0
+              ? "Con quello che hai in magazzino, tolta la produzione in programma, secondo la formula."
+              : "Con tutto quello che hai in magazzino, secondo la formula."
+          }
         >
           <CanMake kind={kind} rows={rows} leftovers={leftovers} />
         </Section>

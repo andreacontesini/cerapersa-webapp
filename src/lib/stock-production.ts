@@ -141,8 +141,8 @@ export interface ShoppingGroup {
 
 const GROUP_ORDER: StockCategory[] = ["fragranze", "ingredienti", "accessori"];
 
-/** Tutto quello che serve alla produzione, sommato per materia, con quanto manca. */
-export function shoppingList(d: StockData): { groups: ShoppingGroup[]; errors: string[] } {
+/** Quanto serve a tutta la produzione in programma (candele e spray), per materia. */
+function planNeeds(d: StockData) {
   const raw = new Map<number, { item: StockItem; raw: number }>();
   const errors: string[] = [];
   for (const kind of PRODUCTION_KINDS) {
@@ -160,6 +160,30 @@ export function shoppingList(d: StockData): { groups: ShoppingGroup[]; errors: s
       }
     }
   }
+  return { raw, errors };
+}
+
+/**
+ * Magazzino disponibile per nuova produzione: la giacenza meno quello che la produzione in
+ * programma userà (mai sotto zero). reserved = quanto è impegnato, per materia.
+ */
+export function withPlanReserved(d: StockData): {
+  data: StockData;
+  reserved: Map<number, number>;
+} {
+  const { raw } = planNeeds(d);
+  const reserved = new Map([...raw].map(([id, t]) => [id, t.raw]));
+  if (reserved.size === 0) return { data: d, reserved };
+  const items = d.items.map((i) => {
+    const r = reserved.get(i.id);
+    return r ? { ...i, stock_qty: Math.max(0, i.stock_qty - r) } : i;
+  });
+  return { data: { ...d, items }, reserved };
+}
+
+/** Tutto quello che serve alla produzione, sommato per materia, con quanto manca. */
+export function shoppingList(d: StockData): { groups: ShoppingGroup[]; errors: string[] } {
+  const { raw, errors } = planNeeds(d);
   const needs = [...raw.values()].map((t) => toNeed(t.item, t.raw));
   return {
     groups: GROUP_ORDER.map((category) => ({

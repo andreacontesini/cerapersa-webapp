@@ -7,13 +7,24 @@ import { SELECT_CLASS } from "@/components/ui/field-classes";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatAmount, parsePieces, piecesLabel, type ProductionKind } from "@/lib/stock";
-import { fragrancesFor, needsFor, type StockData } from "@/lib/stock-production";
+import { ceilUnit, fragrancesFor, needsFor, type StockData } from "@/lib/stock-production";
 import { addToPlanAction } from "./actions";
 
 const ERROR_CLASS = "rounded-md bg-mattone-chiaro px-4 py-3 text-sm text-mattone";
 
-/** Fragranza + pezzi → cosa serve, quanto ne hai, quanto manca; poi "Aggiungi alla produzione". */
-export function Calculator({ kind, data }: { kind: ProductionKind; data: StockData }) {
+/**
+ * Fragranza + pezzi → cosa serve, quanto è disponibile, quanto manca; poi "Aggiungi alla
+ * produzione". data ha già tolto la produzione in programma (reserved: quanto, per materia).
+ */
+export function Calculator({
+  kind,
+  data,
+  reserved,
+}: {
+  kind: ProductionKind;
+  data: StockData;
+  reserved: Record<number, number>;
+}) {
   const choices = fragrancesFor(kind, data.items);
   const [fragranceId, setFragranceId] = useState("");
   const [qty, setQty] = useState("");
@@ -54,7 +65,7 @@ export function Calculator({ kind, data }: { kind: ProductionKind; data: StockDa
             </option>
             {choices.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.name} · {formatAmount(f.stock_qty, f.unit)} in casa
+                {`${f.name} · ${formatAmount(f.stock_qty, f.unit)} ${reserved[f.id] ? "disponibili" : "in casa"}`}
               </option>
             ))}
           </select>
@@ -85,8 +96,9 @@ export function Calculator({ kind, data }: { kind: ProductionKind; data: StockDa
               <li key={x.item.id} className={i === 0 ? "font-medium" : undefined}>
                 {x.item.name}: {formatAmount(x.need, x.item.unit)}
                 <span className={x.missing > 0 ? "text-mattone" : "text-muted-foreground"}>
-                  {" "}
-                  · ne hai {formatAmount(x.stock, x.item.unit)}
+                  {reserved[x.item.id]
+                    ? ` · disponibili ${formatAmount(x.stock, x.item.unit)} (${formatAmount(ceilUnit(reserved[x.item.id]), x.item.unit)} già in programma)`
+                    : ` · ne hai ${formatAmount(x.stock, x.item.unit)}`}
                   {x.missing > 0 ? `, mancano ${formatAmount(x.missing, x.item.unit)}` : " ✓"}
                 </span>
               </li>

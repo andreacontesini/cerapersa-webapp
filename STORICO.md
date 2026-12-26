@@ -919,6 +919,17 @@ Richiesta di Andrea del 2026-12-18: togliere i file che non servono senza toccar
 **Fatto quando**: nel progetto restano solo i file che servono e le select hanno la freccia ben distanziata.
 ---
 
+## Step 54 – Produzione: disponibile tolta la produzione in programma ✅
+
+Richiesta di Andrea del 2026-12-26: con 50 bottiglie e 20 spray di Iris già in programma, aggiungendo altra produzione le bottiglie disponibili devono essere 30. Lo stesso per le candele.
+
+- [x] Calcolatore e "Cosa puoi realizzare" (candele e spray) contano il disponibile: giacenza meno quello che tutta la produzione in programma userà, candele e spray insieme, fragranze comprese, mai sotto zero
+- [x] Nel calcolatore: "disponibili 30 pz (20 pz già in programma)"; la giacenza del Magazzino e la Lista della spesa non cambiano
+- [x] Test con l'esempio di Andrea; prova in anteprima con valori temporanei nel D1 locale (poi rimessi a posto); worker 1,90 MiB
+
+**Fatto quando**: quello che è già in programma non risulta più disponibile per nuova produzione.
+---
+
 ## Controlli trasversali (in ogni step) 🆕
 
 - **Limiti del piano gratuito Cloudflare**, da controllare **a ogni step** e dopo ogni nuova dipendenza:

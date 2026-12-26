@@ -6,6 +6,7 @@ import {
   needsFor,
   shoppingList,
   shortages,
+  withPlanReserved,
   type StockData,
 } from "./stock-production";
 
@@ -153,5 +154,55 @@ describe("lista della spesa", () => {
     });
     expect(s.errors).toEqual(["Spray: Lavanda non è segnata per gli spray."]);
     expect(s.groups[0].needs.map((n) => [n.item.name, n.missing])).toEqual([["Mare", 23]]);
+  });
+});
+
+describe("disponibile tolta la produzione in programma", () => {
+  const bottiglia = item(20, "Bottiglia", "accessori", "pz", "spray", 50);
+  const iris = item(21, "Iris", "fragranze", "g", "spray", 1000);
+  const sprayData: StockData = {
+    items: [alcool, bottiglia, iris, bosco, bicchiere, cera, lavanda],
+    formula: [
+      { id: 4, kind: "spray", item_id: null, qty: 23 },
+      { id: 5, kind: "spray", item_id: 3, qty: 10 },
+      { id: 6, kind: "spray", item_id: 20, qty: 1 },
+      { id: 1, kind: "candela", item_id: 1, qty: 182.26 },
+      { id: 2, kind: "candela", item_id: null, qty: 16.4 },
+      { id: 3, kind: "candela", item_id: 2, qty: 1 },
+    ],
+    plan: [{ id: 1, kind: "spray", fragrance_id: 21, qty: 20 }],
+  };
+
+  it("50 bottiglie, 20 spray di Iris in programma: 30 disponibili, anche la fragranza impegnata", () => {
+    const { data, reserved } = withPlanReserved(sprayData);
+    const stockOf = (id: number) => data.items.find((i) => i.id === id)!.stock_qty;
+    expect(stockOf(20)).toBe(30);
+    expect(stockOf(21)).toBe(1000 - 20 * 23);
+    expect(reserved.get(20)).toBe(20);
+    // Il calcolatore confronta con il disponibile
+    const n = needsFor("spray", 21, 31, data);
+    expect(n.ok && n.value.find((x) => x.item.id === 20)).toMatchObject({
+      need: 31,
+      stock: 30,
+      missing: 1,
+    });
+    // Cosa puoi realizzare: al massimo 30 spray (bottiglie)
+    expect(canMake("spray", data).rows.find((r) => r.fragrance.id === 21)).toMatchObject({
+      pieces: 23,
+    });
+  });
+
+  it("candele e spray insieme, mai sotto zero, senza programma non cambia niente", () => {
+    const { data } = withPlanReserved({
+      ...sprayData,
+      plan: [
+        { id: 1, kind: "spray", fragrance_id: 12, qty: 2 }, // Bosco 46 g
+        { id: 2, kind: "candela", fragrance_id: 12, qty: 5 }, // Bosco 82 g, bicchieri 5 su 4
+      ],
+    });
+    const stockOf = (id: number) => data.items.find((i) => i.id === id)!.stock_qty;
+    expect(stockOf(12)).toBe(0); // 98,4 − 128 → 0
+    expect(stockOf(2)).toBe(0);
+    expect(withPlanReserved(d).data.items).toEqual(d.items);
   });
 });
